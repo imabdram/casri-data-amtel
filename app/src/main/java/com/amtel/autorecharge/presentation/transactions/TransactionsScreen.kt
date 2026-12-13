@@ -12,15 +12,22 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.domain.model.BundleDefaults
+import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -31,6 +38,7 @@ import java.util.Locale
 fun TransactionsScreen(viewModel: TransactionsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val formatter = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
+    var manualSendFor by remember { mutableStateOf<TransactionEntity?>(null) }
 
     val filtered = when (state.filter) {
         TransactionsViewModel.TransactionFilter.ALL -> state.transactions
@@ -88,10 +96,39 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                             }
                             if (tx.status == TransactionStatus.INVALID_AMOUNT) {
                                 Row {
-                                    TextButton(onClick = { }) { Text("Send Bundle") }
+                                    TextButton(onClick = { manualSendFor = tx }) { Text("Send Bundle") }
                                     TextButton(onClick = { viewModel.dismiss(tx.id) }) { Text("Dismiss") }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    manualSendFor?.let { tx ->
+        ModalBottomSheet(onDismissRequest = { manualSendFor = null }) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Send Bundle to ${tx.rechargeNumber}",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                PlanType.entries.forEach { plan ->
+                    Text(
+                        plan.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                    BundleDefaults.forPlan(plan).forEach { bundle ->
+                        TextButton(
+                            onClick = {
+                                viewModel.sendManualBundle(tx, plan, bundle.amount)
+                                manualSendFor = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("\$${bundle.amount} — ${bundle.label}")
                         }
                     }
                 }

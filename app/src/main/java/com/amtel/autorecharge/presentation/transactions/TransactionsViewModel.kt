@@ -2,7 +2,12 @@ package com.amtel.autorecharge.presentation.transactions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.service.UssdQueueManager
@@ -17,6 +22,8 @@ import javax.inject.Inject
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val customerRepository: CustomerRepository,
+    private val executeRecharge: ExecuteRechargeUseCase,
     private val ussdQueueManager: UssdQueueManager
 ) : ViewModel() {
 
@@ -40,7 +47,7 @@ class TransactionsViewModel @Inject constructor(
             val transaction = transactionRepository.getById(transactionId) ?: return@launch
             transactionRepository.updateStatus(transactionId, TransactionStatus.QUEUED)
             ussdQueueManager.enqueue(
-                com.amtel.autorecharge.domain.model.RechargeRequest(
+                RechargeRequest(
                     transactionId = transactionId,
                     customerName = transaction.customerName,
                     payingNumber = transaction.payingNumber,
@@ -59,8 +66,21 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    fun sendManualBundle(tx: TransactionEntity, plan: PlanType, amount: Double) {
+        viewModelScope.launch {
+            val customer = tx.customerId?.let { customerRepository.getById(it) }
+                ?: CustomerEntity(
+                    name = tx.customerName,
+                    payingNumber = tx.payingNumber,
+                    rechargeNumber = tx.rechargeNumber,
+                    plan = plan
+                )
+            executeRecharge(customer.copy(plan = plan), amount)
+        }
+    }
+
     data class TransactionsState(
-        val transactions: List<com.amtel.autorecharge.data.local.entity.TransactionEntity> = emptyList(),
+        val transactions: List<TransactionEntity> = emptyList(),
         val filter: TransactionFilter = TransactionFilter.ALL
     )
 

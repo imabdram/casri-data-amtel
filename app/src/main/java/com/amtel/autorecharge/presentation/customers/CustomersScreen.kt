@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.domain.model.BundleDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +130,7 @@ private fun CustomersTab(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerCard(
     customer: CustomerEntity,
@@ -137,6 +139,8 @@ private fun CustomerCard(
     onDelete: () -> Unit,
     onRecharge: (Double) -> Unit
 ) {
+    var showBundles by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -157,7 +161,31 @@ private fun CustomerCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onEdit) { Text("Edit") }
                 TextButton(onClick = onDelete) { Text("Delete") }
-                TextButton(onClick = { onRecharge(1.0) }) { Text("Recharge \$1") }
+                TextButton(onClick = { showBundles = true }) { Text("Recharge") }
+            }
+        }
+    }
+
+    if (showBundles) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showBundles = false }
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Recharge ${customer.rechargeNumber}",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                BundleDefaults.forPlan(customer.plan).forEach { bundle ->
+                    TextButton(
+                        onClick = {
+                            onRecharge(bundle.amount)
+                            showBundles = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("\$${bundle.amount} — ${bundle.label}")
+                    }
+                }
             }
         }
     }
