@@ -15,6 +15,11 @@ class AutoRechargeForegroundService : Service() {
     @Inject
     lateinit var notificationHelper: NotificationHelper
 
+    // Injected so the singleton is created (and its queue recovered) when the
+    // service starts, even if no SMS has arrived yet.
+    @Inject
+    lateinit var ussdQueueManager: UssdQueueManager
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -40,9 +40,29 @@ class UssdQueueManager @Inject constructor(
 
     init {
         scope.launch {
+            recoverQueue()
             for (request in queue) {
                 process(request)
             }
+        }
+    }
+
+    /** Re-enqueue transactions left QUEUED by a previous process death. */
+    private suspend fun recoverQueue() {
+        val queued = transactionRepository.getAll().first()
+            .filter { it.status == TransactionStatus.QUEUED }
+        queued.forEach { tx ->
+            queue.send(
+                RechargeRequest(
+                    transactionId = tx.id,
+                    customerName = tx.customerName,
+                    payingNumber = tx.payingNumber,
+                    rechargeNumber = tx.rechargeNumber,
+                    amount = tx.amount,
+                    plan = tx.plan,
+                    ussdCode = tx.ussdCode
+                )
+            )
         }
     }
 
