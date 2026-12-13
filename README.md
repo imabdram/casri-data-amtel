@@ -54,7 +54,7 @@ Transfer `app/build/outputs/apk/debug/app-debug.apk` to the device and install. 
 
 ## Project Layout
 
-See `CORE_APP_PLAN.md` for the consolidated product plan. Use `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` for the one-task-at-a-time implementation handoff, and `PLAN_ALIGNMENT_AUDIT.md` to distinguish implemented work from planned UX improvements. Detailed references are in `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
+See `CORE_APP_PLAN.md` for the consolidated product plan. Use `DEEPSEEK_MASTER_HANDOFF.md` for the complete DeepSeek implementation brief, `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` for the one-task-at-a-time sequence, and `PLAN_ALIGNMENT_AUDIT.md` to distinguish implemented work from planned UX improvements. Detailed references are in `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
 
 ## Performance measurement
 
