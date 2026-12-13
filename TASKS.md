@@ -23,7 +23,6 @@
 
 ## In Progress
 
-- [ ] Run `assembleRelease` with R8 enabled
 - [ ] Add Room migration test(s)
 
 ## Pending
@@ -37,3 +36,4 @@
 
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully
+- [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds (debug-signing fallback until keystore is configured)

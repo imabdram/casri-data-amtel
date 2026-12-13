@@ -3,6 +3,7 @@ package com.amtel.autorecharge.data.repository
 import com.amtel.autorecharge.data.local.dao.CustomerDao
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.domain.repository.CustomerRepository
+import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -27,14 +28,29 @@ class CustomerRepositoryImpl @Inject constructor(
     override fun search(query: String): Flow<List<CustomerEntity>> = customerDao.search(query)
 
     override suspend fun save(customer: CustomerEntity): Long = withContext(Dispatchers.IO) {
-        if (customer.id == 0L) customerDao.insert(customer) else {
-            customerDao.update(customer)
-            customer.id
+        val normalized = customer.copy(
+            payingNumber = PhoneNormalizer.normalize(customer.payingNumber),
+            payingNumber2 = customer.payingNumber2
+                ?.takeIf { it.isNotBlank() }
+                ?.let { PhoneNormalizer.normalize(it) },
+            rechargeNumber = PhoneNormalizer.normalize(customer.rechargeNumber)
+        )
+        if (normalized.id == 0L) customerDao.insert(normalized) else {
+            customerDao.update(normalized)
+            normalized.id
         }
     }
 
     override suspend fun update(customer: CustomerEntity) = withContext(Dispatchers.IO) {
-        customerDao.update(customer)
+        customerDao.update(
+            customer.copy(
+                payingNumber = PhoneNormalizer.normalize(customer.payingNumber),
+                payingNumber2 = customer.payingNumber2
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { PhoneNormalizer.normalize(it) },
+                rechargeNumber = PhoneNormalizer.normalize(customer.rechargeNumber)
+            )
+        )
     }
 
     override suspend fun delete(customer: CustomerEntity) = withContext(Dispatchers.IO) {

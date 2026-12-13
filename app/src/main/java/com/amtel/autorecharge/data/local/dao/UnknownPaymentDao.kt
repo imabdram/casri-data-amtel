@@ -20,7 +20,7 @@ interface UnknownPaymentDao {
     @Query("SELECT * FROM unknown_payments WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(payment: UnknownPaymentEntity): Long
 
     @Update

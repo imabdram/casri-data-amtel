@@ -48,7 +48,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            // Fall back to debug signing when no release keystore is configured,
+            // so `assembleRelease` still verifies the R8 pipeline.
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile != null) releaseSigning
+                else signingConfigs.getByName("debug")
         }
     }
     compileOptions {

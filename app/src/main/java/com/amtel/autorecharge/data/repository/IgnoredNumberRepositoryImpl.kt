@@ -3,6 +3,7 @@ package com.amtel.autorecharge.data.repository
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
+import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -22,7 +23,9 @@ class IgnoredNumberRepositoryImpl @Inject constructor(
         }
 
     override suspend fun insert(entity: IgnoredNumberEntity) = withContext(Dispatchers.IO) {
-        ignoredNumberDao.insert(entity)
+        ignoredNumberDao.insert(
+            entity.copy(normalizedNumber = PhoneNormalizer.normalize(entity.normalizedNumber))
+        )
     }
 
     override suspend fun delete(entity: IgnoredNumberEntity) = withContext(Dispatchers.IO) {

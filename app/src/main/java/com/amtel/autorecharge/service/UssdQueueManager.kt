@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 @Singleton
 class UssdQueueManager @Inject constructor(
@@ -54,9 +55,20 @@ class UssdQueueManager @Inject constructor(
     private suspend fun process(request: RechargeRequest) {
         transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENDING)
 
-        val subId = settings.amtelSubscriptionId.first().takeIf { it >= 0 }
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
+
+        if (showOverlayAndAwaitCancel(request, OVERLAY_COUNTDOWN_MS)) {
+            transactionRepository.updateStatus(
+                request.transactionId,
+                TransactionStatus.DISMISSED,
+                "Cancelled via overlay"
+            )
+            delay(delayMs)
+            return
+        }
+
+        val subId = settings.amtelSubscriptionId.first().takeIf { it >= 0 }
 
         val result = if (pin.isNotBlank()) {
             executeSilentUssd(request.ussdCode, subId)
@@ -151,6 +163,45 @@ class UssdQueueManager @Inject constructor(
         }
     }
 
+    private suspend fun showOverlayAndAwaitCancel(
+        request: RechargeRequest,
+        durationMs: Long
+    ): Boolean = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (continuation.isActive) continuation.resume(true)
+            }
+        }
+        val filter = android.content.IntentFilter(RechargeOverlayService.ACTION_CANCEL_RECHARGE)
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        RechargeOverlayService.start(
+            context,
+            "${request.customerName} · ${request.payingNumber}",
+            request.ussdCode,
+            durationMs.toInt()
+        )
+
+        continuation.invokeOnCancellation {
+            runCatching { context.unregisterReceiver(receiver) }
+            RechargeOverlayService.stop(context)
+        }
+
+        CoroutineScope(Dispatchers.Default).launch {
+            delay(durationMs)
+            if (continuation.isActive) {
+                continuation.resume(false)
+                runCatching { context.unregisterReceiver(receiver) }
+                RechargeOverlayService.stop(context)
+            }
+        }
+    }
+
     private fun scheduleConfirmationTimeout(transactionId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             delay(CONFIRMATION_TIMEOUT_MS)
@@ -167,5 +218,6 @@ class UssdQueueManager @Inject constructor(
 
     companion object {
         private const val CONFIRMATION_TIMEOUT_MS = 60_000L
+        private const val OVERLAY_COUNTDOWN_MS = 5_000L
     }
 }

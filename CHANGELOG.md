@@ -29,6 +29,12 @@
 - Replaced 8-flow `combine()` in `SettingsViewModel` with individual collectors (Kotlin max 6)
 - Replaced `@Inject` constructor + default params in `SmsParserRegistry` with `ParserModule` to avoid Hilt synthetic-constructor conflict
 - Corrected case-insensitivity test to use the MYCASH sender ID (SAHAL sender ID is numeric `898`)
+- `SmsBroadcastReceiver` now uses `goAsync()` and gates on trusted sender IDs from `SettingsDataStore` (configurable senders were previously hardcoded in parsers only)
+- Customer and ignored numbers are normalized via `PhoneNormalizer` at repository write time so lookups always match parsed SMS numbers
+- Duplicate inserts now use `OnConflictStrategy.IGNORE` with `-1L` guards, preventing crashes on SMS re-delivery races
+- `UssdQueueManager` now actually shows the `RechargeOverlayService` countdown and honors the Cancel broadcast (marks transaction `DISMISSED`)
+- Release build falls back to debug signing when no keystore is configured, so `assembleRelease` verifies R8 without secrets
+- Replaced deprecated `Icons.Filled.List` with `Icons.AutoMirrored.Filled.List`
 
 ### Verified
 - `./gradlew testDebugUnitTest` — all 22 unit tests pass

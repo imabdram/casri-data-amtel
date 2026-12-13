@@ -44,13 +44,13 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         if (existingTransaction != null) return
 
         val existingUnknown = unknownPaymentRepository.getByUniqueKey(payment.uniqueKey)
-        if (existingUnknown != null && !existingUnknown.isDismissed) return
+        if (existingUnknown != null) return
 
         if (ignoredNumberRepository.getByNumber(payment.payingNumber) != null) return
 
         val customer = customerRepository.findByNumber(payment.payingNumber)
         if (customer == null) {
-            unknownPaymentRepository.insert(
+            val id = unknownPaymentRepository.insert(
                 UnknownPaymentEntity(
                     uniqueKey = payment.uniqueKey,
                     provider = payment.provider,
@@ -61,6 +61,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                     timestamp = payment.timestamp
                 )
             )
+            if (id == -1L) return
             notificationHelper.showPaymentNotification(
                 "Unknown Payment",
                 "\$${payment.amount} from ${payment.senderName}",
@@ -91,6 +92,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         )
 
         val id = transactionRepository.insert(transaction)
+        if (id == -1L) return
 
         if (isValidAmount) {
             ussdQueueManager.enqueue(

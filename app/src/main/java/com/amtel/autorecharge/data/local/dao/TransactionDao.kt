@@ -56,7 +56,7 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT')")
     fun getActionNeededCount(): Flow<Int>
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(transaction: TransactionEntity): Long
 
     @Update
