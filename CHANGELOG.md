@@ -39,3 +39,7 @@
 ### Verified
 - `./gradlew testDebugUnitTest` — all 22 unit tests pass
 - `./gradlew assembleDebug` — debug APK builds successfully
+# Unreleased
+
+- Added offline Windows PowerShell development automation and USB testing documentation under `dev-tools/`.
+

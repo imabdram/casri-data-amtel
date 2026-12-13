@@ -37,3 +37,9 @@
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully
 - [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds (debug-signing fallback until keystore is configured)
+
+## Development tooling
+
+- [x] Windows PowerShell development automation toolkit under `dev-tools/`
+- [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`
+- [x] Feature-development workflow under `docs/features/`
