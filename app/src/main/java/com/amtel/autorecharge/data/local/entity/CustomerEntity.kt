@@ -1,0 +1,26 @@
+package com.amtel.autorecharge.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.amtel.autorecharge.domain.model.PlanType
+
+@Entity(
+    tableName = "customers",
+    indices = [
+        Index(value = ["payingNumber"]),
+        Index(value = ["payingNumber2"]),
+        Index(value = ["rechargeNumber"])
+    ]
+)
+data class CustomerEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val name: String,
+    val payingNumber: String,
+    val payingNumber2: String? = null,
+    val rechargeNumber: String,
+    val plan: PlanType,
+    val isEnabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)

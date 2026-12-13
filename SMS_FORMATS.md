@@ -1,0 +1,68 @@
+# SMS Formats & Parsing Rules
+
+All trusted sender IDs are configurable in Settings and matched case-insensitively. Multipart SMS messages are concatenated before parsing.
+
+## SAHAL (`898`)
+
+### Sample A — Standard
+```
+[SAHAL] Tix: 7667953382, Waxaad $0.5 ka heshay  XALIIMO  ABSHIR SHIRE (907938178) Tar: 12/12/26 16:56:51, Haraagaagu waa $29.86 ...
+```
+- Extract `Tix:` if present.
+- Amount is the first `$<number>` occurrence.
+- Payer name follows `ka heshay`.
+- Payer number is inside parentheses; normalize `252907938178` → `907938178`.
+- Balance follows `Haraagaagu waa $`.
+
+**Duplicate key:** `SAHAL_TIX_<tix>` if present; otherwise `SAHAL_<normNumber>_<amount>_<balance>_<smsTimestampMinute>`.
+
+### Sample B — 252 prefix
+```
+[SAHAL] Tix: 7650718532, Waxaad $0.25 ka heshay  SHAAFI SHOP 4845409 (252904845409) Tar: 07/12/26 13:14:50, Haraagaagu waa $0.4...
+```
+Same rules; normalization drops `252`.
+
+### Sample C — Via Telesom ZAAD (no Tix)
+```
+[SAHAL] $0.5 ayaad kaheshay BARKHADLE CABDIRAXMAAN CABDILAAHI CAWAD(252638287926) via Telesom ZAAD, Haraagaadu waa $5.05.
+```
+No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
+
+## MYCASH (`MYCASH`)
+
+### Sample
+```
+-MYCASH- waxaad USD 1.50 ka heshay FARDOWSO CABDISHAKUUR MIRE +252717961195 Tariikhda: On 12 Dec 2026 at 05:13PM Haraagaagu waa USD7.84.
+```
+- Amount follows `USD `.
+- Payer name follows `ka heshay`.
+- Payer number is a 9–15 digit number with optional `+`.
+- Balance follows `Haraagaagu waa USD`.
+- Date/time follows `Tariikhda: On `.
+
+**Duplicate key:** `MYCASH_<normNumber>_<amount>_<dateTimeString>_<balance>`.
+
+## EVC (`192` / `EVCPlus`)
+
+### Sample
+```
+[EVCPlus] $0.1 ayaad ka Heshay FARDOWSA CABDIRAXMAAN MIRE (252907102026) via Sahal mfs, Haraagaagu waa $5.05.
+```
+- Amount follows `$` and precedes `ayaad ka`.
+- Payer name follows `ka Heshay`.
+- Payer number inside parentheses.
+- Balance follows `Haraagaagu waa $`.
+
+**Duplicate key:** `EVC_<normNumber>_<amount>_<dateTimeString>_<balance>`.
+
+## Amtel Confirmation (`913`)
+
+### Sample
+```
+04363400000030417874 confirmed. You sell $+0.50 of airtime to 716736063 on 12-12-2026 at 16:54:55 New EVC balance is $+11.35.
+```
+- `ref` = leading digits before `confirmed`.
+- `amount` = value after `sell $`.
+- `rechargeNumber` = value after `airtime to `.
+- `newEvcBalance` = value after `New EVC balance is $`.
+- Action: update `latestEvcBalance` in DataStore and mark matching `SENT`/`SENDING` transaction as `CONFIRMED`.

@@ -1,0 +1,68 @@
+package com.amtel.autorecharge.presentation.transactions
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.service.UssdQueueManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class TransactionsViewModel @Inject constructor(
+    private val transactionRepository: TransactionRepository,
+    private val ussdQueueManager: UssdQueueManager
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(TransactionsState())
+    val state: StateFlow<TransactionsState> = _state
+
+    init {
+        transactionRepository.getAll()
+            .onEach { transactions ->
+                _state.value = _state.value.copy(transactions = transactions)
+            }
+            .launchIn(viewModelScope)
+    }
+
+    fun setFilter(filter: TransactionFilter) {
+        _state.value = _state.value.copy(filter = filter)
+    }
+
+    fun retry(transactionId: Long) {
+        viewModelScope.launch {
+            val transaction = transactionRepository.getById(transactionId) ?: return@launch
+            transactionRepository.updateStatus(transactionId, TransactionStatus.QUEUED)
+            ussdQueueManager.enqueue(
+                com.amtel.autorecharge.domain.model.RechargeRequest(
+                    transactionId = transactionId,
+                    customerName = transaction.customerName,
+                    payingNumber = transaction.payingNumber,
+                    rechargeNumber = transaction.rechargeNumber,
+                    amount = transaction.amount,
+                    plan = transaction.plan,
+                    ussdCode = transaction.ussdCode
+                )
+            )
+        }
+    }
+
+    fun dismiss(transactionId: Long) {
+        viewModelScope.launch {
+            transactionRepository.updateStatus(transactionId, TransactionStatus.DISMISSED)
+        }
+    }
+
+    data class TransactionsState(
+        val transactions: List<com.amtel.autorecharge.data.local.entity.TransactionEntity> = emptyList(),
+        val filter: TransactionFilter = TransactionFilter.ALL
+    )
+
+    enum class TransactionFilter { ALL, CONFIRMED, PENDING, FAILED }
+}

@@ -1,0 +1,110 @@
+package com.amtel.autorecharge.data.repository
+
+import android.content.Context
+import android.net.Uri
+import com.amtel.autorecharge.BuildConfig
+import com.amtel.autorecharge.data.local.dao.CustomerDao
+import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
+import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.domain.repository.BackupRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class BackupRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val customerDao: CustomerDao,
+    private val ignoredNumberDao: IgnoredNumberDao
+) : BackupRepository {
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    override suspend fun export(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val customers = customerDao.getAll().first().map {
+                BackupCustomer(
+                    name = it.name,
+                    payingNumber = it.payingNumber,
+                    payingNumber2 = it.payingNumber2,
+                    rechargeNumber = it.rechargeNumber,
+                    plan = it.plan,
+                    isEnabled = it.isEnabled,
+                    createdAt = it.createdAt
+                )
+            }
+            val ignored = ignoredNumberDao.getAll().first().map {
+                BackupIgnoredNumber(
+                    normalizedNumber = it.normalizedNumber,
+                    senderName = it.senderName,
+                    ignoredAt = it.ignoredAt
+                )
+            }
+            val data = BackupData(
+                version = CURRENT_BACKUP_VERSION,
+                appVersion = BuildConfig.VERSION_NAME,
+                exportedAt = System.currentTimeMillis(),
+                customers = customers,
+                ignoredNumbers = ignored
+            )
+            context.contentResolver.openOutputStream(uri, "w")?.use { stream ->
+                stream.write(json.encodeToString(BackupData.serializer(), data).toByteArray())
+            } ?: throw IllegalStateException("Could not open output stream")
+            customers.size + ignored.size
+        }
+    }
+
+    override suspend fun import(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.use {
+                it.readBytes().decodeToString()
+            } ?: throw IllegalStateException("Could not open input stream")
+
+            val data = json.decodeFromString(BackupData.serializer(), text)
+            if (data.version > CURRENT_BACKUP_VERSION) {
+                throw IllegalStateException("Backup version ${data.version} is not supported")
+            }
+
+            var count = 0
+            data.customers.forEach { customer ->
+                customerDao.insert(
+                    CustomerEntity(
+                        id = 0,
+                        name = customer.name,
+                        payingNumber = customer.payingNumber,
+                        payingNumber2 = customer.payingNumber2,
+                        rechargeNumber = customer.rechargeNumber,
+                        plan = customer.plan,
+                        isEnabled = customer.isEnabled,
+                        createdAt = customer.createdAt
+                    )
+                )
+                count++
+            }
+            data.ignoredNumbers.forEach { ignored ->
+                ignoredNumberDao.insert(
+                    IgnoredNumberEntity(
+                        normalizedNumber = ignored.normalizedNumber,
+                        senderName = ignored.senderName,
+                        ignoredAt = ignored.ignoredAt
+                    )
+                )
+                count++
+            }
+            count
+        }
+    }
+
+    companion object {
+        private const val CURRENT_BACKUP_VERSION = 1
+    }
+}

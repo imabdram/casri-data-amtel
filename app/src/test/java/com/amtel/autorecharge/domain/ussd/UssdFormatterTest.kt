@@ -1,0 +1,83 @@
+package com.amtel.autorecharge.domain.ussd
+
+import com.amtel.autorecharge.domain.model.PlanType
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class UssdFormatterTest {
+
+    @Test
+    fun `formatAmount whole numbers`() {
+        assertEquals("1", UssdFormatter.formatAmount(1.0))
+        assertEquals("10", UssdFormatter.formatAmount(10.0))
+    }
+
+    @Test
+    fun `formatAmount decimals below one`() {
+        assertEquals("01", UssdFormatter.formatAmount(0.1))
+        assertEquals("025", UssdFormatter.formatAmount(0.25))
+        assertEquals("05", UssdFormatter.formatAmount(0.5))
+        assertEquals("05", UssdFormatter.formatAmount(0.50))
+    }
+
+    @Test
+    fun `formatAmount decimals above one`() {
+        assertEquals("2*5", UssdFormatter.formatAmount(2.5))
+        assertEquals("5*5", UssdFormatter.formatAmount(5.5))
+    }
+
+    @Test
+    fun `buildUssd with pin`() {
+        val code = UssdFormatter.buildUssd(
+            PlanType.BULAAL,
+            "717277574",
+            2.5,
+            "1234"
+        )
+        assertEquals("*918*717277574*2*5*1234#", code)
+    }
+
+    @Test
+    fun `buildUssd without pin`() {
+        val code = UssdFormatter.buildUssd(
+            PlanType.BULAAL,
+            "717277574",
+            1.0,
+            ""
+        )
+        assertEquals("*918*717277574*1#", code)
+    }
+
+    @Test
+    fun `buildUssd bulaal lite`() {
+        val code = UssdFormatter.buildUssd(
+            PlanType.BULAAL_LITE,
+            "717277574",
+            0.5,
+            "1234"
+        )
+        assertEquals("*919*717277574*05*1234#", code)
+    }
+
+    @Test
+    fun `buildUssd tanaad zone 1`() {
+        val code = UssdFormatter.buildUssd(
+            PlanType.TANAAD_ZONE_1,
+            "717277574",
+            0.1,
+            "1234"
+        )
+        assertEquals("*914*717277574*01*1234#", code)
+    }
+
+    @Test
+    fun `buildUssd tanaad zone 2`() {
+        val code = UssdFormatter.buildUssd(
+            PlanType.TANAAD_ZONE_2,
+            "717277574",
+            8.0,
+            "1234"
+        )
+        assertEquals("*970*717277574*8*1234#", code)
+    }
+}

@@ -1,0 +1,34 @@
+package com.amtel.autorecharge.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface UnknownPaymentDao {
+
+    @Query("SELECT * FROM unknown_payments WHERE isDismissed = 0 ORDER BY timestamp DESC")
+    fun getActive(): Flow<List<UnknownPaymentEntity>>
+
+    @Query("SELECT COUNT(*) FROM unknown_payments WHERE isDismissed = 0")
+    fun getActiveCount(): Flow<Int>
+
+    @Query("SELECT * FROM unknown_payments WHERE uniqueKey = :key LIMIT 1")
+    suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(payment: UnknownPaymentEntity): Long
+
+    @Update
+    suspend fun update(payment: UnknownPaymentEntity)
+
+    @Query("UPDATE unknown_payments SET isDismissed = 1 WHERE id = :id")
+    suspend fun dismiss(id: Long)
+
+    @Query("DELETE FROM unknown_payments WHERE id = :id")
+    suspend fun delete(id: Long)
+}

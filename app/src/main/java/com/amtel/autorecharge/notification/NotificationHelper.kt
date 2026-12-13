@@ -1,0 +1,103 @@
+package com.amtel.autorecharge.notification
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.amtel.autorecharge.R
+import com.amtel.autorecharge.presentation.MainActivity
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class NotificationHelper @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+
+    private val notificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    init {
+        createChannels()
+    }
+
+    private fun createChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            listOf(
+                NotificationChannel(
+                    CHANNEL_SERVICE,
+                    context.getString(R.string.channel_auto_recharge),
+                    NotificationManager.IMPORTANCE_LOW
+                ),
+                NotificationChannel(
+                    CHANNEL_PAYMENT,
+                    "Payments",
+                    NotificationManager.IMPORTANCE_HIGH
+                ),
+                NotificationChannel(
+                    CHANNEL_ALERT,
+                    "Alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+            ).forEach(notificationManager::createNotificationChannel)
+        }
+    }
+
+    fun foregroundNotification(): android.app.Notification {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(context, CHANNEL_SERVICE)
+            .setContentTitle(context.getString(R.string.service_active))
+            .setContentText(context.getString(R.string.service_tap_to_open))
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .build()
+    }
+
+    fun showPaymentNotification(title: String, message: String, action: String? = null) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("destination", action)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context, title.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_PAYMENT)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        notificationManager.notify(title.hashCode(), notification)
+    }
+
+    fun showAlert(title: String, message: String) {
+        val notification = NotificationCompat.Builder(context, CHANNEL_ALERT)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        notificationManager.notify(title.hashCode(), notification)
+    }
+
+    companion object {
+        const val CHANNEL_SERVICE = "cdar_service"
+        const val CHANNEL_PAYMENT = "cdar_payment"
+        const val CHANNEL_ALERT = "cdar_alert"
+    }
+}

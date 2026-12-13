@@ -1,1 +1,57 @@
-# casri-data-amtel
+# casri data amtel — README
+
+Offline Android auto-recharge app for Amtel. It watches incoming mobile-money SMS and recharges customers automatically.
+
+## Prerequisites
+
+- Android SDK at `C:\Users\dhom\AppData\Local\Android\Sdk` (or set `ANDROID_HOME`)
+- Java 17+ (JAVA_HOME or `java` on PATH)
+- Gradle 8.7 (wrapper provided; see workaround below if download fails)
+
+## Build
+
+```bash
+export ANDROID_HOME=/c/Users/dhom/AppData/Local/Android/Sdk
+./gradlew assembleDebug
+```
+
+If the Gradle wrapper cannot download the distribution due to network timeouts, use the locally extracted Gradle:
+
+```bash
+export PATH="/c/Users/dhom/.gradle-dl/gradle-8.7/bin:$PATH"
+gradle assembleDebug --no-daemon
+```
+
+Or pre-populate the wrapper cache once:
+
+```bash
+cp /c/Users/dhom/.gradle-dl/gradle-8.7-bin.zip \
+  /c/Users/dhom/.gradle/wrapper/dists/gradle-8.7-bin/bhs2wmbdwecv87pi65oeuq5iu/
+```
+
+## Test
+
+```bash
+export ANDROID_HOME=/c/Users/dhom/AppData/Local/Android/Sdk
+./gradlew testDebugUnitTest
+```
+
+## Release Build
+
+```bash
+export RELEASE_KEYSTORE_PATH=/path/to/keystore.jks
+export RELEASE_KEYSTORE_PASSWORD=your_store_password
+export RELEASE_KEY_ALIAS=your_alias
+export RELEASE_KEY_PASSWORD=your_key_password
+./gradlew assembleRelease
+```
+
+Release builds run R8 and require a signing config.
+
+## Install
+
+Transfer `app/build/outputs/apk/debug/app-debug.apk` to the device and install. Grant all runtime permissions (SMS, Phone, Notifications, Battery optimization) on first launch.
+
+## Project Layout
+
+See `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, and `USSD_FLOW.md` for implementation details.
