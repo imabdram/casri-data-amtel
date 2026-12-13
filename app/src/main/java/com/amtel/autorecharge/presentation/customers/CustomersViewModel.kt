@@ -19,6 +19,7 @@ import javax.inject.Inject
 class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
+    private val bundleRepository: com.amtel.autorecharge.domain.repository.BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase
 ) : ViewModel() {
 
@@ -29,8 +30,9 @@ class CustomersViewModel @Inject constructor(
         combine(
             customerRepository.getAll(),
             ignoredNumberRepository.getAll(),
+            bundleRepository.getAll(),
             _state
-        ) { customers, ignored, state ->
+        ) { customers, ignored, bundles, state ->
             val filtered = if (state.searchQuery.isBlank()) {
                 customers
             } else {
@@ -43,7 +45,8 @@ class CustomersViewModel @Inject constructor(
             }
             _state.value = state.copy(
                 customers = filtered,
-                ignoredNumbers = ignored
+                ignoredNumbers = ignored,
+                bundles = bundles.filter { it.isEnabled }
             )
         }.launchIn(viewModelScope)
     }
@@ -89,6 +92,7 @@ class CustomersViewModel @Inject constructor(
     data class CustomersState(
         val customers: List<CustomerEntity> = emptyList(),
         val ignoredNumbers: List<IgnoredNumberEntity> = emptyList(),
+        val bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity> = emptyList(),
         val searchQuery: String = "",
         val selectedTab: Int = 0
     )

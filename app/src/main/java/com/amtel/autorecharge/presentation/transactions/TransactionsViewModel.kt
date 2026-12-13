@@ -2,11 +2,13 @@ package com.amtel.autorecharge.presentation.transactions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
@@ -23,6 +25,7 @@ import javax.inject.Inject
 class TransactionsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val customerRepository: CustomerRepository,
+    private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
     private val ussdQueueManager: UssdQueueManager
 ) : ViewModel() {
@@ -34,6 +37,11 @@ class TransactionsViewModel @Inject constructor(
         transactionRepository.getAll()
             .onEach { transactions ->
                 _state.value = _state.value.copy(transactions = transactions)
+            }
+            .launchIn(viewModelScope)
+        bundleRepository.getAll()
+            .onEach { bundles ->
+                _state.value = _state.value.copy(bundles = bundles.filter { it.isEnabled })
             }
             .launchIn(viewModelScope)
     }
@@ -81,6 +89,7 @@ class TransactionsViewModel @Inject constructor(
 
     data class TransactionsState(
         val transactions: List<TransactionEntity> = emptyList(),
+        val bundles: List<BundleEntity> = emptyList(),
         val filter: TransactionFilter = TransactionFilter.ALL
     )
 

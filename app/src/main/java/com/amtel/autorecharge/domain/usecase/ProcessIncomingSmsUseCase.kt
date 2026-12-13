@@ -3,11 +3,10 @@ package com.amtel.autorecharge.domain.usecase
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
-import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.ParsedSms
-import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -23,6 +22,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
+    private val bundleRepository: BundleRepository,
     private val settings: SettingsDataStore,
     private val ussdQueueManager: UssdQueueManager,
     private val notificationHelper: NotificationHelper
@@ -72,7 +72,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
 
         if (!customer.isEnabled) return
 
-        val isValidAmount = BundleDefaults.isValidAmount(customer.plan, payment.amount)
+        val isValidAmount = bundleRepository.isValidAmount(customer.plan, payment.amount)
         val pin = settings.amtelPin.first()
         val ussdCode = UssdFormatter.buildUssd(customer.plan, customer.rechargeNumber, payment.amount, pin)
 

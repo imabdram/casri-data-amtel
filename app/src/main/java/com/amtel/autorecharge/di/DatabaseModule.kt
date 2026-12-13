@@ -22,8 +22,12 @@ object DatabaseModule {
             AppDatabase::class.java,
             "casri_data_amtel.db"
         )
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
             .build()
     }
+
+    @Provides
+    fun provideBundleDao(database: AppDatabase) = database.bundleDao()
 
     @Provides
     fun provideCustomerDao(database: AppDatabase) = database.customerDao()

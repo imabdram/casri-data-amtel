@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
-import com.amtel.autorecharge.domain.model.BundleDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +70,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
             when (state.selectedTab) {
                 0 -> CustomersTab(
                     customers = state.customers,
+                    bundles = state.bundles,
                     searchQuery = state.searchQuery,
                     onSearchChange = viewModel::setSearchQuery,
                     onEdit = { editingCustomer = it; showSheet = true },
@@ -102,6 +102,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
 @Composable
 private fun CustomersTab(
     customers: List<CustomerEntity>,
+    bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity>,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onEdit: (CustomerEntity) -> Unit,
@@ -120,6 +121,7 @@ private fun CustomersTab(
             items(customers, key = { it.id }) { customer ->
                 CustomerCard(
                     customer = customer,
+                    bundles = bundles.filter { it.plan == customer.plan },
                     onEdit = { onEdit(customer) },
                     onToggle = { onToggle(customer) },
                     onDelete = { onDelete(customer) },
@@ -134,6 +136,7 @@ private fun CustomersTab(
 @Composable
 private fun CustomerCard(
     customer: CustomerEntity,
+    bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity>,
     onEdit: () -> Unit,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
@@ -175,7 +178,7 @@ private fun CustomerCard(
                     "Recharge ${customer.rechargeNumber}",
                     style = MaterialTheme.typography.headlineSmall
                 )
-                BundleDefaults.forPlan(customer.plan).forEach { bundle ->
+                bundles.forEach { bundle ->
                     TextButton(
                         onClick = {
                             onRecharge(bundle.amount)

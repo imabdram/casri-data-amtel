@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
-import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import java.text.SimpleDateFormat
@@ -115,20 +114,23 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                     style = MaterialTheme.typography.headlineSmall
                 )
                 PlanType.entries.forEach { plan ->
-                    Text(
-                        plan.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                    BundleDefaults.forPlan(plan).forEach { bundle ->
-                        TextButton(
-                            onClick = {
-                                viewModel.sendManualBundle(tx, plan, bundle.amount)
-                                manualSendFor = null
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("\$${bundle.amount} — ${bundle.label}")
+                    val planBundles = state.bundles.filter { it.plan == plan }
+                    if (planBundles.isNotEmpty()) {
+                        Text(
+                            plan.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        planBundles.forEach { bundle ->
+                            TextButton(
+                                onClick = {
+                                    viewModel.sendManualBundle(tx, plan, bundle.amount)
+                                    manualSendFor = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("\$${bundle.amount} — ${bundle.label}")
+                            }
                         }
                     }
                 }
