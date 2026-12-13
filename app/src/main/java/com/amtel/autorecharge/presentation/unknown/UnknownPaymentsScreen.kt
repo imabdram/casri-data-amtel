@@ -36,6 +36,7 @@ import java.util.Locale
 @Composable
 fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var selectedPayment by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
     val formatter = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
 
@@ -72,10 +73,15 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     selectedPayment?.let { payment ->
         AddCustomerSheet(
             payment = payment,
-            onDismiss = { selectedPayment = null },
-            onSave = { name, plan, rechargeNow ->
-                viewModel.addCustomer(payment, name, plan, rechargeNow)
+            saveError = saveError,
+            onDismiss = {
                 selectedPayment = null
+                viewModel.clearSaveError()
+            },
+            onSave = { name, rechargeNumber, plan, rechargeNow ->
+                viewModel.addCustomer(payment, name, rechargeNumber, plan, rechargeNow) {
+                    selectedPayment = null
+                }
             }
         )
     }
@@ -85,10 +91,14 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
 @Composable
 private fun AddCustomerSheet(
     payment: UnknownPaymentEntity,
+    saveError: String? = null,
     onDismiss: () -> Unit,
-    onSave: (String, PlanType, Boolean) -> Unit
+    onSave: (String, String, PlanType, Boolean) -> Unit
 ) {
     var name by remember { mutableStateOf(payment.senderName) }
+    var rechargeNumber by remember {
+        mutableStateOf(if (payment.payingNumber.startsWith("71")) payment.payingNumber else "")
+    }
     var plan by remember { mutableStateOf(PlanType.BULAAL) }
     var rechargeNow by remember { mutableStateOf(false) }
 
@@ -112,15 +122,22 @@ private fun AddCustomerSheet(
                 readOnly = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedTextField(
+                value = rechargeNumber,
+                onValueChange = { rechargeNumber = it },
+                label = { Text("Amtel Number") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             PlanSelector(selected = plan, onSelect = { plan = it })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = rechargeNow, onCheckedChange = { rechargeNow = it })
                 Text("Add & Recharge Now")
             }
             TextButton(
-                onClick = { onSave(name, plan, rechargeNow) },
+                onClick = { onSave(name, rechargeNumber, plan, rechargeNow) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank() && rechargeNumber.isNotBlank()
             ) {
                 Text("Save")
             }
@@ -138,8 +155,15 @@ private fun PlanSelector(selected: PlanType, onSelect: (PlanType) -> Unit) {
                     selected = selected == plan,
                     onClick = { onSelect(plan) }
                 )
-                Text(plan.name)
+                Text(planLabel(plan))
             }
         }
     }
+}
+
+private fun planLabel(plan: PlanType): String = when (plan) {
+    PlanType.BULAAL -> "Bulaal (*918#)"
+    PlanType.BULAAL_LITE -> "Bulaal Lite (*919#)"
+    PlanType.TANAAD_ZONE_1 -> "Tanaad Zone 1 (*914#)"
+    PlanType.TANAAD_ZONE_2 -> "Tanaad Zone 2 (*970#)"
 }

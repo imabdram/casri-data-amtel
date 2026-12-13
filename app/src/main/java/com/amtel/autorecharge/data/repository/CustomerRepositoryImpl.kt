@@ -27,6 +27,11 @@ class CustomerRepositoryImpl @Inject constructor(
 
     override fun search(query: String): Flow<List<CustomerEntity>> = customerDao.search(query)
 
+    override suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity? =
+        withContext(Dispatchers.IO) {
+            customerDao.findByAnyNumberExcept(PhoneNormalizer.normalize(number), excludeId)
+        }
+
     override suspend fun save(customer: CustomerEntity): Long = withContext(Dispatchers.IO) {
         val normalized = customer.copy(
             payingNumber = PhoneNormalizer.normalize(customer.payingNumber),

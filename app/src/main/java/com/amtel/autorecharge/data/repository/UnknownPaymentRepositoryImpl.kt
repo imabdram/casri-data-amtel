@@ -23,6 +23,11 @@ class UnknownPaymentRepositoryImpl @Inject constructor(
             unknownPaymentDao.getByUniqueKey(key)
         }
 
+    override suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity? =
+        withContext(Dispatchers.IO) {
+            unknownPaymentDao.getByFingerprint(fingerprint)
+        }
+
     override suspend fun insert(payment: UnknownPaymentEntity): Long = withContext(Dispatchers.IO) {
         unknownPaymentDao.insert(payment)
     }

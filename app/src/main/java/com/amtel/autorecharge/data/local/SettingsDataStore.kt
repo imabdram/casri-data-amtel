@@ -30,6 +30,7 @@ class SettingsDataStore @Inject constructor(
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
         val LATEST_EVC_BALANCE = doublePreferencesKey("cdar_latest_evc_balance")
         val USSD_DELAY_MS = intPreferencesKey("cdar_ussd_delay_ms")
+        val EXTERNAL_REVIEW_WINDOW_MS = intPreferencesKey("cdar_external_review_window_ms")
         val SAHAL_SENDERS = stringPreferencesKey("cdar_sahal_senders")
         val MYCASH_SENDERS = stringPreferencesKey("cdar_mycash_senders")
         val AMTEL_CONFIRM_SENDERS = stringPreferencesKey("cdar_amtel_confirm_senders")
@@ -51,6 +52,9 @@ class SettingsDataStore @Inject constructor(
 
     val ussdDelayMs: Flow<Int> = dataStore.data
         .map { it[Keys.USSD_DELAY_MS] ?: 6000 }
+
+    val externalReviewWindowMs: Flow<Int> = dataStore.data
+        .map { it[Keys.EXTERNAL_REVIEW_WINDOW_MS] ?: DEFAULT_EXTERNAL_REVIEW_WINDOW_MS }
 
     val sahalSenders: Flow<List<String>> = dataStore.data
         .map { parseSenderList(it[Keys.SAHAL_SENDERS], DEFAULT_SAHAL) }
@@ -89,6 +93,10 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[Keys.USSD_DELAY_MS] = delay }
     }
 
+    suspend fun setExternalReviewWindowMs(windowMs: Int) {
+        dataStore.edit { it[Keys.EXTERNAL_REVIEW_WINDOW_MS] = windowMs.coerceIn(MIN_EXTERNAL_REVIEW_WINDOW_MS, MAX_EXTERNAL_REVIEW_WINDOW_MS) }
+    }
+
     suspend fun setSahalSenders(senders: List<String>) {
         dataStore.edit { it[Keys.SAHAL_SENDERS] = senders.joinToString(",") }
     }
@@ -119,6 +127,9 @@ class SettingsDataStore @Inject constructor(
     }
 
     companion object {
+        const val DEFAULT_EXTERNAL_REVIEW_WINDOW_MS = 30 * 60 * 1000
+        const val MIN_EXTERNAL_REVIEW_WINDOW_MS = 5 * 60 * 1000
+        const val MAX_EXTERNAL_REVIEW_WINDOW_MS = 60 * 60 * 1000
         val DEFAULT_SAHAL = listOf("898")
         val DEFAULT_MYCASH = listOf("MYCASH")
         val DEFAULT_AMTEL_CONFIRM = listOf("913")

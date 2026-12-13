@@ -12,7 +12,10 @@ import com.amtel.autorecharge.domain.model.TransactionStatus
         Index(value = ["uniqueKey"], unique = true),
         Index(value = ["customerId"]),
         Index(value = ["status"]),
-        Index(value = ["timestamp"])
+        Index(value = ["timestamp"]),
+        Index(value = ["fingerprint"]),
+        Index(value = ["status", "timestamp"]),
+        Index(value = ["rechargeNumber", "amount", "status", "timestamp"])
     ]
 )
 data class TransactionEntity(
@@ -31,5 +34,8 @@ data class TransactionEntity(
     val amtelConfirmationRef: String? = null,
     val errorMessage: String? = null,
     val rawSms: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val providerEventTimestamp: Long? = null,
+    val receivedAt: Long = System.currentTimeMillis(),
+    val fingerprint: String = ""
 )

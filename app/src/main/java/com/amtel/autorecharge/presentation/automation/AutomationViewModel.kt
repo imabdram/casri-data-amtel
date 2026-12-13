@@ -3,7 +3,6 @@ package com.amtel.autorecharge.presentation.automation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
-import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,16 +25,14 @@ class AutomationViewModel @Inject constructor(
             .onEach { _state.value = _state.value.copy(subscriptionId = it) }
             .launchIn(viewModelScope)
 
-        transactionRepository.getAll()
-            .onEach { transactions ->
-                val lastSuccess = transactions
-                    .filter { it.status == TransactionStatus.CONFIRMED }
-                    .maxByOrNull { it.timestamp }
-                _state.value = _state.value.copy(
-                    lastSuccessfulRecharge = lastSuccess,
-                    queueLength = transactions.count { it.status == TransactionStatus.QUEUED || it.status == TransactionStatus.SENDING }
-                )
+        transactionRepository.observeLastSuccessfulRecharge()
+            .onEach { lastSuccess ->
+                _state.value = _state.value.copy(lastSuccessfulRecharge = lastSuccess)
             }
+            .launchIn(viewModelScope)
+
+        transactionRepository.observeQueueLength()
+            .onEach { queueLength -> _state.value = _state.value.copy(queueLength = queueLength) }
             .launchIn(viewModelScope)
     }
 
@@ -43,7 +40,7 @@ class AutomationViewModel @Inject constructor(
         val subscriptionId: Int = -1,
         val smsListenerActive: Boolean = true,
         val ussdStatus: String = "Idle",
-        val lastSuccessfulRecharge: com.amtel.autorecharge.data.local.entity.TransactionEntity? = null,
+        val lastSuccessfulRecharge: com.amtel.autorecharge.domain.repository.TransactionRepository.LastSuccessfulRecharge? = null,
         val queueLength: Int = 0
     )
 }

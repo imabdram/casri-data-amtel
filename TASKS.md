@@ -19,20 +19,25 @@
 - [x] `RechargeOverlayService` with 5-second countdown and cancel
 - [x] `NotificationHelper` for foreground, payment, and alert notifications
 - [x] Use cases: `ProcessIncomingSmsUseCase`, `ExecuteRechargeUseCase`, `ExportImportBackupUseCase`
-- [x] Compose UI: theme, four-tab navigation, Dashboard, Transactions, Automation, Settings, Customers, Unknown Payments
+- [x] Compose UI: theme, four-tab navigation, Dashboard, Customers, Transactions, Settings, plus Automation and Unknown Payments screens
 
 ## In Progress
 
-- [ ] Add Room migration test(s)
+- [x] Add Room migration test(s), including the v4-to-v5 index migration
+- [x] Run Phase 1 performance benchmarks on the physical Samsung SM-M135FU (suite passes; before/after comparison still needs a pre-optimization capture)
 
 ## Pending
 
-- [ ] Add UI/instrumentation tests for critical flows
-- [ ] Manual end-to-end verification on a physical device
+- [x] Add UI/instrumentation coverage for the primary navigation flow
+- [x] Implement approved performance data-access and state-flow optimizations without changing transaction validation or duplicate protection
+- [ ] Manual end-to-end verification on a physical device (requires human approval and non-production test recharge data)
 - [ ] Polish overlay layout and UI edge cases
+- [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
 - [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
 
 ## Done & Verified
+
+- [x] USSD queue survives overlay failures and exposes the required overlay permission in Settings
 
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully

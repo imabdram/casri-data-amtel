@@ -20,6 +20,9 @@ interface UnknownPaymentDao {
     @Query("SELECT * FROM unknown_payments WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
 
+    @Query("SELECT * FROM unknown_payments WHERE fingerprint = :fingerprint AND fingerprint != '' LIMIT 1")
+    suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(payment: UnknownPaymentEntity): Long
 

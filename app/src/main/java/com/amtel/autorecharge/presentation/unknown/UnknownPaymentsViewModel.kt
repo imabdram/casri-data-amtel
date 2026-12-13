@@ -10,6 +10,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,8 @@ class UnknownPaymentsViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(UnknownPaymentsState())
     val state: StateFlow<UnknownPaymentsState> = _state
+    private val _saveError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = _saveError
 
     init {
         unknownPaymentRepository.getActive()
@@ -58,24 +61,41 @@ class UnknownPaymentsViewModel @Inject constructor(
     fun addCustomer(
         payment: UnknownPaymentEntity,
         name: String,
+        rechargeNumber: String,
         plan: PlanType,
-        rechargeNow: Boolean
+        rechargeNow: Boolean,
+        onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
-            val rechargeNumber = if (payment.payingNumber.startsWith("71")) payment.payingNumber else ""
+            val normalizedPayingNumber = PhoneNormalizer.normalize(payment.payingNumber)
+            val normalizedRechargeNumber = PhoneNormalizer.normalize(rechargeNumber)
+            if (normalizedPayingNumber == normalizedRechargeNumber) {
+                _saveError.value = "Payment Number and Amtel Number must be different."
+                return@launch
+            }
+            if (customerRepository.findByNumber(normalizedPayingNumber) != null ||
+                (normalizedRechargeNumber.isNotBlank() && customerRepository.findByNumber(normalizedRechargeNumber) != null)
+            ) {
+                _saveError.value = "This payment or Amtel number already belongs to another customer."
+                return@launch
+            }
             val customer = CustomerEntity(
                 name = name,
-                payingNumber = payment.payingNumber,
-                rechargeNumber = rechargeNumber,
+                payingNumber = normalizedPayingNumber,
+                rechargeNumber = normalizedRechargeNumber,
                 plan = plan
             )
             val id = customerRepository.save(customer)
             unknownPaymentRepository.dismiss(payment.id)
-            if (rechargeNow && rechargeNumber.isNotBlank()) {
+            _saveError.value = null
+            if (rechargeNow && normalizedRechargeNumber.isNotBlank()) {
                 executeRecharge(customer.copy(id = id), payment.amount)
             }
+            onSaved()
         }
     }
+
+    fun clearSaveError() { _saveError.value = null }
 
     data class UnknownPaymentsState(
         val payments: List<UnknownPaymentEntity> = emptyList()

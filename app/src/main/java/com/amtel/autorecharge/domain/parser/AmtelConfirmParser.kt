@@ -17,6 +17,7 @@ class AmtelConfirmParser : SmsParser {
         val amount = extractAmount(body) ?: return null
         val rechargeNumber = extractRechargeNumber(body) ?: return null
         val newEvcBalance = extractNewBalance(body) ?: return null
+        val eventTimestamp = SmsEventTimeParser.parse(body)
 
         return ParsedSms.AmtelConfirmation(
             ref = ref,
@@ -24,7 +25,8 @@ class AmtelConfirmParser : SmsParser {
             rechargeNumber = PhoneNormalizer.normalize(rechargeNumber),
             newEvcBalance = newEvcBalance,
             rawSms = body,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            providerEventTimestamp = eventTimestamp
         )
     }
 

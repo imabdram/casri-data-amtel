@@ -2,8 +2,8 @@ package com.amtel.autorecharge.presentation.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -17,8 +17,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 fun BottomNavBar(navController: NavController) {
     val items = listOf(
         Screen.Dashboard to Icons.Default.Dashboard,
+        Screen.Customers to Icons.Default.People,
         Screen.Transactions to Icons.AutoMirrored.Filled.List,
-        Screen.Automation to Icons.Default.Build,
         Screen.Settings to Icons.Default.Settings
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
@@ -30,10 +30,12 @@ fun BottomNavBar(navController: NavController) {
                 label = { Text(screen.label) },
                 selected = currentRoute == screen.route,
                 onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                    if (currentRoute != screen.route) {
+                        navController.navigate(screen.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 }
             )

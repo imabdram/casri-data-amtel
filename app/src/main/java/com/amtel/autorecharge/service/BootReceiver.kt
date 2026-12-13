@@ -20,10 +20,14 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
 
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            val masterOn = settings.masterSwitch.first()
-            if (masterOn) {
-                AutoRechargeForegroundService.start(context)
+            try {
+                if (settings.masterSwitch.first()) {
+                    AutoRechargeForegroundService.start(context)
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }

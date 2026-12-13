@@ -8,10 +8,25 @@ if (-not $Force -and (Test-Path $apk) -and $latestInput -and ((Get-Item $apk).La
     Write-Host "Debug APK is up to date: $apk ($(('{0:N0}' -f (Get-Item $apk).Length)) bytes)"
     exit 0
 }
+$defaultSdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+if (-not $env:ANDROID_HOME -and -not $env:ANDROID_SDK_ROOT -and (Test-Path $defaultSdk)) {
+    $env:ANDROID_HOME = $defaultSdk
+    Write-Host "Using Android SDK: $defaultSdk"
+}
 Push-Location $ProjectRoot
 try {
     & .\gradlew.bat assembleDebug --console=plain
-    if ($LASTEXITCODE -ne 0) { throw "assembleDebug failed with exit code $LASTEXITCODE." }
+    $wrapperExit = $LASTEXITCODE
+    if ($wrapperExit -ne 0) {
+        $localGradle = 'C:\Users\dhom\.gradle-dl\gradle-8.7\bin\gradle.bat'
+        if (-not (Test-Path $localGradle)) {
+            throw "assembleDebug failed with exit code $wrapperExit and the local Gradle fallback was not found."
+        }
+        Write-Warning "Gradle wrapper failed with exit code $wrapperExit. Retrying with local Gradle 8.7."
+        & $localGradle assembleDebug --no-daemon --console=plain
+        $localExit = $LASTEXITCODE
+        if ($localExit -ne 0) { throw "assembleDebug failed with wrapper exit $wrapperExit and local Gradle exit $localExit." }
+    }
 } finally { Pop-Location }
 if (-not (Test-Path $apk)) { throw "Build reported success but APK was not found: $apk" }
 $item = Get-Item $apk

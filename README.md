@@ -54,4 +54,8 @@ Transfer `app/build/outputs/apk/debug/app-debug.apk` to the device and install. 
 
 ## Project Layout
 
-See `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, and `USSD_FLOW.md` for implementation details.
+See `CORE_APP_PLAN.md` for the consolidated product plan. Use `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` for the one-task-at-a-time implementation handoff, and `PLAN_ALIGNMENT_AUDIT.md` to distinguish implemented work from planned UX improvements. Detailed references are in `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
+
+## Performance measurement
+
+Phase 1 benchmark setup and the measurement rules are documented in `docs/PERFORMANCE.md`. Run `:benchmark:connectedCheck` on an authorized physical device before claiming performance improvements.

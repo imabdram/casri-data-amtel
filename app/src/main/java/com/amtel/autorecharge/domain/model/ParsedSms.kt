@@ -9,7 +9,9 @@ sealed class ParsedSms {
         val balance: Double? = null,
         val rawSms: String,
         val uniqueKey: String,
-        val timestamp: Long = System.currentTimeMillis()
+        val timestamp: Long = System.currentTimeMillis(),
+        val providerEventTimestamp: Long? = null,
+        val fingerprint: String = uniqueKey
     ) : ParsedSms()
 
     data class AmtelConfirmation(
@@ -18,6 +20,7 @@ sealed class ParsedSms {
         val rechargeNumber: String,
         val newEvcBalance: Double,
         val rawSms: String,
-        val timestamp: Long = System.currentTimeMillis()
+        val timestamp: Long = System.currentTimeMillis(),
+        val providerEventTimestamp: Long? = null
     ) : ParsedSms()
 }

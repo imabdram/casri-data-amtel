@@ -128,6 +128,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
 
+            Column {
+                Text(
+                    "Manual review window: ${state.externalReviewWindowMs / 60000} min",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    "A matching external recharge pauses automatic sending for review.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Slider(
+                    value = state.externalReviewWindowMs.toFloat() / 60000f,
+                    onValueChange = { viewModel.setExternalReviewWindow((it * 60000f).toInt()) },
+                    valueRange = 5f..60f,
+                    steps = 10
+                )
+            }
+
             SenderField("SAHAL senders", state.sahalSenders, viewModel::setSahalSenders)
             SenderField("MYCASH senders", state.mycashSenders, viewModel::setMycashSenders)
             SenderField("Amtel confirm senders", state.amtelConfirmSenders, viewModel::setAmtelConfirmSenders)
@@ -190,6 +207,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     }
                 ) {
                     Text("Request Permissions")
+                }
+
+                Text(
+                    "Overlay permission: ${if (state.overlayPermissionGranted) "Granted" else "Required for the recharge countdown"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (!state.overlayPermissionGranted) {
+                    Button(onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }) {
+                        Text("Enable Overlay Permission")
+                    }
                 }
             }
 

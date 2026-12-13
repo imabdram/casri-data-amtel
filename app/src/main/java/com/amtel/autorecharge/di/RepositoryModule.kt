@@ -2,12 +2,14 @@ package com.amtel.autorecharge.di
 
 import com.amtel.autorecharge.data.repository.BackupRepositoryImpl
 import com.amtel.autorecharge.data.repository.BundleRepositoryImpl
+import com.amtel.autorecharge.data.repository.ExternalRechargeRepositoryImpl
 import com.amtel.autorecharge.data.repository.CustomerRepositoryImpl
 import com.amtel.autorecharge.data.repository.IgnoredNumberRepositoryImpl
 import com.amtel.autorecharge.data.repository.TransactionRepositoryImpl
 import com.amtel.autorecharge.data.repository.UnknownPaymentRepositoryImpl
 import com.amtel.autorecharge.domain.repository.BackupRepository
 import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -45,4 +47,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBundleRepository(impl: BundleRepositoryImpl): BundleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExternalRechargeRepository(impl: ExternalRechargeRepositoryImpl): ExternalRechargeRepository
 }

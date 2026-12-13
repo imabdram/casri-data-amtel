@@ -25,7 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.amtel.autorecharge.data.local.model.TransactionListItem
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import java.text.SimpleDateFormat
@@ -36,15 +37,9 @@ import java.util.Locale
 @Composable
 fun TransactionsScreen(viewModel: TransactionsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val formatter = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
-    var manualSendFor by remember { mutableStateOf<TransactionEntity?>(null) }
-
-    val filtered = when (state.filter) {
-        TransactionsViewModel.TransactionFilter.ALL -> state.transactions
-        TransactionsViewModel.TransactionFilter.CONFIRMED -> state.transactions.filter { it.status == TransactionStatus.CONFIRMED }
-        TransactionsViewModel.TransactionFilter.PENDING -> state.transactions.filter { it.status == TransactionStatus.SENT || it.status == TransactionStatus.SENDING || it.status == TransactionStatus.QUEUED }
-        TransactionsViewModel.TransactionFilter.FAILED -> state.transactions.filter { it.status == TransactionStatus.FAILED || it.status == TransactionStatus.INVALID_AMOUNT || it.status == TransactionStatus.DISMISSED }
-    }
+    val transactions = viewModel.history.collectAsLazyPagingItems()
+    val formatter = remember { SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()) }
+    var manualSendFor by remember { mutableStateOf<TransactionListItem?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Transactions") }) }
@@ -71,7 +66,11 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             }
 
             LazyColumn {
-                items(filtered, key = { it.id }) { tx ->
+                items(
+                    count = transactions.itemCount,
+                    key = { index -> transactions[index]?.id ?: index.toLong() }
+                ) { index ->
+                    val tx = transactions[index] ?: return@items
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -98,6 +97,10 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                                     TextButton(onClick = { manualSendFor = tx }) { Text("Send Bundle") }
                                     TextButton(onClick = { viewModel.dismiss(tx.id) }) { Text("Dismiss") }
                                 }
+                            }
+                            if (tx.status == TransactionStatus.MANUAL_REVIEW) {
+                                TextButton(onClick = { viewModel.retry(tx.id) }) { Text("Approve & Send") }
+                                TextButton(onClick = { viewModel.dismiss(tx.id) }) { Text("Dismiss") }
                             }
                         }
                     }

@@ -25,6 +25,7 @@ class SahalSmsParser : SmsParser {
         } else {
             "SAHAL_${normalizedNumber}_${amount}_${balance}_${smsTimestamp}"
         }
+        val eventTimestamp = SmsEventTimeParser.parse(body)
 
         return ParsedSms.Payment(
             provider = "SAHAL",
@@ -34,7 +35,9 @@ class SahalSmsParser : SmsParser {
             balance = balance,
             rawSms = body,
             uniqueKey = uniqueKey,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            providerEventTimestamp = eventTimestamp,
+            fingerprint = SmsFingerprint.build(provider, normalizedNumber, amount, eventTimestamp, uniqueKey)
         )
     }
 

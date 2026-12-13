@@ -11,11 +11,18 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import javax.inject.Inject
 
 @HiltViewModel
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
@@ -25,45 +32,101 @@ class CustomersViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(CustomersState())
     val state: StateFlow<CustomersState> = _state
+    private val _saveError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = _saveError
+    private val searchQuery = MutableStateFlow("")
 
     init {
+        val searchedCustomers = searchQuery
+            .debounce(250)
+            .distinctUntilChanged()
+            .flatMapLatest(customerRepository::search)
+
         combine(
-            customerRepository.getAll(),
+            searchedCustomers,
             ignoredNumberRepository.getAll(),
-            bundleRepository.getAll(),
-            _state
-        ) { customers, ignored, bundles, state ->
-            val filtered = if (state.searchQuery.isBlank()) {
-                customers
-            } else {
-                customers.filter {
-                    it.name.contains(state.searchQuery, ignoreCase = true)
-                            || it.payingNumber.contains(state.searchQuery)
-                            || it.payingNumber2?.contains(state.searchQuery) == true
-                            || it.rechargeNumber.contains(state.searchQuery)
-                }
-            }
-            _state.value = state.copy(
-                customers = filtered,
+            bundleRepository.getAll()
+        ) { customers, ignored, bundles ->
+            _state.value = _state.value.copy(
+                customers = customers,
                 ignoredNumbers = ignored,
-                bundles = bundles.filter { it.isEnabled }
+                bundles = bundles.filter { it.isEnabled },
+                searchQuery = searchQuery.value
             )
         }.launchIn(viewModelScope)
     }
 
     fun setSearchQuery(query: String) {
-        _state.value = _state.value.copy(searchQuery = query)
+        searchQuery.value = query
     }
 
     fun setTab(index: Int) {
         _state.value = _state.value.copy(selectedTab = index)
     }
 
-    fun saveCustomer(customer: CustomerEntity) {
+    fun saveCustomer(customer: CustomerEntity, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            customerRepository.save(customer)
+            val normalized = normalizeCustomerNumbers(customer)
+            val error = duplicatePaymentError(normalized)
+            if (error != null) {
+                _saveError.value = error
+                return@launch
+            }
+            _saveError.value = null
+            customerRepository.save(normalized)
+            onSaved()
         }
     }
+
+    fun saveCustomerAndSend(
+        customer: CustomerEntity,
+        amount: Double,
+        onSaved: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val normalized = normalizeCustomerNumbers(customer)
+            val error = duplicatePaymentError(normalized)
+            if (error != null) {
+                _saveError.value = error
+                return@launch
+            }
+            _saveError.value = null
+            val id = customerRepository.save(normalized)
+            executeRecharge(normalized.copy(id = id), amount)
+            onSaved()
+        }
+    }
+
+    fun clearSaveError() {
+        _saveError.value = null
+    }
+
+    private suspend fun duplicatePaymentError(customer: CustomerEntity): String? {
+        val numbers = listOfNotNull(
+            "Payment Number 1" to customer.payingNumber,
+            customer.payingNumber2?.let { "Payment Number 2" to it },
+            "Amtel Number" to customer.rechargeNumber
+        )
+        val duplicates = numbers.groupBy { it.second }.filterValues { it.size > 1 }.values.firstOrNull()
+        if (duplicates != null) {
+            return "${duplicates.joinToString(" and ") { it.first }} must be different."
+        }
+        for ((label, number) in numbers) {
+            if (customerRepository.findByAnyNumberExcept(number, customer.id) != null) {
+                return "$label overlaps another customer's payment or Amtel number."
+            }
+        }
+        return null
+    }
+
+    private fun normalizeCustomerNumbers(customer: CustomerEntity): CustomerEntity = customer.copy(
+        payingNumber = PhoneNormalizer.normalize(customer.payingNumber),
+        payingNumber2 = customer.payingNumber2
+            ?.takeIf { it.isNotBlank() }
+            ?.let(PhoneNormalizer::normalize)
+            ?.takeIf { it.isNotBlank() },
+        rechargeNumber = PhoneNormalizer.normalize(customer.rechargeNumber)
+    )
 
     fun toggleEnabled(customer: CustomerEntity) {
         viewModelScope.launch {

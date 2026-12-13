@@ -38,6 +38,7 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 @Composable
 fun CustomersScreen(viewModel: CustomersViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var showSheet by remember { mutableStateOf(false) }
     var editingCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
 
@@ -90,11 +91,19 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     if (showSheet) {
         AddEditCustomerSheet(
             customer = editingCustomer,
-            onDismiss = { showSheet = false },
-            onSave = {
-                viewModel.saveCustomer(it)
+            bundles = state.bundles,
+            saveError = saveError,
+            onDismiss = {
                 showSheet = false
-            }
+                viewModel.clearSaveError()
+            },
+            onSave = {
+                viewModel.saveCustomer(it) { showSheet = false }
+            },
+            onSaveAndSend = { customer, amount ->
+                viewModel.saveCustomerAndSend(customer, amount) { showSheet = false }
+            },
+            onClearError = viewModel::clearSaveError
         )
     }
 }
@@ -110,6 +119,7 @@ private fun CustomersTab(
     onDelete: (CustomerEntity) -> Unit,
     onRecharge: (CustomerEntity, Double) -> Unit
 ) {
+    val bundlesByPlan = remember(bundles) { bundles.groupBy { it.plan } }
     Column {
         OutlinedTextField(
             value = searchQuery,
@@ -121,7 +131,7 @@ private fun CustomersTab(
             items(customers, key = { it.id }) { customer ->
                 CustomerCard(
                     customer = customer,
-                    bundles = bundles.filter { it.plan == customer.plan },
+                    bundles = bundlesByPlan[customer.plan].orEmpty(),
                     onEdit = { onEdit(customer) },
                     onToggle = { onToggle(customer) },
                     onDelete = { onDelete(customer) },

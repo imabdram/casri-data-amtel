@@ -5,21 +5,82 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.paging.PagingSource
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.model.TransactionListItem
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionDao {
 
+    @Query(
+        """
+        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
+        FROM transactions ORDER BY timestamp DESC
+        """
+    )
+    fun getHistory(): PagingSource<Int, TransactionListItem>
+
+    @Query(
+        """
+        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
+        FROM transactions WHERE status = 'CONFIRMED' ORDER BY timestamp DESC
+        """
+    )
+    fun getConfirmedHistory(): PagingSource<Int, TransactionListItem>
+
+    @Query(
+        """
+        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
+        FROM transactions WHERE status IN ('SENT', 'SENDING', 'QUEUED') ORDER BY timestamp DESC
+        """
+    )
+    fun getPendingHistory(): PagingSource<Int, TransactionListItem>
+
+    @Query(
+        """
+        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
+        FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED')
+        ORDER BY timestamp DESC
+        """
+    )
+    fun getFailedHistory(): PagingSource<Int, TransactionListItem>
+
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE status = 'QUEUED' ORDER BY timestamp ASC")
+    suspend fun getQueued(): List<TransactionEntity>
 
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
     @Query("SELECT * FROM transactions WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE fingerprint = :fingerprint AND fingerprint != '' LIMIT 1")
+    suspend fun getByFingerprint(fingerprint: String): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE amtelConfirmationRef = :ref LIMIT 1")
+    suspend fun getByConfirmationRef(ref: String): TransactionEntity?
+
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE rechargeNumber = :rechargeNumber
+          AND amount = :amount
+          AND status IN ('FAILED', 'MANUAL_REVIEW')
+          AND timestamp >= :since
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findRecentFailedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity?
 
     @Query(
         """
@@ -47,14 +108,39 @@ interface TransactionDao {
 
     @Query(
         """
+        SELECT
+            COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS todayRecharges,
+            COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0.0 END), 0.0) AS todayTotal,
+            COALESCE(SUM(CASE WHEN status IN ('SENT', 'SENDING', 'QUEUED') THEN 1 ELSE 0 END), 0) AS pendingCount,
+            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW') THEN 1 ELSE 0 END), 0) AS failedCount
+        FROM transactions
+        WHERE timestamp >= :startOfDay
+        """
+    )
+    fun observeTodayStats(startOfDay: Long): Flow<DashboardStats>
+
+    @Query(
+        """
         SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0.0) AS total FROM transactions 
         WHERE timestamp >= :startOfDay AND status = 'CONFIRMED'
         """
     )
     suspend fun getTodayStats(startOfDay: Long): TodayStats
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT')")
+    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW')")
     fun getActionNeededCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING')")
+    fun observeQueueLength(): Flow<Int>
+
+    @Query(
+        """
+        SELECT customerName, amount, timestamp
+        FROM transactions WHERE status = 'CONFIRMED'
+        ORDER BY timestamp DESC LIMIT 1
+        """
+    )
+    fun observeLastSuccessfulRecharge(): Flow<LastSuccessfulRecharge?>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(transaction: TransactionEntity): Long
@@ -77,5 +163,18 @@ interface TransactionDao {
     data class TodayStats(
         val count: Int,
         val total: Double
+    )
+
+    data class DashboardStats(
+        val todayRecharges: Int,
+        val todayTotal: Double,
+        val pendingCount: Int,
+        val failedCount: Int
+    )
+
+    data class LastSuccessfulRecharge(
+        val customerName: String,
+        val amount: Double,
+        val timestamp: Long
     )
 }

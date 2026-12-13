@@ -7,5 +7,6 @@ enum class TransactionStatus {
     CONFIRMED,
     FAILED,
     INVALID_AMOUNT,
+    MANUAL_REVIEW,
     DISMISSED
 }

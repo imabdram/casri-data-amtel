@@ -29,6 +29,16 @@ interface CustomerDao {
 
     @Query(
         """
+        SELECT * FROM customers
+        WHERE id != :excludeId
+          AND (payingNumber = :number OR payingNumber2 = :number OR rechargeNumber = :number)
+        LIMIT 1
+        """
+    )
+    suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity?
+
+    @Query(
+        """
         SELECT * FROM customers 
         WHERE name LIKE '%' || :query || '%' 
            OR payingNumber LIKE '%' || :query || '%' 

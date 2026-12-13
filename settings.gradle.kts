@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "CasriDataAmtel"
 include(":app")
+include(":benchmark")

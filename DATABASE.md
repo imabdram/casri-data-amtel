@@ -1,6 +1,6 @@
 # Database
 
-Room database version **1**, schema exported to `app/schemas`.
+Room database version **5**, schema exported to `app/schemas`.
 
 ## `customers`
 
@@ -29,11 +29,14 @@ Room database version **1**, schema exported to `app/schemas`.
 | amount | Double | Payment amount |
 | plan | PlanType | Plan used |
 | ussdCode | String | Exact USSD string dialed |
-| status | TransactionStatus | QUEUED, SENDING, SENT, CONFIRMED, FAILED, INVALID_AMOUNT, DISMISSED |
+| status | TransactionStatus | QUEUED, SENDING, SENT, CONFIRMED, FAILED, INVALID_AMOUNT, MANUAL_REVIEW, DISMISSED |
 | amtelConfirmationRef | String? | From 913 SMS |
 | errorMessage | String? | Failure reason |
 | rawSms | String | Full SMS text |
 | timestamp | Long | Epoch millis, indexed |
+| providerEventTimestamp | Long? | Timestamp stated by the provider, when available |
+| receivedAt | Long | Phone receive time |
+| fingerprint | String | Normalized provider/payment fingerprint, indexed |
 
 ## `unknown_payments`
 
@@ -48,6 +51,9 @@ Room database version **1**, schema exported to `app/schemas`.
 | rawSms | String | Full SMS text |
 | isDismissed | Boolean | Default false, indexed |
 | timestamp | Long | Epoch millis |
+| providerEventTimestamp | Long? | Timestamp stated by the provider, when available |
+| receivedAt | Long | Phone receive time |
+| fingerprint | String | Normalized provider/payment fingerprint, indexed |
 
 ## `ignored_numbers`
 
@@ -56,6 +62,25 @@ Room database version **1**, schema exported to `app/schemas`.
 | normalizedNumber | String | Primary key |
 | senderName | String | Last seen sender name |
 | ignoredAt | Long | Epoch millis |
+
+## `external_recharges`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | Long | Primary key, auto-generated |
+| confirmationRef | String | Unique 913 confirmation reference |
+| rechargeNumber | String | Amtel number from the confirmation |
+| amount | Double | External recharge amount |
+| newEvcBalance | Double | Balance reported by the confirmation |
+| timestamp | Long | When the confirmation was received |
+| providerEventTimestamp | Long? | Timestamp stated by the 913 provider message, when available |
+| receivedAt | Long | Phone receive time |
+
+Unmatched 913 confirmations are recorded here. A later matching payment within the configured review window becomes `MANUAL_REVIEW` and is never automatically sent. Provider event time and phone receive time are stored separately.
+
+Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+
+Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
 
 ## Type Converters
 

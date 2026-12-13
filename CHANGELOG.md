@@ -20,6 +20,9 @@
 - `NotificationHelper` and use-case layer
 - Four-tab Compose UI: Dashboard, Transactions, Automation, Settings
 - Customers and Unknown Payments screens
+- Paging-based transaction history with lightweight list projections
+- Room v5 indexes for history filtering and recharge lookups
+- Macrobenchmark coverage for startup, bottom navigation, and dashboard/history navigation
 
 ### Fixed
 - Gradle wrapper distribution download timeout (copied local Gradle zip to wrapper cache)
@@ -35,6 +38,10 @@
 - `UssdQueueManager` now actually shows the `RechargeOverlayService` countdown and honors the Cancel broadcast (marks transaction `DISMISSED`)
 - Release build falls back to debug signing when no keystore is configured, so `assembleRelease` verifies R8 without secrets
 - Replaced deprecated `Icons.Filled.List` with `Icons.AutoMirrored.Filled.List`
+- Customer search now runs in Room with debounce instead of filtering the full customer table in Compose state
+- Automation dashboard no longer loads the complete transaction table to calculate queue and latest-recharge summaries
+- Settings text and slider changes are persisted with a short debounce to avoid writing on every keystroke
+- Restored Customers as a primary bottom-navigation tab and removed Automation from the bottom bar; background recharge logic remains unchanged
 
 ### Verified
 - `./gradlew testDebugUnitTest` — all 22 unit tests pass
@@ -42,4 +49,21 @@
 # Unreleased
 
 - Added offline Windows PowerShell development automation and USB testing documentation under `dev-tools/`.
+- Added the Casri Compose design-system foundation with branded color, typography, spacing, shape, and light/dark theme tokens.
+- Added reusable Compose presentation components for scaffolding, balance, metrics, statuses, sections, and transactions.
+- Refreshed the Dashboard presentation with the shared design-system components while preserving existing state and navigation behavior.
+- Improved `build.ps1` with local Gradle fallback and automatic default Android SDK detection.
+- Optimized Dashboard transaction summaries with a Room aggregate query and made Customers a primary bottom-navigation destination.
+- Reduced startup work by loading only queued transactions during USSD queue recovery.
+- Added duplicate payment-number validation, explicit Save / Save & Send customer actions, and plan labels with USSD codes.
+- Added external-recharge detection: matching late payments now require manual review instead of automatic USSD.
+- Added offline-first future sync design documentation; no network functionality was introduced.
+- Added a first-open permission flow that requests required runtime permissions one at a time and offers battery-optimization exemption.
+- Documented multipart SMS handling, SIM-targeted empty-PIN USSD fallback, reboot recovery, Android 14 foreground-service metadata, and manual recharge safeguards.
+- Added Phase 1 Macrobenchmark and Baseline Profile measurement scaffolding; no performance improvement is claimed yet.
+
+# Unreleased
+
+- Fixed the USSD queue stopping when the recharge overlay permission is missing.
+- Added overlay permission status and a direct Settings action.
 

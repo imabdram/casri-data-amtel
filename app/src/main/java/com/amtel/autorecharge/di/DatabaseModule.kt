@@ -30,6 +30,9 @@ object DatabaseModule {
     fun provideBundleDao(database: AppDatabase) = database.bundleDao()
 
     @Provides
+    fun provideExternalRechargeDao(database: AppDatabase) = database.externalRechargeDao()
+
+    @Provides
     fun provideCustomerDao(database: AppDatabase) = database.customerDao()
 
     @Provides

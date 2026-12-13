@@ -20,6 +20,7 @@ class EvcSmsParser : SmsParser {
         val balance = extractBalance(body)
         val dateTime = extractDateTime(body)
         val uniqueKey = "EVC_${normalizedNumber}_${amount}_${dateTime}_${balance}"
+        val eventTimestamp = SmsEventTimeParser.parse(body)
 
         return ParsedSms.Payment(
             provider = "EVC",
@@ -29,7 +30,9 @@ class EvcSmsParser : SmsParser {
             balance = balance,
             rawSms = body,
             uniqueKey = uniqueKey,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            providerEventTimestamp = eventTimestamp,
+            fingerprint = SmsFingerprint.build(provider, normalizedNumber, amount, eventTimestamp, uniqueKey)
         )
     }
 

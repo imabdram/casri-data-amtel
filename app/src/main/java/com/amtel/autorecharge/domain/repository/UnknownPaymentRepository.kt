@@ -7,6 +7,7 @@ interface UnknownPaymentRepository {
     fun getActive(): Flow<List<UnknownPaymentEntity>>
     fun getActiveCount(): Flow<Int>
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
+    suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity?
     suspend fun insert(payment: UnknownPaymentEntity): Long
     suspend fun update(payment: UnknownPaymentEntity)
     suspend fun dismiss(id: Long)

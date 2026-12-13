@@ -14,9 +14,8 @@ import java.io.IOException
 /**
  * Instrumented migration test scaffold.
  *
- * The database is currently at version 1 with no migrations. When schema
- * changes land, add a `Migration` in `DatabaseModule` and extend this test
- * with `helper.createDatabase(TEST_DB, 1)` → `runMigrationsAndValidate(...)`.
+ * The latest schema migration is covered explicitly below. Add a matching
+ * test whenever a future Room schema version is introduced.
  *
  * Requires an emulator or device: `./gradlew connectedDebugAndroidTest`.
  */
@@ -41,5 +40,12 @@ class MigrationTest {
         assertNotNull(db.openHelper.readableDatabase)
         db.close()
         context.deleteDatabase(TEST_DB)
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion4To5() {
+        helper.createDatabase(TEST_DB, 4).close()
+        helper.runMigrationsAndValidate(TEST_DB, 5, true, AppDatabase.MIGRATION_4_5)
     }
 }

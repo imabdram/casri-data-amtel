@@ -24,8 +24,8 @@ AGP 8.x disables BuildConfig generation by default. It is enabled with `buildFea
 ## 8. Backup Format Versioning
 Backups are JSON via Kotlinx Serialization. The payload includes `version`, `appVersion`, and `exportedAt` so future releases can migrate older backups.
 
-## 9. Four-Tab Bottom Navigation
-Dashboard, Transactions, Automation, and Settings are bottom tabs. Customers and Unknown Payments are pushed from Dashboard quick actions to keep the primary nav uncluttered.
+## 9. Four-Tab Bottom Navigation (superseded)
+The original navigation plan used Dashboard, Transactions, Automation, and Settings. This was superseded by Decision 17 after the user requested Customers as a primary tab.
 
 ## 10. Secondary Payer Number
 `CustomerEntity.payingNumber2` was added so a single customer can receive payments from two mobile-money numbers without creating duplicate customer rows.
@@ -41,3 +41,19 @@ Dashboard, Transactions, Automation, and Settings are bottom tabs. Customers and
 
 ## 13. Overlay Before USSD
 A draggable system overlay shows customer, USSD code, and a 5-second countdown. Cancel aborts the queued transaction. This is a safeguard against accidental USSD execution.
+
+## 14. External Recharge Duplicate Safeguard
+
+Unmatched Amtel `913` confirmations are stored as external recharge events. A later matching payment for the same Amtel number and amount within the configurable review window is stored as `MANUAL_REVIEW` and is not queued for USSD. Manual approval reuses the existing transaction retry action.
+
+## 15. Future Sync Boundary
+
+Room remains the offline source of truth. A future Neon/PostgreSQL service may synchronize append-only events through an outbox, but no network dependency, remote-triggered USSD, PIN sync, or raw SMS upload is allowed without separate privacy and security approval.
+
+## 16. Performance Data Access
+
+Transaction history uses Room projections and Paging 3 rather than loading full transaction entities or raw SMS text into memory. Full entities remain available for validation, duplicate protection, retry, confirmation, and audit actions. Performance changes require before/after measurements on the same physical device.
+## Decision 17: Primary navigation keeps Customers visible
+
+The primary bottom navigation is Dashboard, Customers, Transactions, and Settings. Automation is not a bottom-navigation destination; its recharge behavior remains owned by the background service and existing dashboard/settings controls. Customers and Unknown Payments remain available through dashboard actions where appropriate.
+

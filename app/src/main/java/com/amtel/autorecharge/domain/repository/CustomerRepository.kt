@@ -7,6 +7,7 @@ interface CustomerRepository {
     fun getAll(): Flow<List<CustomerEntity>>
     suspend fun getById(id: Long): CustomerEntity?
     suspend fun findByNumber(number: String): CustomerEntity?
+    suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity?
     fun search(query: String): Flow<List<CustomerEntity>>
     suspend fun save(customer: CustomerEntity): Long
     suspend fun update(customer: CustomerEntity)

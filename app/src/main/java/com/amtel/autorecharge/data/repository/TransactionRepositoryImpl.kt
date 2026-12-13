@@ -2,10 +2,14 @@ package com.amtel.autorecharge.data.repository
 
 import com.amtel.autorecharge.data.local.dao.TransactionDao
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import androidx.paging.PagingSource
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,8 +21,30 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override fun getAll(): Flow<List<TransactionEntity>> = transactionDao.getAll()
 
+    override fun getHistory(filter: TransactionHistoryFilter): PagingSource<Int, TransactionListItem> =
+        when (filter) {
+            TransactionHistoryFilter.ALL -> transactionDao.getHistory()
+            TransactionHistoryFilter.CONFIRMED -> transactionDao.getConfirmedHistory()
+            TransactionHistoryFilter.PENDING -> transactionDao.getPendingHistory()
+            TransactionHistoryFilter.FAILED -> transactionDao.getFailedHistory()
+        }
+
+    override suspend fun getQueued(): List<TransactionEntity> = withContext(Dispatchers.IO) {
+        transactionDao.getQueued()
+    }
+
     override fun getSince(startOfDay: Long): Flow<List<TransactionEntity>> =
         transactionDao.getSince(startOfDay)
+
+    override fun observeTodayStats(startOfDay: Long): Flow<TransactionRepository.DashboardStats> =
+        transactionDao.observeTodayStats(startOfDay).map { stats ->
+            TransactionRepository.DashboardStats(
+                todayRecharges = stats.todayRecharges,
+                todayTotal = stats.todayTotal,
+                pendingCount = stats.pendingCount,
+                failedCount = stats.failedCount
+            )
+        }
 
     override suspend fun getById(id: Long): TransactionEntity? = withContext(Dispatchers.IO) {
         transactionDao.getById(id)
@@ -26,6 +52,22 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun getByUniqueKey(key: String): TransactionEntity? = withContext(Dispatchers.IO) {
         transactionDao.getByUniqueKey(key)
+    }
+
+    override suspend fun getByFingerprint(fingerprint: String): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.getByFingerprint(fingerprint)
+    }
+
+    override suspend fun getByConfirmationRef(ref: String): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.getByConfirmationRef(ref)
+    }
+
+    override suspend fun findRecentFailedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.findRecentFailedByRechargeAndAmount(rechargeNumber, amount, since)
     }
 
     override suspend fun findPendingByRechargeAndAmount(
@@ -42,6 +84,15 @@ class TransactionRepositoryImpl @Inject constructor(
         }
 
     override fun getActionNeededCount(): Flow<Int> = transactionDao.getActionNeededCount()
+
+    override fun observeQueueLength(): Flow<Int> = transactionDao.observeQueueLength()
+
+    override fun observeLastSuccessfulRecharge(): Flow<TransactionRepository.LastSuccessfulRecharge?> =
+        transactionDao.observeLastSuccessfulRecharge().map { summary ->
+            summary?.let {
+                TransactionRepository.LastSuccessfulRecharge(it.customerName, it.amount, it.timestamp)
+            }
+        }
 
     override suspend fun insert(transaction: TransactionEntity): Long = withContext(Dispatchers.IO) {
         transactionDao.insert(transaction)

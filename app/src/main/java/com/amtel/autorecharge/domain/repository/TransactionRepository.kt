@@ -1,19 +1,43 @@
 package com.amtel.autorecharge.domain.repository
 
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import androidx.paging.PagingSource
 import kotlinx.coroutines.flow.Flow
 
 interface TransactionRepository {
+    data class DashboardStats(
+        val todayRecharges: Int,
+        val todayTotal: Double,
+        val pendingCount: Int,
+        val failedCount: Int
+    )
+
     fun getAll(): Flow<List<TransactionEntity>>
+    fun getHistory(filter: TransactionHistoryFilter): PagingSource<Int, TransactionListItem>
+    suspend fun getQueued(): List<TransactionEntity>
     fun getSince(startOfDay: Long): Flow<List<TransactionEntity>>
+    fun observeTodayStats(startOfDay: Long): Flow<DashboardStats>
     suspend fun getById(id: Long): TransactionEntity?
     suspend fun getByUniqueKey(key: String): TransactionEntity?
+    suspend fun getByFingerprint(fingerprint: String): TransactionEntity?
+    suspend fun getByConfirmationRef(ref: String): TransactionEntity?
+    suspend fun findRecentFailedByRechargeAndAmount(rechargeNumber: String, amount: Double, since: Long): TransactionEntity?
     suspend fun findPendingByRechargeAndAmount(rechargeNumber: String, amount: Double): TransactionEntity?
     suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double>
     fun getActionNeededCount(): Flow<Int>
+    fun observeQueueLength(): Flow<Int>
+    fun observeLastSuccessfulRecharge(): Flow<LastSuccessfulRecharge?>
     suspend fun insert(transaction: TransactionEntity): Long
     suspend fun update(transaction: TransactionEntity)
     suspend fun updateStatus(id: Long, status: TransactionStatus, errorMessage: String? = null)
     suspend fun confirm(id: Long, ref: String)
+
+    data class LastSuccessfulRecharge(
+        val customerName: String,
+        val amount: Double,
+        val timestamp: Long
+    )
 }

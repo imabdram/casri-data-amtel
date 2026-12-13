@@ -36,3 +36,11 @@ Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
 6. Wait `ussdDelayMs` (default 6000 ms) before the next queued item.
 7. If no `913` confirmation SMS arrives within 60 seconds, the transaction is marked `FAILED` with "Confirmation timeout".
 8. When a `913` SMS arrives, `AmtelConfirmParser` extracts the ref/amount/rechargeNumber/newEvcBalance, updates `latestEvcBalance`, and marks the most recent matching `SENT`/`SENDING` transaction `CONFIRMED`.
+
+## Safety and device edge cases
+
+- `SmsBroadcastReceiver` joins every PDU from a multipart SMS before parsing; this is required for long SAHAL messages.
+- A configured PIN uses silent USSD on the selected subscription. An empty PIN uses interactive `ACTION_CALL` and attaches the selected SIM's `EXTRA_PHONE_ACCOUNT_HANDLE` so the operator can enter the PIN.
+- The foreground service is declared with Android 14 `specialUse` metadata and is restarted after boot only when the Master Switch is enabled.
+- Manual recharge from Customers uses the same FIFO queue and confirmation workflow as an SMS-triggered recharge.
+- No real-money USSD command is generated automatically by documentation or testing tools; the operator must approve manual review items.

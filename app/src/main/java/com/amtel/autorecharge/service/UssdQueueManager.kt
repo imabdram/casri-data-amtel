@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.local.SettingsDataStore
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,15 +44,21 @@ class UssdQueueManager @Inject constructor(
         scope.launch {
             recoverQueue()
             for (request in queue) {
-                process(request)
+                try {
+                    process(request)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    // A failed overlay or telephony call must not kill the FIFO consumer.
+                    markFailed(request, error.message ?: "Recharge processing failed")
+                }
             }
         }
     }
 
     /** Re-enqueue transactions left QUEUED by a previous process death. */
     private suspend fun recoverQueue() {
-        val queued = transactionRepository.getAll().first()
-            .filter { it.status == TransactionStatus.QUEUED }
+        val queued = transactionRepository.getQueued()
         queued.forEach { tx ->
             queue.send(
                 RechargeRequest(
@@ -96,23 +104,12 @@ class UssdQueueManager @Inject constructor(
             executeInteractiveUssd(request.ussdCode, subId)
         }
 
-        result.fold(
-            onSuccess = {
-                transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENT)
-                scheduleConfirmationTimeout(request.transactionId)
-            },
-            onFailure = { error ->
-                transactionRepository.updateStatus(
-                    request.transactionId,
-                    TransactionStatus.FAILED,
-                    error.message
-                )
-                notificationHelper.showAlert(
-                    "Recharge failed",
-                    "${request.customerName}: ${error.message ?: "Unknown error"}"
-                )
-            }
-        )
+        if (result.isSuccess) {
+            transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENT)
+            scheduleConfirmationTimeout(request.transactionId)
+        } else {
+            markFailed(request, result.exceptionOrNull()?.message ?: "Unknown error")
+        }
 
         delay(delayMs)
     }
@@ -187,6 +184,15 @@ class UssdQueueManager @Inject constructor(
         request: RechargeRequest,
         durationMs: Long
     ): Boolean = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+            continuation.resumeWith(
+                kotlin.Result.failure(
+                    IllegalStateException("Overlay permission is required. Enable Display over other apps in Settings.")
+                )
+            )
+            return@suspendCancellableCoroutine
+        }
+
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (continuation.isActive) continuation.resume(true)
@@ -220,6 +226,14 @@ class UssdQueueManager @Inject constructor(
                 RechargeOverlayService.stop(context)
             }
         }
+    }
+
+    private suspend fun markFailed(request: RechargeRequest, message: String) {
+        transactionRepository.updateStatus(request.transactionId, TransactionStatus.FAILED, message)
+        notificationHelper.showAlert(
+            "Recharge failed",
+            "${request.customerName}: $message"
+        )
     }
 
     private fun scheduleConfirmationTimeout(transactionId: Long) {

@@ -2,11 +2,13 @@ package com.amtel.autorecharge.domain.usecase
 
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -20,6 +22,7 @@ import javax.inject.Inject
 class ProcessIncomingSmsUseCase @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val transactionRepository: TransactionRepository,
+    private val externalRechargeRepository: ExternalRechargeRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
@@ -38,15 +41,35 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     private suspend fun handlePayment(payment: ParsedSms.Payment, masterOn: Boolean) {
-        if (!masterOn) return
-
         val existingTransaction = transactionRepository.getByUniqueKey(payment.uniqueKey)
         if (existingTransaction != null) return
+        val existingFingerprint = transactionRepository.getByFingerprint(payment.fingerprint)
+        if (existingFingerprint != null) return
 
         val existingUnknown = unknownPaymentRepository.getByUniqueKey(payment.uniqueKey)
         if (existingUnknown != null) return
+        val existingUnknownFingerprint = unknownPaymentRepository.getByFingerprint(payment.fingerprint)
+        if (existingUnknownFingerprint != null) return
 
         if (ignoredNumberRepository.getByNumber(payment.payingNumber) != null) return
+
+        if (!masterOn) {
+            unknownPaymentRepository.insert(
+                UnknownPaymentEntity(
+                    uniqueKey = payment.uniqueKey,
+                    provider = payment.provider,
+                    senderName = payment.senderName,
+                    payingNumber = payment.payingNumber,
+                    amount = payment.amount,
+                    rawSms = payment.rawSms,
+                    timestamp = payment.timestamp,
+                    providerEventTimestamp = payment.providerEventTimestamp,
+                    receivedAt = payment.timestamp,
+                    fingerprint = payment.fingerprint
+                )
+            )
+            return
+        }
 
         val customer = customerRepository.findByNumber(payment.payingNumber)
         if (customer == null) {
@@ -58,7 +81,10 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                     payingNumber = payment.payingNumber,
                     amount = payment.amount,
                     rawSms = payment.rawSms,
-                    timestamp = payment.timestamp
+                    timestamp = payment.timestamp,
+                    providerEventTimestamp = payment.providerEventTimestamp,
+                    receivedAt = payment.timestamp,
+                    fingerprint = payment.fingerprint
                 )
             )
             if (id == -1L) return
@@ -75,6 +101,36 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         val isValidAmount = bundleRepository.isValidAmount(customer.plan, payment.amount)
         val pin = settings.amtelPin.first()
         val ussdCode = UssdFormatter.buildUssd(customer.plan, customer.rechargeNumber, payment.amount, pin)
+        val reviewWindowMs = settings.externalReviewWindowMs.first().toLong()
+        val recentExactExternalRecharge = externalRechargeRepository.findRecent(
+            rechargeNumber = customer.rechargeNumber,
+            amount = payment.amount,
+            since = payment.timestamp - reviewWindowMs
+        )
+        val latestExactExternalRecharge = externalRechargeRepository.findLatestByNumberAndAmount(
+            customer.rechargeNumber,
+            payment.amount
+        )
+        val eventMatchedExternalRecharge = latestExactExternalRecharge?.let { external ->
+            val paymentEvent = payment.providerEventTimestamp
+            val externalEvent = external.providerEventTimestamp
+            paymentEvent != null && externalEvent != null &&
+                    kotlin.math.abs(paymentEvent - externalEvent) <= MAX_EXTERNAL_RECONCILIATION_WINDOW_MS
+        } == true
+        val recentNumberExternalRecharge = externalRechargeRepository.findRecentForNumber(
+            customer.rechargeNumber,
+            payment.timestamp - reviewWindowMs
+        )
+        val externalAmountMismatch = recentNumberExternalRecharge != null &&
+                kotlin.math.abs(recentNumberExternalRecharge.amount - payment.amount) > AMOUNT_EPSILON
+        val possibleExternalRecharge = recentExactExternalRecharge
+            ?: latestExactExternalRecharge?.takeIf { eventMatchedExternalRecharge }
+        val requiresManualReview = possibleExternalRecharge != null || externalAmountMismatch
+        val reviewReason = when {
+            externalAmountMismatch -> "External recharge detected with a different amount; review required"
+            possibleExternalRecharge != null -> "Possible duplicate: external recharge ${possibleExternalRecharge.confirmationRef} was recorded recently"
+            else -> null
+        }
 
         val transaction = TransactionEntity(
             uniqueKey = payment.uniqueKey,
@@ -86,15 +142,23 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             amount = payment.amount,
             plan = customer.plan,
             ussdCode = ussdCode,
-            status = if (isValidAmount) TransactionStatus.QUEUED else TransactionStatus.INVALID_AMOUNT,
+            status = when {
+                !isValidAmount -> TransactionStatus.INVALID_AMOUNT
+                requiresManualReview -> TransactionStatus.MANUAL_REVIEW
+                else -> TransactionStatus.QUEUED
+            },
             rawSms = payment.rawSms,
-            timestamp = payment.timestamp
+            errorMessage = reviewReason,
+            timestamp = payment.timestamp,
+            providerEventTimestamp = payment.providerEventTimestamp,
+            receivedAt = payment.timestamp,
+            fingerprint = payment.fingerprint
         )
 
         val id = transactionRepository.insert(transaction)
         if (id == -1L) return
 
-        if (isValidAmount) {
+        if (isValidAmount && !requiresManualReview) {
             ussdQueueManager.enqueue(
                 RechargeRequest(
                     transactionId = id,
@@ -105,6 +169,12 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                     plan = customer.plan,
                     ussdCode = ussdCode
                 )
+            )
+        } else if (requiresManualReview) {
+            notificationHelper.showPaymentNotification(
+                if (externalAmountMismatch) "External recharge amount mismatch" else "Possible duplicate recharge",
+                "${customer.name} needs manual review before sending",
+                "transactions"
             )
         } else {
             notificationHelper.showPaymentNotification(
@@ -124,6 +194,34 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         )
         if (transaction != null) {
             transactionRepository.confirm(transaction.id, confirmation.ref)
+        } else {
+            val lateFailed = transactionRepository.findRecentFailedByRechargeAndAmount(
+                rechargeNumber = confirmation.rechargeNumber,
+                amount = confirmation.amount,
+                since = confirmation.timestamp - MAX_EXTERNAL_RECONCILIATION_WINDOW_MS
+            )
+            if (lateFailed != null) {
+                transactionRepository.confirm(lateFailed.id, confirmation.ref)
+                return
+            }
+            if (transactionRepository.getByConfirmationRef(confirmation.ref) == null) {
+                externalRechargeRepository.record(
+                    ExternalRechargeEntity(
+                        confirmationRef = confirmation.ref,
+                        rechargeNumber = confirmation.rechargeNumber,
+                        amount = confirmation.amount,
+                        newEvcBalance = confirmation.newEvcBalance,
+                        timestamp = confirmation.timestamp,
+                        providerEventTimestamp = confirmation.providerEventTimestamp,
+                        receivedAt = confirmation.timestamp
+                    )
+                )
+            }
         }
+    }
+
+    companion object {
+        private const val AMOUNT_EPSILON = 0.0001
+        private const val MAX_EXTERNAL_RECONCILIATION_WINDOW_MS = 24 * 60 * 60 * 1000L
     }
 }

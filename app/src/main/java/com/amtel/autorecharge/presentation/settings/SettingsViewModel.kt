@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -30,6 +32,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state
+    private val pendingWrites = mutableMapOf<String, Job>()
 
     init {
         settings.amtelPin
@@ -40,6 +43,9 @@ class SettingsViewModel @Inject constructor(
             .launchIn(viewModelScope)
         settings.ussdDelayMs
             .onEach { _state.value = _state.value.copy(ussdDelayMs = it) }
+            .launchIn(viewModelScope)
+        settings.externalReviewWindowMs
+            .onEach { _state.value = _state.value.copy(externalReviewWindowMs = it) }
             .launchIn(viewModelScope)
         settings.sahalSenders
             .onEach { _state.value = _state.value.copy(sahalSenders = it.joinToString(",")) }
@@ -77,7 +83,9 @@ class SettingsViewModel @Inject constructor(
         val ignored = powerManager.isIgnoringBatteryOptimizations(application.packageName)
         _state.value = _state.value.copy(
             permissions = granted,
-            batteryOptimized = !ignored
+            batteryOptimized = !ignored,
+            overlayPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(application)
         )
     }
 
@@ -96,7 +104,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setPin(pin: String) {
-        viewModelScope.launch { settings.setAmtelPin(pin) }
+        _state.value = _state.value.copy(pin = pin)
+        scheduleWrite("pin") { settings.setAmtelPin(pin) }
     }
 
     fun setSubscriptionId(id: Int) {
@@ -104,27 +113,45 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setUssdDelay(delay: Int) {
-        viewModelScope.launch { settings.setUssdDelayMs(delay) }
+        _state.value = _state.value.copy(ussdDelayMs = delay)
+        scheduleWrite("ussdDelay") { settings.setUssdDelayMs(delay) }
+    }
+
+    fun setExternalReviewWindow(windowMs: Int) {
+        _state.value = _state.value.copy(externalReviewWindowMs = windowMs)
+        scheduleWrite("reviewWindow") { settings.setExternalReviewWindowMs(windowMs) }
     }
 
     fun setSahalSenders(value: String) {
-        viewModelScope.launch { settings.setSahalSenders(value.split(",").map { it.trim() }) }
+        _state.value = _state.value.copy(sahalSenders = value)
+        scheduleWrite("sahalSenders") { settings.setSahalSenders(value.split(",").map { it.trim() }) }
     }
 
     fun setMycashSenders(value: String) {
-        viewModelScope.launch { settings.setMycashSenders(value.split(",").map { it.trim() }) }
+        _state.value = _state.value.copy(mycashSenders = value)
+        scheduleWrite("mycashSenders") { settings.setMycashSenders(value.split(",").map { it.trim() }) }
     }
 
     fun setAmtelConfirmSenders(value: String) {
-        viewModelScope.launch { settings.setAmtelConfirmSenders(value.split(",").map { it.trim() }) }
+        _state.value = _state.value.copy(amtelConfirmSenders = value)
+        scheduleWrite("amtelConfirmSenders") { settings.setAmtelConfirmSenders(value.split(",").map { it.trim() }) }
     }
 
     fun setEvcSenders(value: String) {
-        viewModelScope.launch { settings.setEvcSenders(value.split(",").map { it.trim() }) }
+        _state.value = _state.value.copy(evcSenders = value)
+        scheduleWrite("evcSenders") { settings.setEvcSenders(value.split(",").map { it.trim() }) }
     }
 
     fun setThemeMode(mode: SettingsDataStore.ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    private fun scheduleWrite(key: String, write: suspend () -> Unit) {
+        pendingWrites[key]?.cancel()
+        pendingWrites[key] = viewModelScope.launch {
+            delay(250)
+            write()
+        }
     }
 
     fun export(uri: Uri) {
@@ -143,6 +170,7 @@ class SettingsViewModel @Inject constructor(
         val pin: String = "",
         val subscriptionId: Int = -1,
         val ussdDelayMs: Int = 6000,
+        val externalReviewWindowMs: Int = SettingsDataStore.DEFAULT_EXTERNAL_REVIEW_WINDOW_MS,
         val sahalSenders: String = "",
         val mycashSenders: String = "",
         val amtelConfirmSenders: String = "",
@@ -150,6 +178,7 @@ class SettingsViewModel @Inject constructor(
         val themeMode: SettingsDataStore.ThemeMode = SettingsDataStore.ThemeMode.SYSTEM,
         val permissions: Map<String, Boolean> = emptyMap(),
         val batteryOptimized: Boolean = false,
+        val overlayPermissionGranted: Boolean = false,
         val simList: List<SimInfo> = emptyList(),
         val versionName: String = "",
         val versionCode: Int = 0
