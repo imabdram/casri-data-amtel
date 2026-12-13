@@ -1,6 +1,8 @@
 package com.amtel.autorecharge.domain.usecase
 
+import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -12,15 +14,14 @@ import javax.inject.Inject
 class ExecuteRechargeUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val ussdQueueManager: UssdQueueManager,
-    private val settingsProvider: javax.inject.Provider<com.amtel.autorecharge.data.local.SettingsDataStore>
+    private val settings: SettingsDataStore
 ) {
 
     suspend operator fun invoke(customer: CustomerEntity, amount: Double): Long {
-        val settings = settingsProvider.get()
         val pin = settings.amtelPin.first()
         val ussdCode = UssdFormatter.buildUssd(customer.plan, customer.rechargeNumber, amount, pin)
 
-        val transaction = com.amtel.autorecharge.data.local.entity.TransactionEntity(
+        val transaction = TransactionEntity(
             uniqueKey = "MANUAL_${customer.rechargeNumber}_${amount}_${System.currentTimeMillis()}",
             provider = "MANUAL",
             customerId = customer.id,
@@ -36,17 +37,19 @@ class ExecuteRechargeUseCase @Inject constructor(
         )
 
         val id = transactionRepository.insert(transaction)
-        ussdQueueManager.enqueue(
-            RechargeRequest(
-                transactionId = id,
-                customerName = customer.name,
-                payingNumber = customer.payingNumber,
-                rechargeNumber = customer.rechargeNumber,
-                amount = amount,
-                plan = customer.plan,
-                ussdCode = ussdCode
+        if (id != -1L) {
+            ussdQueueManager.enqueue(
+                RechargeRequest(
+                    transactionId = id,
+                    customerName = customer.name,
+                    payingNumber = customer.payingNumber,
+                    rechargeNumber = customer.rechargeNumber,
+                    amount = amount,
+                    plan = customer.plan,
+                    ussdCode = ussdCode
+                )
             )
-        )
+        }
         return id
     }
 }

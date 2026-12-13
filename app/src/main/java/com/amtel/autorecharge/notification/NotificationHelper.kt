@@ -64,7 +64,15 @@ class NotificationHelper @Inject constructor(
             .build()
     }
 
+    private fun canNotify(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     fun showPaymentNotification(title: String, message: String, action: String? = null) {
+        if (!canNotify()) return
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("destination", action)
@@ -85,6 +93,7 @@ class NotificationHelper @Inject constructor(
     }
 
     fun showAlert(title: String, message: String) {
+        if (!canNotify()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERT)
             .setContentTitle(title)
             .setContentText(message)

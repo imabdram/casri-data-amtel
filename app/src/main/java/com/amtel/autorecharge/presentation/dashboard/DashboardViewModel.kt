@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
@@ -45,12 +46,19 @@ class DashboardViewModel @Inject constructor(
 
         transactionRepository.getSince(startOfDay())
             .onEach { transactions ->
-                val confirmed = transactions.filter { it.status.name == "CONFIRMED" }
+                val confirmed = transactions.filter { it.status == TransactionStatus.CONFIRMED }
                 _state.value = _state.value.copy(
                     todayRecharges = confirmed.size,
                     todayTotal = confirmed.sumOf { it.amount },
-                    pendingCount = transactions.count { it.status.name == "SENT" || it.status.name == "SENDING" },
-                    failedCount = transactions.count { it.status.name == "FAILED" || it.status.name == "INVALID_AMOUNT" }
+                    pendingCount = transactions.count {
+                        it.status == TransactionStatus.SENT ||
+                                it.status == TransactionStatus.SENDING ||
+                                it.status == TransactionStatus.QUEUED
+                    },
+                    failedCount = transactions.count {
+                        it.status == TransactionStatus.FAILED ||
+                                it.status == TransactionStatus.INVALID_AMOUNT
+                    }
                 )
             }
             .launchIn(viewModelScope)
