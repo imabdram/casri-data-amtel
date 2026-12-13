@@ -5,6 +5,7 @@ import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 
 class EvcSmsParser : SmsParser {
 
+    override val provider: String = "EVC"
     override val senderIds: List<String> = listOf("192", "EVCPlus", "EVC PLUS")
 
     override fun canParse(sender: String): Boolean {

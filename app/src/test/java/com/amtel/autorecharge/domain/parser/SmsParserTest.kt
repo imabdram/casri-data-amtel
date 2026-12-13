@@ -98,4 +98,13 @@ class SmsParserTest {
         val result = registry.parse("mycash", body)
         assertNotNull(result)
     }
+
+    @Test
+    fun `parseByProvider parses SAHAL body with a custom sender id`() {
+        val body = "[SAHAL] Tix: 999999, Waxaad \$1 ka heshay NAME TEST (907000000) Tar: 01/01/26 12:00, Haraagaagu waa \$5."
+        val result = registry.parseByProvider("SAHAL", "custom-sender", body) as? ParsedSms.Payment
+        assertNotNull(result)
+        assertEquals("SAHAL_TIX_999999", result?.uniqueKey)
+        assertEquals("907000000", result?.payingNumber)
+    }
 }

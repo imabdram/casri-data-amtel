@@ -36,17 +36,17 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val trusted = listOf(
-                    settings.sahalSenders.first(),
-                    settings.mycashSenders.first(),
-                    settings.evcSenders.first(),
-                    settings.amtelConfirmSenders.first()
-                ).flatten()
+                val provider = when {
+                    settings.sahalSenders.first().any { it.equals(sender, ignoreCase = true) } -> "SAHAL"
+                    settings.mycashSenders.first().any { it.equals(sender, ignoreCase = true) } -> "MYCASH"
+                    settings.evcSenders.first().any { it.equals(sender, ignoreCase = true) } -> "EVC"
+                    settings.amtelConfirmSenders.first().any { it.equals(sender, ignoreCase = true) } -> "AMTEL_CONFIRM"
+                    else -> return@launch
+                }
 
-                val isTrusted = trusted.any { it.equals(sender, ignoreCase = true) }
-                if (!isTrusted) return@launch
-
-                val parsed = parserRegistry.parse(sender, fullBody) ?: return@launch
+                val parsed = parserRegistry.parseByProvider(provider, sender, fullBody)
+                    ?: parserRegistry.parse(sender, fullBody)
+                    ?: return@launch
                 processIncomingSms(parsed)
             } finally {
                 pendingResult.finish()

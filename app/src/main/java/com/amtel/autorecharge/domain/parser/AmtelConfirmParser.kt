@@ -5,6 +5,7 @@ import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 
 class AmtelConfirmParser : SmsParser {
 
+    override val provider: String = "AMTEL_CONFIRM"
     override val senderIds: List<String> = listOf("913")
 
     override fun canParse(sender: String): Boolean {

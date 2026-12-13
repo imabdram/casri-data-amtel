@@ -5,6 +5,7 @@ import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 
 class MyCashSmsParser : SmsParser {
 
+    override val provider: String = "MYCASH"
     override val senderIds: List<String> = listOf("MYCASH")
 
     override fun canParse(sender: String): Boolean {
