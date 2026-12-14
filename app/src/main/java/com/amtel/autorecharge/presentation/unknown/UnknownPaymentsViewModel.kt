@@ -116,6 +116,11 @@ class UnknownPaymentsViewModel @Inject constructor(
 
     fun clearSaveError() { _saveError.value = null }
 
+    suspend fun isPaymentNumberDuplicate(number: String, customerId: Long): Boolean {
+        if (CustomerNumberRules.paymentNumberError(number) != null) return false
+        return customerRepository.findByAnyNumberExcept(number, customerId) != null
+    }
+
     data class UnknownPaymentsState(
         val payments: List<UnknownPaymentEntity> = emptyList(),
         val bundles: List<BundleEntity> = emptyList()

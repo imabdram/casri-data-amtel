@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,13 +43,15 @@ class AddCustomerFormTest {
     private fun showForm(
         customer: CustomerEntity? = null,
         onSave: (CustomerEntity) -> Unit = {},
-        onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> }
+        onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> },
+        onCheckPaymentNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false }
     ) {
         composeRule.setContent {
             CasriDataAmtelTheme {
                 AddEditCustomerForm(
                     customer = customer,
                     bundles = sampleBundles,
+                    onCheckPaymentNumberDuplicate = onCheckPaymentNumberDuplicate,
                     onDismiss = {},
                     onSave = onSave,
                     onSaveAndSend = onSaveAndSend
@@ -169,6 +172,24 @@ class AddCustomerFormTest {
 
         composeRule.onNodeWithText("Payment numbers must be different.").assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerFormTags.SAVE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun duplicateExistingPaymentNumberShowsInlineError() {
+        showForm(onCheckPaymentNumberDuplicate = { _, _ -> true })
+
+        composeRule.onNodeWithTag(CustomerFormTags.PAYMENT_NUMBER)
+            .performScrollTo()
+            .performTextInput("612345678")
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(
+                "This number is already in use. Enter a different number."
+            ).fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText("This number is already in use. Enter a different number.")
+            .assertIsDisplayed()
     }
 
     @Test

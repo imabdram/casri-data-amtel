@@ -44,6 +44,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ fun AddEditCustomerForm(
     customer: CustomerEntity?,
     bundles: List<BundleEntity> = emptyList(),
     saveError: String? = null,
+    onCheckPaymentNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false },
     onDismiss: () -> Unit,
     onSave: (CustomerEntity) -> Unit,
     onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> },
@@ -104,6 +106,19 @@ fun AddEditCustomerForm(
     val state = remember(customer?.id, initialName, initialPaymentNumber) {
         CustomerFormState(customer, initialName, initialPaymentNumber)
     }
+    LaunchedEffect(state.paymentNumber, state.paymentTouched, customer?.id) {
+        state.paymentNumberAlreadyUsed = if (
+            state.paymentTouched &&
+            CustomerNumberRules.paymentNumberError(state.paymentNumber) == null
+        ) {
+            onCheckPaymentNumberDuplicate(state.paymentNumber, customer?.id ?: 0L)
+        } else {
+            false
+        }
+    }
+
+    val paymentNumberDuplicate =
+        state.paymentNumberAlreadyUsed || state.paymentNumberDuplicateInForm
 
     val planBundles = remember(bundles, state.plan) {
         bundles.filter { it.plan == state.plan && it.isEnabled }.sortedBy { it.amount }
@@ -142,6 +157,7 @@ fun AddEditCustomerForm(
                             state = state,
                             isEditing = isEditing,
                             planBundles = planBundles,
+                            paymentNumberDuplicate = paymentNumberDuplicate,
                             saveError = saveError,
                             scrollAreaModifier = Modifier.weight(1f),
                             onDismiss = onDismiss,
@@ -168,6 +184,7 @@ private fun CustomerFormContent(
     state: CustomerFormState,
     isEditing: Boolean,
     planBundles: List<BundleEntity>,
+    paymentNumberDuplicate: Boolean,
     saveError: String?,
     scrollAreaModifier: Modifier,
     onDismiss: () -> Unit,
@@ -176,11 +193,7 @@ private fun CustomerFormContent(
 ) {
     FormHeader(
         title = if (isEditing) "Edit customer" else "Add new customer",
-        subtitle = if (isEditing) {
-            "Update the details used to match this customer's payments."
-        } else {
-            "Add a customer so incoming payments can be matched and recharged safely."
-        },
+        subtitle = "",
         onClose = onDismiss
     )
     HorizontalDivider()
@@ -218,9 +231,16 @@ private fun CustomerFormContent(
             modifier = Modifier.fillMaxWidth().testTag(CustomerFormTags.PAYMENT_NUMBER),
             label = { Text("Payment number *") },
             supportingText = {
-                Text(state.paymentError ?: "The mobile-money number this customer pays from.")
+                Text(
+                    state.paymentError
+                        ?: if (paymentNumberDuplicate) {
+                            "This number is already in use. Enter a different number."
+                        } else {
+                            "The mobile-money number."
+                        }
+                )
             },
-            isError = state.paymentError != null,
+            isError = state.paymentError != null || paymentNumberDuplicate,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
@@ -714,6 +734,7 @@ private class CustomerFormState(
 
     var nameTouched by mutableStateOf(false)
     var paymentTouched by mutableStateOf(false)
+    var paymentNumberAlreadyUsed by mutableStateOf(false)
     var secondPaymentTouched by mutableStateOf(false)
     var rechargeTouched by mutableStateOf(false)
 
@@ -764,6 +785,17 @@ private class CustomerFormState(
             return first.isNotEmpty() && second.isNotEmpty() && first == second
         }
 
+    val paymentNumberDuplicateInForm: Boolean
+        get() {
+            val payment = PhoneNormalizer.normalize(paymentNumber)
+            if (payment.isEmpty()) return false
+            val duplicateOfSecond = addSecondPaymentNumber &&
+                PhoneNormalizer.normalize(secondPaymentNumber).let { it.isNotEmpty() && it == payment }
+            val normalizedRecharge = PhoneNormalizer.normalize(rechargeNumber)
+            return duplicateOfSecond ||
+                (normalizedRecharge.isNotEmpty() && normalizedRecharge == payment)
+        }
+
     val isMissingRequiredValue: Boolean
         get() = name.isBlank() ||
             PhoneNormalizer.normalize(paymentNumber).isEmpty() ||
@@ -777,7 +809,8 @@ private class CustomerFormState(
             PhoneNormalizer.normalize(rechargeNumber).isNotEmpty() &&
             CustomerNumberRules.rechargeNumberError(rechargeNumber) == null &&
             plan != null &&
-            !duplicatePaymentNumbers &&
+            !paymentNumberAlreadyUsed &&
+            !paymentNumberDuplicateInForm &&
             (!addSecondPaymentNumber || secondPaymentNumber.isBlank() ||
                 CustomerNumberRules.paymentNumberError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)

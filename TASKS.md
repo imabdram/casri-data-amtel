@@ -33,6 +33,7 @@
 
 ## In Progress
 
+- [ ] Run the targeted instrumentation test for the Add Customer duplicate payment-number warning; release compilation is verified.
 - [ ] Validate the larger payer number font in Unknown Payments with a debug build.
 - [ ] Remove the avatar from Unknown Payments rows; layout and changelog updated, build pending.
 - [ ] Support the MYCASH merchant message variant with `ganacsade` and `Haraagaagu:waa`; parser and format docs updated, tests not run.
@@ -60,6 +61,7 @@
 
 ## Done & Verified
 
+- [x] `gradlew.bat assembleRelease` — release build succeeds after restoring the required Add Customer form header arguments.
 - [x] Release 1.0.11 (versionCode 12): signed release APK built and verified, source committed/pushed to `main`, and APK published to GitHub Releases.
 - [x] Add Customer form uses a centered card (max width 560dp), with navigation/tappable insets on both fixed action bars and IME resizing; debug build succeeds. Samsung A17 visual verification remains pending.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the crimson/rose palette and overlay resource update.

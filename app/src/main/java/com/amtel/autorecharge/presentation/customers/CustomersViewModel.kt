@@ -141,6 +141,11 @@ class CustomersViewModel @Inject constructor(
         _saveError.value = null
     }
 
+    suspend fun isPaymentNumberDuplicate(number: String, customerId: Long): Boolean {
+        if (CustomerNumberRules.paymentNumberError(number) != null) return false
+        return customerRepository.findByAnyNumberExcept(number, customerId) != null
+    }
+
     private fun customerNumberError(customer: CustomerEntity): String? =
         CustomerNumberRules.paymentNumberError(customer.payingNumber)
             ?: customer.payingNumber2

@@ -102,6 +102,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
             customer = null,
             bundles = state.bundles,
             saveError = saveError,
+            onCheckPaymentNumberDuplicate = viewModel::isPaymentNumberDuplicate,
             initialName = payment.senderName,
             initialPaymentNumber = payment.payingNumber,
             onDismiss = {
