@@ -33,6 +33,7 @@
 
 ## In Progress
 
+- [ ] Accept `071` / `71` prefixes for primary and secondary payer numbers; implementation and docs updated, tests not run.
 - [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog now reserves navigation/tappable insets.
 - [ ] Set Automatic Recharge's first-run default to on while preserving saved user choices; implementation builds, behavior-level verification is pending.
 - [x] Add Room migration test(s), including the v4-to-v5 index migration

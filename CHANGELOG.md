@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Payer number validation now accepts `071xxxxxxx` and `71xxxxxxx` for primary and optional secondary payment numbers.
 - Adjusted the Add Customer dialog to reserve Android navigation-bar space so its Save action stays above the system navbar.
 - Automatic recharge is enabled by default on first launch; saved user choices continue to take precedence.
 - Changed the app's visual brand from teal to a warm crimson/red palette across light and dark themes, customer avatars, launcher icon, and recharge overlay styling. Success and warning colors remain semantically distinct.

@@ -3,13 +3,13 @@ package com.amtel.autorecharge.domain.ussd
 /** Local number formats accepted when adding or editing a customer. */
 object CustomerNumberRules {
 
-    /** Payer numbers must be 090xxxxxxx / 061xxxxxxx / 063xxxxxxx, with or without the 0. */
+    /** Payer numbers must use 090 / 061 / 063 / 071, with or without the leading 0. */
     fun paymentNumberError(input: String): String? = validate(
         input = input,
-        tenDigitPrefixes = setOf("090", "061", "063"),
-        nineDigitPrefixes = setOf("90", "61", "63"),
+        tenDigitPrefixes = setOf("090", "061", "063", "071"),
+        nineDigitPrefixes = setOf("90", "61", "63", "71"),
         label = "Payment number",
-        example = "090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, or 063xxxxxxx / 63xxxxxxx"
+        example = "090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, 063xxxxxxx / 63xxxxxxx, or 071xxxxxxx / 71xxxxxxx"
     )
 
     /** Amtel recharge numbers must be 071xxxxxxx or the same 9 digits without the 0. */

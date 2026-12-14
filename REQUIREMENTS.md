@@ -25,7 +25,7 @@
 21. Record 913 sale and reversal events once per transaction reference; subtract reversals from the dashboard's sales-today total.
 22. Allow user-triggered GitHub update checks; open APK assets in the browser and leave download/install under user control.
 23. Export/import customers and ignored numbers only; backups do not include transactions, settings, or PIN.
-24. When adding or editing a customer, accept payer numbers only as 090xxxxxxx / 061xxxxxxx / 063xxxxxxx (10 digits with the leading 0) or 90xxxxxxx / 61xxxxxxx / 63xxxxxxx (9 digits without it); accept Amtel recharge numbers only as 071xxxxxxx (10 digits) or 71xxxxxxx (9 digits). Apply the payer rule to an optional second payer number as well.
+24. When adding or editing a customer, accept payer numbers only as 090xxxxxxx / 061xxxxxxx / 063xxxxxxx / 071xxxxxxx (10 digits with the leading 0) or 90xxxxxxx / 61xxxxxxx / 63xxxxxxx / 71xxxxxxx (9 digits without it); accept Amtel recharge numbers only as 071xxxxxxx (10 digits) or 71xxxxxxx (9 digits). Apply the payer rule to an optional second payer number as well.
 25. The Add Customer form is shared by Customers and Unknown Payments. New customers have no preselected plan; require an explicit choice from the Zone 2 / Zone 1 grouped list. Unknown-payment creation pre-fills the sender name and payer number.
 
 ## Built-in bundle amounts
