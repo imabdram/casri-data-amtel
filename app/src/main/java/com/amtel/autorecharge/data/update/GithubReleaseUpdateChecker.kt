@@ -16,7 +16,7 @@ import javax.inject.Inject
 data class AppUpdate(val versionName: String, val releaseUrl: String, val apkUrl: String)
 
 sealed interface UpdateCheckResult {
-    data object UpToDate : UpdateCheckResult
+    data class UpToDate(val currentVersion: String, val latestVersion: String) : UpdateCheckResult
     data class Available(val update: AppUpdate) : UpdateCheckResult
     data class Failed(val message: String) : UpdateCheckResult
 }
@@ -46,7 +46,13 @@ class GithubReleaseUpdateChecker @Inject constructor(
             }
             val apkUrl = apk?.optString("browser_download_url").orEmpty()
             if (apkUrl.isBlank()) return@withContext UpdateCheckResult.Failed("The latest release has no APK asset")
-            if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext UpdateCheckResult.UpToDate
+            val currentVersion = BuildConfig.VERSION_NAME
+            if (!isNewer(tag, currentVersion)) {
+                return@withContext UpdateCheckResult.UpToDate(
+                    currentVersion = currentVersion,
+                    latestVersion = tag
+                )
+            }
             UpdateCheckResult.Available(
                 AppUpdate(tag, release.optString("html_url", RELEASES_URL), apkUrl)
             )

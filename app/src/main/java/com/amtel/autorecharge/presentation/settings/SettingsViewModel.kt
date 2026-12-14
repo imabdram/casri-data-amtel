@@ -206,12 +206,15 @@ class SettingsViewModel @Inject constructor(
         _state.value = _state.value.copy(updateChecking = true, updateMessage = null, availableUpdate = null)
         viewModelScope.launch {
             when (val result = updateChecker.check()) {
-                UpdateCheckResult.UpToDate -> _state.value = _state.value.copy(
-                    updateChecking = false, updateMessage = "You are using the latest version."
+                is UpdateCheckResult.UpToDate -> _state.value = _state.value.copy(
+                    updateChecking = false,
+                    updateMessage = "Current version ${result.currentVersion}; latest release " +
+                        "is ${result.latestVersion}. You are up to date."
                 )
                 is UpdateCheckResult.Available -> _state.value = _state.value.copy(
                     updateChecking = false, availableUpdate = result.update,
-                    updateMessage = "Version ${result.update.versionName} is available."
+                    updateMessage = "Current version ${BuildConfig.VERSION_NAME}; " +
+                        "version ${result.update.versionName} is available."
                 )
                 is UpdateCheckResult.Failed -> _state.value = _state.value.copy(
                     updateChecking = false, updateMessage = result.message

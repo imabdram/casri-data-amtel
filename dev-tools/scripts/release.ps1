@@ -42,6 +42,9 @@ $adb = if (Test-Path (Join-Path $sdk 'platform-tools\adb.exe')) { Join-Path $sdk
 $apksigner = Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Filter apksigner.bat -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object FullName -Descending | Select-Object -First 1
 if (-not $apksigner) { throw "apksigner.bat was not found under $sdk\build-tools" }
+$aapt = Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Filter aapt.exe -Recurse -File -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $aapt) { throw "aapt.exe was not found under $sdk\build-tools" }
 
 # --- 1. Bump version ---------------------------------------------------------
 $versionText = Get-Content -LiteralPath $VersionFile -Raw
@@ -82,6 +85,14 @@ try {
 } finally { Pop-Location }
 
 if (-not (Test-Path -LiteralPath $ApkPath)) { throw "Release APK not found: $ApkPath" }
+$badging = & $aapt.FullName dump badging $ApkPath 2>&1
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect release APK metadata: $($badging -join [Environment]::NewLine)" }
+$apkMetadata = $badging -join "`n"
+if ($apkMetadata -notmatch "versionName='$([regex]::Escape($versionName))'" -or
+    $apkMetadata -notmatch "versionCode='$nextVersionCode'") {
+    throw "Built APK version metadata does not match the pre-build version bump ($versionName, code $nextVersionCode). Refusing to continue."
+}
+Write-Host "Verified APK metadata: $versionName (versionCode $nextVersionCode)."
 $verifyOutput = & $apksigner.FullName verify --print-certs $ApkPath 2>&1
 if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $($verifyOutput -join [Environment]::NewLine)" }
 if (($verifyOutput -join "`n") -match 'CN=Android Debug') { throw 'APK uses the Android debug certificate. Configure the release keystore first.' }

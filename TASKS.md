@@ -38,7 +38,8 @@
 
 ## Pending
 
-- [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; latest number-rule edits have not been built or tested.
+- [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the latest code moves IME/navigation inset handling to the dialog root, but no A17 check has been made.
+- [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; the latest edits have only had a debug build, not test coverage.
 - [ ] Manually verify Unknown Payments → Add customer uses the shared full-screen form, prefilled name/payer, grouped plans, and no default plan.
 - [ ] Verify the Add Customer keyboard/Save bar and accepted/rejected number formats on a physical Samsung A17; only an SM-M135FU has been connected for prior checks.
 - [x] Add UI/instrumentation coverage for the primary navigation flow
@@ -46,11 +47,15 @@
 - [ ] Manual end-to-end verification on a physical device (requires human approval and non-production test recharge data)
 - [x] Polish recharge overlay: rounded card, customer/Amtel/amount/plan context, large countdown, prominent Cancel
 - [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
+- [ ] Daily-use responsiveness pass: measure and improve startup/first useful content, Add Customer readiness/save, failed-attempt discovery/actions, transaction search/first content, and long-list scrolling; see `docs/future-updates/02-performance/00_APP_PERFORMANCE_PLAN.md`
 - [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
 - [x] Add user-triggered GitHub Release update checking and APK download link in Settings
 
 ## Done & Verified
 
+- [x] Update-check feedback reports both the installed version and latest GitHub release version; release scripts verify the APK's embedded version name/code matches the version bump before publishing or installing.
+- [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the dialog and update-version changes; APK metadata reports version 1.0.5 (versionCode 6).
+- [x] PowerShell parser validation passed for `release.ps1` and `publish-github-release.ps1`; neither release/publish pipeline was executed.
 - [x] Set the edge-to-edge activity to `adjustResize` to provide the Add Customer form with keyboard resize/inset handling; A17 behavior still needs physical verification.
 - [x] USSD queue survives overlay failures and exposes the required overlay permission in Settings
 

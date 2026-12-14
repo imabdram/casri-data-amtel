@@ -4,7 +4,23 @@ Status: **Planning — existing optimizations are in place; this plan prioritize
 
 ## Goal
 
-Make **casri data amtel** feel immediate: screens respond to taps, useful content appears quickly, lists remain smooth with large histories, and background work does not interrupt SMS processing or recharge operations. Keep the app offline-first and preserve all payment validation, duplicate protection, and USSD safeguards.
+Make **casri data amtel** feel immediate in daily operation: open quickly, add customers, find failed attempts and transactions without waiting, and keep scrolling and actions responsive. Keep the app offline-first and preserve all payment validation, duplicate protection, and USSD safeguards.
+
+## Daily-use priorities from the current code review (2026-12-14)
+
+The code already has useful performance foundations: Paging 3 for transaction history, database-side customer search with a 250 ms debounce, Room projections for history, aggregate dashboard queries, lifecycle-aware collection, and stable keys in the main customer/transaction lists. The plan is therefore to improve the complete daily task paths and measure them, rather than replace these foundations.
+
+| Priority | Daily task | Current code evidence | Planned review/work |
+|---|---|---|---|
+| P0 | Open app and see useful content | `MainActivity` collects theme state before drawing the app; `ThemeViewModel` starts with `SYSTEM` then reads DataStore. First launch may run sequential runtime permission requests and a battery-optimization prompt. `AppNavHost` starts on Dashboard. | Measure cold/warm launch, splash duration, and dashboard first useful content separately from first-run permission dialogs. Use Android's system splash screen as a short branded transition while the first frame is prepared; avoid a second in-app loading screen. Measure whether waiting for DataStore/theme delays first draw, then consider a fast initial theme with an in-place preference update. Defer nonessential work without delaying required service recovery or permissions. |
+| P0 | Find and handle failed attempts | Dashboard exposes an action-needed count; Transactions has a Failed filter and count, but the shared transaction row intentionally omits failure reason and action controls live in details. | Make the failed/action-needed path one obvious tap from Dashboard. Show concise failure reason and the safe next action in the failed item workflow; measure tap-to-list, first useful item, and retry/dismiss feedback. Keep approval and recharge safeguards. |
+| P0 | Add a customer quickly | Customers has a full-screen form with validation, grouped plans, and an explicit save/recharge separation. Opening it, keyboard readiness, field order, validation feedback, and save completion are the critical timings. | Measure Dashboard/Customers-to-form, first keyboard-ready frame, valid save, and duplicate/format error feedback. Reduce avoidable steps and focus/keyboard delays while retaining explicit plan selection and save-only default. |
+| P0 | Review/search transactions | `TransactionsViewModel` uses a 30-row Paging 3 page, 10-row prefetch, and 250 ms search debounce; first empty load uses a full content loading state. | Measure first page, status/date filter changes, search-to-result, and large-history scroll. Keep existing rows visible during refresh; use compact progress when appropriate; tune paging only from measurement. |
+| P1 | Scroll customer, unknown-payment, and history lists | Customer and unknown-payment lists are lazy and keyed; transaction rows format money/time/plan during composition. | Profile scroll jank and allocations with realistic large simulated data. Check stable keys, row cost, repeated formatting, and list-wide recomposition. Retain lazy loading and query projections. |
+| P1 | Navigate among daily screens | Navigation destinations are in one `NavHost`; dashboard collects several independent Room/DataStore flows; destination ViewModels are lifecycle scoped. | Measure warm tab navigation and return-state restoration. Determine whether visible content is delayed by destination initialization or unnecessary flow work before changing collection or navigation behavior. |
+| P1 | Understand whether an action worked | Customer save and transaction retry/dismiss run asynchronously; UI action-level pending states vary by screen. | Audit save, ignore, retry, dismiss, and filter actions for immediate acknowledgement, duplicate-tap prevention, and clear completion/error feedback without blocking unrelated controls. |
+
+Current known limitation: the repository documents a successful benchmark suite but lacks a comparable pre-optimization numeric baseline. No speed improvement should be claimed until before/after measurements use the same device, build, dataset, and conditions.
 
 “Instant” means no artificial waiting and fast visible feedback. Rendering, database access, Android scheduling, and mobile networks have non-zero latency; targets below must be measured on the same device and conditions before being treated as achieved.
 
@@ -37,19 +53,19 @@ These are goals to validate, not current performance claims. Agree on a represen
 
 ### Phase 1 — Establish trustworthy measurements
 
-1. Capture cold/warm startup and navigation results on the Samsung SM-M135FU with a release-like build and repeatable device state.
-2. Record first useful content for Dashboard, Customers, Transactions, and Settings; current Macrobenchmark coverage mainly measures startup/frame timing and needs screen-content timings.
-3. Add repeatable benchmark scenarios for customer search, first transaction page, large-list scrolling, and return navigation while preserving scroll/filter state.
-4. Use a documented simulated dataset at several sizes; never use real SMS or recharge transactions for performance tests.
-5. Store results with device/build/data details in the performance report so later comparisons are valid.
+1. Capture cold/warm startup, system splash duration, and dashboard first useful content on the Samsung SM-M135FU with a release-like build; exclude first-run permission dialogs from normal startup timing and measure that path separately.
+2. Record first useful content for Dashboard, Customers, Transactions, and Settings.
+3. Add repeatable daily-task scenarios: open Add Customer and focus the first field; save a simulated customer; open failed/action-needed attempts; show the first failed attempt; search and open a transaction; scroll a large history; return while preserving filters/scroll.
+4. Use documented simulated datasets at several sizes; never use real SMS or recharge transactions for performance tests.
+5. Report median and p95 latency, slow frames/jank, device/build/data details, and battery state. Store results in the performance report.
 
 ### Phase 2 — Make perceived response immediate
 
-1. Audit tap paths for work performed before the button visibly responds. Show local pressed/loading state immediately and keep unrelated controls usable.
-2. Show cached/local Room and DataStore state first, then update in place when fresher data arrives.
-3. Replace full-screen loading states with section skeletons on a truly empty first load, compact row/page progress for lists, and button-level progress for saves.
-4. Preserve existing content during refresh and show errors with retry actions instead of blanking the screen.
-5. Remove arbitrary delays, repeated refreshes, blocking calls, and unnecessary animations from UI paths; do not shorten protocol-required USSD waits.
+1. Audit daily task taps for work before visible acknowledgement. Give Add Customer, save, failed-list, search, retry, and dismiss actions immediate feedback and prevent accidental duplicate submissions.
+2. Show local Room/DataStore content first, then update in place. Preserve existing list content during refresh/filter changes where possible.
+3. Use small section or row progress on primary screens; reserve full-screen loading for an empty first load where there is no useful content to retain.
+4. Show validation and failure reasons beside the action they explain, with a clear next step and retry path.
+5. Remove measured unnecessary delays, repeated refreshes, blocking calls, and excessive animations; do not shorten protocol-required USSD waits.
 
 ### Phase 3 — Profile startup and navigation
 
@@ -85,6 +101,15 @@ Use the current UX inspection as the source of truth and prioritize high-frequen
 - Keep failure reasons and next actions understandable without opening multiple screens.
 - Add clear empty/loading/error states and accessible labels for important controls.
 - Test narrow screens, large text, dark theme, and reduced-motion settings to ensure visual speed does not come at the cost of usability.
+
+### First implementation sequence
+
+1. Add benchmark coverage and record the current baseline for launch, Add Customer readiness/save, failed-attempt discovery, transaction first content/search, and list scrolling.
+2. Reduce time to the first useful app frame: inspect theme/DataStore initialization, Android system splash behavior, and dashboard initial data loading. Keep splash short and useful; do not add a prolonged branded wait or duplicate in-app spinner.
+3. Tighten the Add Customer interaction path based on measured keyboard/focus/save timings, retaining validation and explicit plan selection.
+4. Improve failed-attempt review so reason and safe actions are quickly visible, with immediate pending feedback.
+5. Tune transaction/customer list composition and paging only where profiling identifies measurable jank or delay.
+6. Repeat the same device scenarios, record regressions and wins, and update `TASKS.md` with verified results.
 
 These are usability improvements; do not add more animation solely to make the interface appear busy.
 

@@ -116,7 +116,12 @@ fun AddEditCustomerForm(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+            ) {
                 when (state.step) {
                     CustomerFormStep.Form -> CustomerFormContent(
                         state = state,
@@ -502,7 +507,6 @@ private fun CustomerFormActionBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
@@ -609,7 +613,6 @@ private fun CustomerConfirmationContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {

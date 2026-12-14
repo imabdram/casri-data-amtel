@@ -1,7 +1,7 @@
 # casri data amtel — Project Overview
 
 ## Current Status
-Implemented behavior is summarized in `IMPLEMENTED_LOGIC.md`. Verification is behind the current working tree: the latest saved unit report is historical, and the most recent connected instrumentation run on 2026-12-14 had failures in Add Customer tests that have not yet been updated for explicit plan selection and the new validation rules. The latest number-rule changes have not been built or tested. A recent USB release install failed because the installed package was signed with a different certificate than the release APK. The release may already have been published before installation failed. See `TASKS.md` and `dev-tools/README.md` for verification status and safe troubleshooting/data-loss implications.
+Implemented behavior is summarized in `IMPLEMENTED_LOGIC.md`. Verification is behind the current working tree: the latest saved unit report is historical, and the most recent connected instrumentation run on 2026-12-14 had failures in Add Customer tests that have not yet been updated for explicit plan selection and strict number rules. A debug build after the latest dialog/update-version edits succeeded, but instrumentation and A17 device verification remain pending. A recent USB release install failed because the installed package was signed with a different certificate than the release APK. The release may already have been published before installation failed. See `TASKS.md` and `dev-tools/README.md` for verification status and safe troubleshooting/data-loss implications.
 
 ## What This App Does
 - Listens for configured mobile-money SMS (SAHAL, MYCASH, EVC) and Amtel 913 confirmations/reversals.

@@ -2,9 +2,11 @@
 
 # Unreleased
 
+- Fixed the Add Customer dialog sizing by applying keyboard and navigation-bar insets to the dialog content, allowing the form area to shrink while the Save/Cancel bar stays above the keyboard.
+- Update-check results now state the installed app version and latest GitHub release version explicitly. Release scripts now inspect the built APK metadata and stop if its version name/code does not match the pre-build version bump.
 - Enforced customer number formats when adding or editing: payer numbers must start with 090, 061, or 063 (10 digits) or 90, 61, or 63 (9 digits without the leading zero); Amtel recharge numbers must start with 071 (10 digits) or 71 (9 digits). The same payer rule applies to the optional second payer number and is checked again before saving.
 - Changed Unknown Payments → Add customer to open the shared full-screen Add Customer form instead of a sliding bottom sheet. It now uses the same grouped Zone 2/Zone 1 plan choices, requires an explicit plan selection, and pre-fills the sender name and payment number from the unmatched payment.
-- Fixed the Add Customer form's keyboard handling by enabling resize-based IME inset delivery for the edge-to-edge activity, keeping the Save/Cancel bar accessible above the keyboard on devices such as Samsung A17.
+- Fixed Add Customer dialog sizing by applying IME/navigation-bar insets at the dialog content root, so the scrollable form shrinks and the fixed Save/Cancel bar can remain in the visible area when the keyboard is open. Device verification is still pending.
 - Added `IMPLEMENTED_LOGIC.md` as the current end-to-end code behavior reference and aligned architecture, data, SMS, USSD, requirements, project, and release-operation docs with implemented paths. Added signing-certificate mismatch recovery guidance, including release ordering and uninstall data-loss implications.
 - Fixed Amtel 913 confirmation parsing so reversal messages with a missing transaction reference are rejected safely and the parser compiles.
 
