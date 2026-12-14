@@ -33,6 +33,8 @@
 
 ## In Progress
 
+- [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog now reserves navigation/tappable insets.
+- [ ] Set Automatic Recharge's first-run default to on while preserving saved user choices; implementation builds, behavior-level verification is pending.
 - [x] Add Room migration test(s), including the v4-to-v5 index migration
 - [x] Run Phase 1 performance benchmarks on the physical Samsung SM-M135FU (suite passes; before/after comparison still needs a pre-optimization capture)
 
@@ -71,6 +73,7 @@
 
 ## Development tooling
 
+- [x] Added separate `build-release.ps1` and `git-release.ps1` steps; PowerShell parser validation passed.
 - [x] Windows PowerShell development automation toolkit under `dev-tools/`
 - [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`
 - [x] Feature-development workflow under `docs/features/`

@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Adjusted the Add Customer dialog to reserve Android navigation-bar space so its Save action stays above the system navbar.
+- Automatic recharge is enabled by default on first launch; saved user choices continue to take precedence.
 - Changed the app's visual brand from teal to a warm crimson/red palette across light and dark themes, customer avatars, launcher icon, and recharge overlay styling. Success and warning colors remain semantically distinct.
 - Resized the shared Add Customer form into a centered card at 90% of usable height (max width 560dp); the fixed action bars now apply navigation/tappable-system insets directly, while the dialog resizes for the keyboard.
 - Update-check results now state the installed app version and latest GitHub release version explicitly. Release scripts now inspect the built APK metadata and stop if its version name/code does not match the pre-build version bump.

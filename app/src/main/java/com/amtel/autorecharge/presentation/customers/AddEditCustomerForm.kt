@@ -120,6 +120,9 @@ fun AddEditCustomerForm(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.tappableElement)
+                )
                 .imePadding(),
             contentAlignment = Alignment.Center
         ) {

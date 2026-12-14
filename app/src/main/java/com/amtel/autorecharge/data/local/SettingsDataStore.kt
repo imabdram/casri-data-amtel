@@ -42,7 +42,7 @@ class SettingsDataStore @Inject constructor(
     }
 
     val masterSwitch: Flow<Boolean> = dataStore.data
-        .map { it[Keys.MASTER_SWITCH] ?: false }
+        .map { it[Keys.MASTER_SWITCH] ?: true }
 
     val amtelPin: Flow<String> = dataStore.data
         .map { it[Keys.AMTEL_PIN] ?: "" }
