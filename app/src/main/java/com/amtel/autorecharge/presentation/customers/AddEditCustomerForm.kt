@@ -1,11 +1,13 @@
 package com.amtel.autorecharge.presentation.customers
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
@@ -112,38 +115,45 @@ fun AddEditCustomerForm(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing
+                        .union(WindowInsets.tappableElement)
+                        .union(WindowInsets.ime)
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing
-                            .union(WindowInsets.tappableElement)
-                            .union(WindowInsets.ime)
-                    )
+                    .fillMaxWidth(0.96f)
+                    .fillMaxHeight(0.9f)
+                    .widthIn(max = 560.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.background
             ) {
-                when (state.step) {
-                    CustomerFormStep.Form -> CustomerFormContent(
-                        state = state,
-                        isEditing = isEditing,
-                        planBundles = planBundles,
-                        saveError = saveError,
-                        scrollAreaModifier = Modifier.weight(1f),
-                        onDismiss = onDismiss,
-                        onSave = onSave,
-                        onClearError = onClearError
-                    )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    when (state.step) {
+                        CustomerFormStep.Form -> CustomerFormContent(
+                            state = state,
+                            isEditing = isEditing,
+                            planBundles = planBundles,
+                            saveError = saveError,
+                            scrollAreaModifier = Modifier.weight(1f),
+                            onDismiss = onDismiss,
+                            onSave = onSave,
+                            onClearError = onClearError
+                        )
 
-                    CustomerFormStep.Confirm -> CustomerConfirmationContent(
-                        state = state,
-                        scrollAreaModifier = Modifier.weight(1f),
-                        onClose = onDismiss,
-                        onBack = { state.step = CustomerFormStep.Form },
-                        onSend = onSaveAndSend
-                    )
+                        CustomerFormStep.Confirm -> CustomerConfirmationContent(
+                            state = state,
+                            scrollAreaModifier = Modifier.weight(1f),
+                            onClose = onDismiss,
+                            onBack = { state.step = CustomerFormStep.Form },
+                            onSend = onSaveAndSend
+                        )
+                    }
                 }
             }
         }

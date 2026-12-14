@@ -54,7 +54,7 @@
 
 ## Done & Verified
 
-- [x] Add Customer dialog now respects safe display, touchable system-bar, and IME insets; `./dev-tools/scripts/build.ps1 -Force` succeeds. Samsung A17 visual verification remains pending.
+- [x] Add Customer form is now a centered 90%-height card (max width 560dp) within safe display, touchable system-bar, and IME insets; debug build succeeds. Samsung A17 visual verification remains pending.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the crimson/rose palette and overlay resource update.
 - [x] Update-check feedback reports both the installed version and latest GitHub release version; release scripts verify the APK's embedded version name/code matches the version bump before publishing or installing.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the dialog and update-version changes; APK metadata reports version 1.0.5 (versionCode 6).
