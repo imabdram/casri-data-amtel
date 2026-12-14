@@ -2,6 +2,18 @@
 
 Status: **Future planning — no cloud data collection or deletion flow is implemented**
 
+## Open questions before cloud sync
+
+1. Approve a field-by-field allowlist for customers, transactions, payment facts, unknown payments, and external recharge confirmations.
+2. Set retention periods for active records, audit events, tombstones, backups, and deleted-account data.
+3. Decide the account export format, delivery method, and whether export includes transaction history.
+4. Define account deletion completion: backup expiry, legal/operational retention exceptions, and how offline phones learn the account was deleted or revoked.
+5. Decide encryption requirements for sensitive customer/payment fields at rest and in backups, plus key ownership/rotation.
+6. Set log/telemetry retention and which metadata is allowed; prohibit passwords, tokens, raw SMS, PINs, and unnecessary phone/payment details.
+7. Define data-region and jurisdiction review for the planned Frankfurt hosting region and the operator's customer/payment data.
+
+Settled choices: no PINs or raw SMS bodies in cloud sync; physical SIM subscription IDs remain local, with only role-level device capability shared; Room remains usable offline.
+
 ## Goal
 
 Give users a clear understanding and control of the information stored locally and, if future synchronization is approved, on the server.

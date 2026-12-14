@@ -2,6 +2,19 @@
 
 Status: **Planning only — not implemented**
 
+## Open questions before backend implementation
+
+1. Choose Neon-managed Better Auth or self-managed Better Auth after the username/password, admin, recovery, and Android-token prototype.
+2. Choose where authenticated API endpoints run (Vercel server routes or Neon Functions) and define deployment/operations ownership.
+3. Approve exact schema fields, data retention, encryption, account export/deletion, and backup/restore procedures.
+4. Define atomic device registration/revocation and the maximum-two-device race behavior.
+5. Finalize upload/pull API shapes, cursor advancement, idempotency, event ordering, and schema version compatibility.
+6. Define transaction conflict/send-claim semantics so two phones cannot send the same shared eligible transaction.
+7. Decide initial-sync behavior for existing Room data and data already present on both phones.
+8. Confirm whether Realtime is first-release scope or a later wake-up optimization.
+
+Settled choices: Neon is private behind an authenticated API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized.
+
 The goal for a later version is to let each person or operator keep their app data associated with their own account, while preserving the app’s offline behavior. Neon would host PostgreSQL storage behind an authenticated sync API; the Android app would not connect directly to the database.
 
 ## Intended shape

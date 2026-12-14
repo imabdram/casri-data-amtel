@@ -2,10 +2,23 @@
 
 Use this as the ordered index for online features. Complete one phase at a time. Do not ask an implementation agent to build the whole online system in one task.
 
+## Open questions before online migration
+
+1. Complete the Better Auth prototype and choose Neon-managed vs self-managed Better Auth and the API hosting location.
+2. Approve the field-by-field cloud data allowlist, retention, export, and deletion policy.
+3. Decide initial migration behavior for existing local-only customer/transaction data, including data already present on both phones.
+4. Finalize offline edit/delete conflict rules and the shared transaction send-claim protocol.
+5. Confirm device capability freshness and what happens when an Amtel SIM is removed or a phone is offline.
+6. Decide which sync triggers ship first: manual/connectivity sync, background sync, Realtime, or staged rollout.
+7. Define production monitoring, rollback/pause procedures, backup/restore drills, and who operates the backend.
+
+Settled choices: one operator per account; up to two authorized phones; admin-only account creation after private first-admin bootstrap; username/password with verified-email recovery; Room-first offline behavior; PIN/raw SMS and physical SIM subscription IDs remain local; role-level device SIM capabilities are shared; ordinary sync never initiates USSD.
+
 ## Fixed decisions and recommendations
 
 - The app's core SMS, local data, and SIM/USSD workflow remains usable offline.
-- Recommended login: one verified email/password account shared by the Android app and website, handled by a managed identity provider. Neon does not store passwords.
+- Planned login: username + password, with a verified recovery email. No public self-registration; the protected admin website creates operator accounts. Better Auth is the leading prototype candidate, not yet selected; see [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md) for bootstrap, operator invitation, username-based recovery, Android token, and two-device requirements. Neon does not store passwords.
+- Chosen first-admin bootstrap: one-time command through private backend-host access; it sends a private setup link, then is disabled after the admin completes setup. No public first-admin registration page.
 - Android and browser clients call an authenticated backend API. Neither connects to Neon with database credentials.
 - Room remains the phone's local operating database; durable outbox/cursor sync catches up after disconnection.
 - Ordinary sync events never trigger USSD. Only authenticated commands created through the Casri management website/backend can request a recharge; the phone validates the command and requires local confirmation.
@@ -15,14 +28,15 @@ Use this as the ordered index for online features. Complete one phase at a time.
 
 | Phase | Deliverable | Read only these plans | Exit condition |
 |---:|---|---|---|
-| 1 | Approve account, privacy, and operator roles | [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), [Privacy](07-privacy/00_PRIVACY_AND_DATA_DELETION.md) | Account ownership, shared login, recovery, MFA, roles, retention, export/deletion decisions recorded |
-| 2 | Define API and data contract | [Database plan](08-data-backend/00_DATABASE_PLAN.md), [Neon sync](08-data-backend/01_NEON_POSTGRESQL_SYNC.md) | Entity IDs, fields, conflict rules, API operations, tenant isolation, cursors, idempotency agreed |
+| 1 | Prototype authentication and approve account/privacy rules | [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), [Privacy](07-privacy/00_PRIVACY_AND_DATA_DELETION.md) | Username login, admin bootstrap/operator creation, verified-email recovery, Android session handling, two-phone limit, ownership, retention, export/deletion decisions reviewed |
+| 2 | Define API and data contract | [Database plan](08-data-backend/00_DATABASE_PLAN.md), [Neon sync](08-data-backend/01_NEON_POSTGRESQL_SYNC.md), [Sync implementation plan](08-data-backend/02_SYNC_IMPLEMENTATION_PLAN.md) | Entity IDs, fields, conflict rules, API operations, tenant isolation, cursors, idempotency agreed |
 | 3 | Design Neon schema and backend security | [Database plan](08-data-backend/00_DATABASE_PLAN.md) | Schema, account constraints, indexes, authorization, backup/recovery, and isolation tests reviewed |
 | 4 | Add local sync groundwork | [Neon sync](08-data-backend/01_NEON_POSTGRESQL_SYNC.md), [Fast sync](09-sync/00_MULTI_DEVICE_FAST_SYNC.md) | Explicit Room migrations, stable IDs, local outbox, cursor, retry and conflict tests pass; networking can still be disabled |
-| 5 | Implement account sign-in on Android | [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md) | Shared identity login/logout/recovery, secure token storage, account switching and offline local use verified |
-| 6 | Implement authenticated backend and initial sync | [Database plan](08-data-backend/00_DATABASE_PLAN.md), [Neon sync](08-data-backend/01_NEON_POSTGRESQL_SYNC.md) | Account-scoped upload/pull, idempotent retries, cursors, deletion and isolation tests pass |
+| 4a | Add per-phone SIM role setup | [Multi-phone setup and SIM roles](06-accounts/01_MULTI_PHONE_SIM_SETUP.md) | Each authorized phone independently selects its Amtel sending SIM and provider payment SMS SIMs, with an explicit not-on-this-device option; no SIM selection is shared across devices |
+| 5 | Implement admin account creation and account sign-in | [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), [Admin dashboard](10-website/01_ADMIN_DASHBOARD_PLAN.md) | Protected admin bootstrap, Vercel admin dashboard, operator invitation, shared website/Android username login and recovery, secure token storage, two-phone device controls, account switching and offline local use verified |
+| 6 | Implement authenticated backend and initial sync | [Database plan](08-data-backend/00_DATABASE_PLAN.md), [Neon sync](08-data-backend/01_NEON_POSTGRESQL_SYNC.md), [Sync implementation plan](08-data-backend/02_SYNC_IMPLEMENTATION_PLAN.md) | Account-scoped upload/pull, idempotent retries, cursors, deletion and isolation tests pass |
 | 7 | Add fast update delivery and connection status | [Fast sync](09-sync/00_MULTI_DEVICE_FAST_SYNC.md) | Open app reflects server changes without restart; status and reconnect work; target latency measured rather than assumed |
-| 8 | Build website sign-in and read-only management | [Remote website](10-website/00_REMOTE_MANAGEMENT_WEBSITE.md), [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md) | Website can safely view its account's customers and transactions; cross-account access tests pass |
+| 8 | Build operator website sign-in and read-only management | [Remote website](10-website/00_REMOTE_MANAGEMENT_WEBSITE.md), [Accounts](06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), [Admin dashboard](10-website/01_ADMIN_DASHBOARD_PLAN.md) | Website can safely view its account's customers and transactions; cross-account access tests pass |
 | 9 | Add website customer editing and live propagation | [Remote website](10-website/00_REMOTE_MANAGEMENT_WEBSITE.md), [Fast sync](09-sync/00_MULTI_DEVICE_FAST_SYNC.md) | Website edits appear in Room/UI promptly; offline conflicts and retry are handled |
 | 10 | Add website-only recharge request queue | [Remote website](10-website/00_REMOTE_MANAGEMENT_WEBSITE.md), [Database plan](08-data-backend/00_DATABASE_PLAN.md) | Phone accepts only authenticated website/backend command records, checks expiry/device/account/duplicates, requires local confirmation, and reports final outcome |
 | 11 | Roll out gradually and verify operations | [Privacy](07-privacy/00_PRIVACY_AND_DATA_DELETION.md), [Release testing](03-release-operations/00_RELEASE_TESTING_AND_ROLLBACK.md), [Remote website](10-website/00_REMOTE_MANAGEMENT_WEBSITE.md) | Opt-in rollout, monitoring, deletion/export, incident handling, latency/reliability and offline recovery verified |

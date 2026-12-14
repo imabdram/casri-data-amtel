@@ -2,6 +2,18 @@
 
 Status: **Future planning — no website or remote-control service is implemented**
 
+## Open questions before operator website implementation
+
+1. Choose the web/API hosting split and auth deployment after the Better Auth prototype.
+2. Define the first operator website release scope: read-only customers/transactions only, or customer edits as well.
+3. Decide website field masking and which roles/actions can view payment and phone details.
+4. Finalize how website edits conflict with offline Android edits/deletions.
+5. Define the device selection and user experience for any future recharge request when zero, one, or two devices are eligible.
+6. Decide whether the initial online website release includes any recharge request capability; default plan is no, until a separately approved safety phase.
+7. Confirm operational status semantics, notification channel, audit retention, and user-facing behavior when phones are offline or background-restricted.
+
+Settled choices: the site uses the authenticated backend and never connects directly to Neon; operator account data is isolated; realtime is only a hint; a website recharge request cannot execute USSD and requires phone-side validation and confirmation.
+
 ## Goal
 
 Build a simple website that lets an authorized operator manage the app from another location. The website and Android app use the same account, and the website shows changes promptly on the phone without requiring the user to close and reopen the app.
