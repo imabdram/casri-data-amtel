@@ -84,8 +84,8 @@ fun DashboardScreen(
                 .statusBarsPadding()
         ) {
             CasriScreenHeader(
-                title = "casri data amtel",
-                subtitle = "Recharge control center"
+                title = "Casri Data Amtel",
+                subtitle = "Autmatic Recharge Controler"
             )
 
             Column(
@@ -104,19 +104,14 @@ fun DashboardScreen(
 
                 BalanceHero(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
-                    secondaryText = "Sales today ${formatMoney(state.todaySales)}",
-                    supportingText = when {
-                        !state.masterSwitchOn -> "Automatic recharge is paused"
-                        state.queueLength > 0 -> "${state.queueLength} recharge(s) in the queue"
-                        else -> "Automatic recharge is active"
-                    }
+                    secondaryText = "Sales today ${formatMoney(state.todaySales)}"
                 )
 
                 if (state.unknownPaymentsCount > 0) {
                     CasriBanner(
                         tone = CasriBannerTone.WARNING,
-                        title = "${state.unknownPaymentsCount} payment(s) need a customer",
-                        message = "These payments could not be matched to a customer.",
+                        title = "${state.unknownPaymentsCount} Unknown payments, add a customers",
+                        message = "payments did not matched to a customer.",
                         modifier = Modifier.padding(top = CasriSpacing.Micro)
                     )
                 }
@@ -157,27 +152,6 @@ fun DashboardScreen(
                     )
                 }
 
-                SectionHeader(
-                    title = "Quick actions",
-                    subtitle = "Manage customers, payments and settings",
-                    modifier = Modifier.padding(top = CasriSpacing.Tight)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-                    QuickActionCard(
-                        title = "Customers",
-                        subtitle = "Manage recipients",
-                        icon = Icons.Default.People,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenCustomers
-                    )
-                    QuickActionCard(
-                        title = "Transactions",
-                        subtitle = "History and retries",
-                        icon = Icons.AutoMirrored.Filled.List,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenTransactions
-                    )
-                }
                 QuickActionCard(
                     title = "Unknown payments",
                     subtitle = if (state.unknownPaymentsCount > 0) {

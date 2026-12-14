@@ -244,9 +244,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 .statusBarsPadding()
         ) {
             CasriScreenHeader(
-                title = "Settings",
-                subtitle = "Configure recharge, permissions and backup"
-            )
+                title = "Settings"
+                            )
 
             Column(
                 modifier = Modifier
@@ -968,12 +967,6 @@ private fun AppInfoSection(
             text = "Version ${state.versionName} (${state.versionCode})",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Contact · 0717102026 / 0716408296",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
         state.updateMessage?.let { message ->
             Text(

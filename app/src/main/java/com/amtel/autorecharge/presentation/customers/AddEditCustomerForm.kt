@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -118,11 +119,8 @@ fun AddEditCustomerForm(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing
-                        .union(WindowInsets.tappableElement)
-                        .union(WindowInsets.ime)
-                ),
+                .statusBarsPadding()
+                .imePadding(),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -520,6 +518,9 @@ private fun CustomerFormActionBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.tappableElement)
+                )
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
@@ -626,6 +627,9 @@ private fun CustomerConfirmationContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.tappableElement)
+                )
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {

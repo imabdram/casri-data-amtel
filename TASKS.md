@@ -39,9 +39,9 @@
 ## Pending
 
 - [ ] Visually review the new red/crimson theme across light/dark screens and recharge overlay.
-- [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the dialog now pads to safe display, touchable system-bar, and IME insets, but no A17 check has been made.
+- [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the action bars now apply navigation/tappable insets and the dialog resizes for the IME, but no A17 check has been made.
 - [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; the latest edits have only had a debug build, not test coverage.
-- [ ] Manually verify Unknown Payments → Add customer uses the shared full-screen form, prefilled name/payer, grouped plans, and no default plan.
+- [ ] Manually verify Unknown Payments → Add customer uses the shared centered form, prefilled name/payer, grouped plans, and no default plan.
 - [ ] Verify the Add Customer keyboard/Save bar and accepted/rejected number formats on a physical Samsung A17; only an SM-M135FU has been connected for prior checks.
 - [x] Add UI/instrumentation coverage for the primary navigation flow
 - [x] Implement approved performance data-access and state-flow optimizations without changing transaction validation or duplicate protection
@@ -54,7 +54,7 @@
 
 ## Done & Verified
 
-- [x] Add Customer form is now a centered 90%-height card (max width 560dp) within safe display, touchable system-bar, and IME insets; debug build succeeds. Samsung A17 visual verification remains pending.
+- [x] Add Customer form uses a centered card (max width 560dp), with navigation/tappable insets on both fixed action bars and IME resizing; debug build succeeds. Samsung A17 visual verification remains pending.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the crimson/rose palette and overlay resource update.
 - [x] Update-check feedback reports both the installed version and latest GitHub release version; release scripts verify the APK's embedded version name/code matches the version bump before publishing or installing.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the dialog and update-version changes; APK metadata reports version 1.0.5 (versionCode 6).
