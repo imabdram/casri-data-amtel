@@ -1,0 +1,144 @@
+# =============================================================================
+# release.ps1 — one-command release pipeline for casri data amtel
+#
+#  1. Bumps versionCode/versionName in versions.gradle.kts.
+#  2. Builds and verifies the signed release APK.
+#  3. git add + commit + push (main).
+#  4. Creates a GitHub Release and uploads the APK asset.
+#  5. Installs the release APK on a connected USB device.
+#
+# Usage:
+#   .\dev-tools\scripts\release.ps1                       # patch bump (1.0.0 -> 1.0.1)
+#   .\dev-tools\scripts\release.ps1 -BumpType Minor       # 1.1.0
+#   .\dev-tools\scripts\release.ps1 -BumpType Major       # 2.0.0
+#   .\dev-tools\scripts\release.ps1 -SkipInstall          # don't install on device
+#
+# GitHub upload uses the token already stored for git over HTTPS (Windows
+# Credential Manager). No separate `gh` authentication is required.
+# =============================================================================
+param(
+    [ValidateSet('Patch', 'Minor', 'Major')]
+    [string]$BumpType = 'Patch',
+    [string]$Tag,
+    [string]$Notes,
+    [switch]$SkipGit,
+    [switch]$SkipUpload,
+    [switch]$SkipInstall,
+    [string]$DeviceId
+)
+
+$ErrorActionPreference = 'Stop'
+
+$ProjectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$VersionFile = Join-Path $ProjectRoot 'versions.gradle.kts'
+$ApkPath = Join-Path $ProjectRoot 'app\build\outputs\apk\release\app-release.apk'
+
+# --- Resolve SDK / adb -------------------------------------------------------
+$sdk = $env:ANDROID_HOME
+if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+if (-not (Test-Path -LiteralPath $sdk)) { throw "Android SDK not found: $sdk" }
+$adb = if (Test-Path (Join-Path $sdk 'platform-tools\adb.exe')) { Join-Path $sdk 'platform-tools\adb.exe' } else { (Get-Command adb -ErrorAction SilentlyContinue).Source }
+$apksigner = Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Filter apksigner.bat -Recurse -File -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $apksigner) { throw "apksigner.bat was not found under $sdk\build-tools" }
+
+# --- 1. Bump version ---------------------------------------------------------
+$versionText = Get-Content -LiteralPath $VersionFile -Raw
+$nameMatch = [regex]::Match($versionText, 'extra\["versionName"\]\s*=\s*"([0-9]+)\.([0-9]+)\.([0-9]+)"')
+$codeMatch = [regex]::Match($versionText, 'extra\["versionCode"\]\s*=\s*([0-9]+)')
+if (-not $nameMatch.Success -or -not $codeMatch.Success) { throw "Could not read versionName/versionCode from $VersionFile" }
+$major = [int]$nameMatch.Groups[1].Value
+$minor = [int]$nameMatch.Groups[2].Value
+$patch = [int]$nameMatch.Groups[3].Value
+$versionCode = [int]$codeMatch.Groups[1].Value
+switch ($BumpType) {
+    'Major' { $major++; $minor = 0; $patch = 0 }
+    'Minor' { $minor++; $patch = 0 }
+    'Patch' { $patch++ }
+}
+$versionName = "$major.$minor.$patch"
+$nextVersionCode = $versionCode + 1
+if (-not $Tag) { $Tag = "v$versionName" }
+if ($Tag -ne "v$versionName" -and $Tag -ne $versionName) { throw "Tag '$Tag' must match the bumped version '$versionName'." }
+
+$updated = [regex]::Replace($versionText, 'extra\["versionCode"\]\s*=\s*[0-9]+', "extra[`"versionCode`"] = $nextVersionCode", 1)
+$updated = [regex]::Replace($updated, 'extra\["versionName"\]\s*=\s*"[0-9]+(?:\.[0-9]+)+"', "extra[`"versionName`"] = `"$versionName`"", 1)
+if ($updated -eq $versionText) { throw "Version bump failed: versions.gradle.kts was not changed." }
+[System.IO.File]::WriteAllText($VersionFile, $updated, [System.Text.UTF8Encoding]::new($false))
+Write-Host "Version set to $versionName (versionCode $nextVersionCode), tag $Tag."
+
+# --- 2. Build release ---------------------------------------------------------
+Push-Location $ProjectRoot
+try {
+    & .\gradlew.bat assembleRelease --console=plain
+    if ($LASTEXITCODE -ne 0) {
+        $localGradle = 'C:\Users\dhom\.gradle-dl\gradle-8.7\bin\gradle.bat'
+        if (-not (Test-Path -LiteralPath $localGradle)) { throw "assembleRelease failed (exit $LASTEXITCODE) and local Gradle fallback was not found." }
+        Write-Warning "Gradle wrapper failed; retrying with local Gradle 8.7."
+        & $localGradle assembleRelease --no-daemon --console=plain
+        if ($LASTEXITCODE -ne 0) { throw "assembleRelease failed with exit code $LASTEXITCODE." }
+    }
+} finally { Pop-Location }
+
+if (-not (Test-Path -LiteralPath $ApkPath)) { throw "Release APK not found: $ApkPath" }
+$verifyOutput = & $apksigner.FullName verify --print-certs $ApkPath 2>&1
+if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $($verifyOutput -join [Environment]::NewLine)" }
+if (($verifyOutput -join "`n") -match 'CN=Android Debug') { throw 'APK uses the Android debug certificate. Configure the release keystore first.' }
+Write-Host "Release APK verified and signed."
+
+# --- 3. git commit + push ------------------------------------------------------
+if (-not $SkipGit) {
+    $git = (Get-Command git -ErrorAction SilentlyContinue).Source
+    if (-not $git) { throw 'git was not found on PATH.' }
+    Push-Location $ProjectRoot
+    try {
+        & $git add -A -- ':!dev-tools/backups' ':!dev-tools/test-results'
+        $commitMessage = if ($Notes) { "Release $versionName`n`n$Notes" } else { "Release $versionName" }
+        & $git commit -m $commitMessage
+        if ($LASTEXITCODE -ne 0) { Write-Warning "git commit returned $LASTEXITCODE (possibly nothing to commit)." }
+        & $git push origin main
+        if ($LASTEXITCODE -ne 0) { throw 'git push failed.' }
+        Write-Host "Committed and pushed ($versionName)."
+    } finally { Pop-Location }
+}
+
+# --- 4. GitHub release + APK upload -------------------------------------------
+if (-not $SkipUpload) {
+    $remote = (& git -C $ProjectRoot remote get-url origin).Trim()
+    $repoMatch = [regex]::Match($remote, 'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$')
+    if (-not $repoMatch.Success) { throw "Could not parse GitHub owner/repo from remote: $remote" }
+    $Repository = "$($repoMatch.Groups[1].Value)/$($repoMatch.Groups[2].Value)"
+
+    $cred = "protocol=https`nhost=github.com`n`n" | & git credential fill
+    $token = (($cred | Where-Object { $_ -like 'password=*' }) -replace 'password=', '')
+    if ([string]::IsNullOrWhiteSpace($token)) { throw 'No GitHub credential found. Push once (or store a PAT) so git credential manager has a token.' }
+
+    $headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'casri-data-amtel' }
+    $body = @{ tag_name = $Tag; name = $Tag; body = if ($Notes) { $Notes } else { "Release $Tag for casri data amtel" }; target_commitish = 'main' } | ConvertTo-Json
+
+    $existing = try { Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Repository/releases/tags/$Tag" -Headers $headers } catch { $null }
+    if ($existing) { throw "Release $Tag already exists on $Repository; bump the version again instead of overwriting." }
+
+    $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$Repository/releases" -Headers $headers -Body $body -ContentType 'application/json'
+    $assetName = "casri-data-amtel-$Tag.apk"
+    $upload = Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/repos/$Repository/releases/$($release.id)/assets?name=$assetName" -Headers $headers -InFile $ApkPath -ContentType 'application/octet-stream'
+    Write-Host "Published GitHub release $Tag with asset $assetName."
+    Write-Host "Download: $($upload.browser_download_url)"
+}
+
+# --- 5. Install on USB device ---------------------------------------------------
+if (-not $SkipInstall) {
+    if (-not $adb) { throw 'adb was not found; cannot install.' }
+    & $adb start-server | Out-Null
+    $deviceArgs = @()
+    if ($DeviceId) { $deviceArgs = @('-s', $DeviceId) }
+    $deviceLines = @(& $adb @deviceArgs devices | Select-Object -Skip 1)
+    $devices = @($deviceLines | Where-Object { $_ -match '\S+\s+device$' })
+    if ($devices.Count -eq 0) { throw 'No authorized Android device is connected.' }
+    & $adb @deviceArgs install -r $ApkPath
+    if ($LASTEXITCODE -ne 0) { throw 'Release APK installation failed.' }
+    Write-Host "Installed $versionName on $($devices.Count) device(s)."
+}
+
+Write-Host "Release $versionName complete."
