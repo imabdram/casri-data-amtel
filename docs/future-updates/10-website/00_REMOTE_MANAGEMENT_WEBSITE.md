@@ -10,7 +10,7 @@ The app's normal workflow must remain fully usable offline. Website management a
 
 ## Planned website functions
 
-- Sign in with the same account credentials used by the app, through the shared authentication service.
+- Sign in with the same verified email/password account used by the app, through the shared managed identity service; never authenticate directly against Neon.
 - Add, edit, enable, disable, and search customers.
 - View transactions, failed transactions, unknown payments, and transaction details.
 - Request a retry/recharge for an eligible failed transaction, subject to the safety decision below.
@@ -60,7 +60,8 @@ Test command replay, expiry, revoked accounts/devices, offline delivery, duplica
 
 ## Authentication and security
 
-- Reuse the approved account identity service; do not create separate unlinked web and app passwords.
+- Reuse one managed identity service for app and website email/password sign-in; do not create separate accounts or store passwords in Neon.
+- Verify email ownership, support password reset, rate-limit sign-in attempts, and offer MFA for account owners; require MFA before enabling remote recharge controls if the chosen provider supports it.
 - Require secure sessions, password recovery, rate limits, and revocation of lost devices/sessions.
 - Enforce authorization and account/tenant isolation in the backend for every customer, transaction, and command operation.
 - Use role permissions for viewing financial records, editing customers, and requesting recharges; log sensitive actions with actor and time.
@@ -76,4 +77,4 @@ Test command replay, expiry, revoked accounts/devices, offline delivery, duplica
 5. Add command queue and phone acknowledgement/status reporting; initially keep recharge requests behind local confirmation if approved.
 6. Measure delivery latency and reliability under connected, backgrounded, battery-restricted, offline, and reconnecting phone conditions.
 
-Coordinate this plan with [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md), [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md), [Multi-device sync and fast synchronization](MULTI_DEVICE_FAST_SYNC.md), and [Privacy, retention, and data deletion](PRIVACY_AND_DATA_DELETION.md).
+Coordinate this plan with [Accounts and sign-in](../06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), [Neon/PostgreSQL synchronization](../08-data-backend/01_NEON_POSTGRESQL_SYNC.md), [Multi-device sync and fast synchronization](../09-sync/00_MULTI_DEVICE_FAST_SYNC.md), and [Privacy, retention, and data deletion](../07-privacy/00_PRIVACY_AND_DATA_DELETION.md).

@@ -3,12 +3,14 @@ package com.amtel.autorecharge.domain.usecase
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
+import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
+import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -23,6 +25,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val transactionRepository: TransactionRepository,
     private val externalRechargeRepository: ExternalRechargeRepository,
+    private val amtelSalesEventRepository: AmtelSalesEventRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
@@ -186,7 +189,23 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     private suspend fun handleConfirmation(confirmation: ParsedSms.AmtelConfirmation) {
-        settings.setLatestEvcBalance(confirmation.newEvcBalance)
+        if (!confirmation.isReversal) {
+            settings.setLatestEvcBalance(confirmation.newEvcBalance)
+        }
+        amtelSalesEventRepository.record(
+            AmtelSalesEventEntity(
+                eventRef = confirmation.ref,
+                reversedRef = confirmation.reversedRef,
+                rechargeNumber = confirmation.rechargeNumber.takeIf { it.isNotBlank() },
+                amount = confirmation.amount,
+                isReversal = confirmation.isReversal,
+                timestamp = confirmation.providerEventTimestamp ?: confirmation.timestamp,
+                providerEventTimestamp = confirmation.providerEventTimestamp,
+                receivedAt = confirmation.timestamp
+            )
+        )
+
+        if (confirmation.isReversal) return
 
         val transaction = transactionRepository.findPendingByRechargeAndAmount(
             confirmation.rechargeNumber,

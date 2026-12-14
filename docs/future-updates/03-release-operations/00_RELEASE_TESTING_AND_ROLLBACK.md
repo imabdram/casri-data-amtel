@@ -1,18 +1,21 @@
 # Release testing and rollback
 
-Status: **Future planning — release safety process can be strengthened**
+Status: **Release build/version/upload automation exists; verification and recovery policy remain future work**
 
 ## Goal
 
 Catch installation, migration, and critical-workflow problems before publishing an APK, and provide a clear response if a published release causes trouble.
 
-## Pre-release checks
+## Already automated
 
-- Build the release APK using the real release signing key and verify its signature and package/version metadata.
+`dev-tools/scripts/build.ps1 -PublishRelease` increments the version, builds the release APK, verifies its signature, and creates/uploads the GitHub release. It requires the real keystore and authenticated GitHub CLI. This automates publishing steps; it does not replace release testing or human review.
+
+## Remaining pre-release checks
+
 - Run unit tests and relevant instrumented tests using simulated SMS and payment data only.
 - Install over the previous public version and verify local data survives the update.
 - Exercise SMS parsing, customer matching, transaction history, backup/restore, and safe recharge confirmation without sending a real transaction.
-- Test the update-check flow against a draft/staging release process where possible, then verify the final public release asset.
+- Verify package/version metadata and test the update-check flow from an older signed installation.
 - Record the tested commit, version, APK checksum, test results, and known limitations in release notes or a release record.
 
 ## Incident and rollback response

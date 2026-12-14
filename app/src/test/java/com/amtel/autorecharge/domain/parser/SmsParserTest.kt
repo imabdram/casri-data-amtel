@@ -93,6 +93,18 @@ class SmsParserTest {
     }
 
     @Test
+    fun `parse Amtel reversal confirmation`() {
+        val body = "Reversal of transaction 04365800000030480368 has been successfully reversed on 14/12/2026 at 10:17:28, TransactionID is 04365800000030485298, and \$+0.50 is credited to your CPS account. New CPS account balance is \$+3.65."
+        val result = registry.parse("913", body) as? ParsedSms.AmtelConfirmation
+
+        assertNotNull(result)
+        assertEquals("04365800000030485298", result?.ref)
+        assertEquals("04365800000030480368", result?.reversedRef)
+        assertEquals(0.50, result?.amount ?: 0.0, 0.001)
+        assertTrue(result?.isReversal == true)
+    }
+
+    @Test
     fun `registry is case insensitive`() {
         val body = "-MYCASH- waxaad USD 1.50 ka heshay FARDOWSO CABDISHAKUUR MIRE +252717961195 Tariikhda: On 12 Dec 2026 at 05:13PM Haraagaagu waa USD7.84."
         val result = registry.parse("mycash", body)

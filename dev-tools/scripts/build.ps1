@@ -1,6 +1,21 @@
-param([switch]$Force)
+param(
+    [switch]$Force,
+    [switch]$PublishRelease,
+    [ValidateSet('Patch', 'Minor', 'Major')]
+    [string]$BumpType = 'Patch',
+    [switch]$GenerateNotes
+)
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+if ($PublishRelease) {
+    $publishScript = Join-Path $PSScriptRoot 'publish-github-release.ps1'
+    $publishArgs = @{ BumpType = $BumpType }
+    if ($GenerateNotes) { $publishArgs.GenerateNotes = $true }
+    & $publishScript @publishArgs
+    exit 0
+}
+
 $apk = Join-Path $ProjectRoot 'app\build\outputs\apk\debug\app-debug.apk'
 $inputs = @(Get-ChildItem $ProjectRoot -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.git|build|\.gradle|\.kotlin|dev-tools)(\\|$)' -and $_.Name -notmatch '^local\.properties$' })
 $latestInput = ($inputs | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime

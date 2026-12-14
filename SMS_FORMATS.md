@@ -66,3 +66,12 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - `rechargeNumber` = value after `airtime to `.
 - `newEvcBalance` = value after `New EVC balance is $`.
 - Action: update `latestEvcBalance` in DataStore and mark matching `SENT`/`SENDING` transaction as `CONFIRMED`.
+
+### Reversal
+```
+Reversal of transaction 04365800000030480368 has been successfully reversed on 14/12/2026 at 10:17:28, TransactionID is 04365800000030485298, and $+0.50 is credited to your CPS account. New CPS account balance is $+3.65.
+```
+- `reversedRef` = the original transaction ID after `Reversal of transaction`.
+- `ref` = the new reversal transaction ID after `TransactionID is`.
+- `amount` = the credited amount after `and $`.
+- Reversals do not update the EVC balance or confirm a recharge; they subtract from the dashboard's sales total using the unique reversal transaction ID.

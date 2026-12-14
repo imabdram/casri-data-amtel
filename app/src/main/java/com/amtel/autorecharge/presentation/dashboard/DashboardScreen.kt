@@ -104,6 +104,7 @@ fun DashboardScreen(
 
                 BalanceHero(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
+                    secondaryText = "Sales today ${formatMoney(state.todaySales)}",
                     supportingText = when {
                         !state.masterSwitchOn -> "Automatic recharge is paused"
                         state.queueLength > 0 -> "${state.queueLength} recharge(s) in the queue"

@@ -9,6 +9,7 @@ object SmsEventTimeParser {
             Regex("""(\d{2}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})""") to "dd/MM/yy HH:mm:ss",
             Regex("""(\d{2}/\d{2}/\d{2} \d{2}:\d{2})""") to "dd/MM/yy HH:mm",
             Regex("""On\s+(\d{1,2} [A-Za-z]{3} \d{4} at \d{1,2}:\d{2}(?:AM|PM))""") to "d MMM yyyy 'at' h:mma",
+            Regex("""on\s+(\d{2}/\d{2}/\d{4} at \d{2}:\d{2}:\d{2})""", RegexOption.IGNORE_CASE) to "dd/MM/yyyy 'at' HH:mm:ss",
             Regex("""on\s+(\d{2}-\d{2}-\d{4} at \d{2}:\d{2}:\d{2})""") to "dd-MM-yyyy 'at' HH:mm:ss"
         )
         for ((regex, format) in candidates) {

@@ -2,6 +2,11 @@
 
 # Unreleased
 
+- Fixed Amtel 913 confirmation parsing so reversal messages with a missing transaction reference are rejected safely and the parser compiles.
+
+- Added a small “Sales today” value inside the Amtel EVC balance card. It uses Amtel 913 confirmation SMS messages, ignores duplicate transaction IDs, and subtracts reversal transactions.
+- Added the Manual review window explanation: automatic recharges within the selected period require approval.
+
 - Added a Settings toggle under Background Operation to show or hide the pre-recharge countdown overlay (default: on). Turning it off sends recharges immediately without the cancel step.
 
 - Fixed backup import so it no longer creates duplicate customers: a customer whose paying or recharge number already exists is skipped during import. Added `BackupRepositoryImplTest` (3 cases) to cover skip-existing and add-new behavior.

@@ -1,6 +1,6 @@
 # Database
 
-Room database version **5**, schema exported to `app/schemas`.
+Room database version **6**, schema exported to `app/schemas`.
 
 ## `customers`
 
@@ -78,7 +78,23 @@ Room database version **5**, schema exported to `app/schemas`.
 
 Unmatched 913 confirmations are recorded here. A later matching payment within the configured review window becomes `MANUAL_REVIEW` and is never automatically sent. Provider event time and phone receive time are stored separately.
 
-Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+## `amtel_sales_events`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | Long | Primary key, auto-generated |
+| eventRef | String | Unique 913 sale or reversal transaction ID |
+| reversedRef | String? | Original transaction ID for a reversal |
+| rechargeNumber | String? | Amtel number for a normal sale; absent in reversal SMS |
+| amount | Double | Sale/reversal amount |
+| isReversal | Boolean | Reversal contributes a negative amount |
+| timestamp | Long | Provider event time, or SMS receive time |
+| providerEventTimestamp | Long? | Timestamp stated by the 913 SMS |
+| receivedAt | Long | Phone receive time |
+
+Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
+
+Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
 

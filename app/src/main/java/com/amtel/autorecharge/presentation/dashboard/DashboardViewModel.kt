@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,7 @@ import javax.inject.Inject
 class DashboardViewModel @Inject constructor(
     private val application: Application,
     private val transactionRepository: TransactionRepository,
+    private val amtelSalesEventRepository: AmtelSalesEventRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val settings: SettingsDataStore
 ) : ViewModel() {
@@ -56,6 +58,12 @@ class DashboardViewModel @Inject constructor(
                     pendingCount = stats.pendingCount,
                     failedCount = stats.failedCount
                 )
+            }
+            .launchIn(viewModelScope)
+
+        amtelSalesEventRepository.observeTodaySales(startOfDay())
+            .onEach { sales ->
+                _state.value = _state.value.copy(todaySales = sales)
             }
             .launchIn(viewModelScope)
 
@@ -108,6 +116,7 @@ class DashboardViewModel @Inject constructor(
         val evcBalance: Double? = null,
         val todayRecharges: Int = 0,
         val todayTotal: Double = 0.0,
+        val todaySales: Double = 0.0,
         val pendingCount: Int = 0,
         val failedCount: Int = 0,
         val unknownPaymentsCount: Int = 0,

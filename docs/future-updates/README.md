@@ -1,30 +1,18 @@
-# Future updates
+# Future updates — start here
 
-This folder contains planning notes for features that are intentionally not part of the current release. The core app workflow must continue to work 100% offline. Internet is needed only for optional online features, including manually checking GitHub updates and future data synchronization.
+Use [00_IMPLEMENTATION_ORDER.md](00_IMPLEMENTATION_ORDER.md) as the single roadmap. The numbered topic folders follow implementation order; each topic's plan files begin with `00_`, `01_`, and so on. Work on one numbered item at a time and open only the linked plan for that item. Do not give an implementation agent every document in this folder; that wastes context and mixes unrelated features.
 
-The first planned area is optional synchronization with a Neon-hosted PostgreSQL database. It is planning only: the Android app currently remains offline-first, with Room as its local source of truth.
+These documents describe future work unless a plan explicitly marks parts as already implemented. Check that status before assigning a task; do not implement completed items again.
 
-## Planned work
+## Fixed project boundaries
 
-- [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md)
-- [Database schema and rollout plan](DATABASE_PLAN.md)
-- [GitHub Releases and update distribution](GITHUB_RELEASES.md)
-- [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md)
-- [Privacy, retention, and data deletion](PRIVACY_AND_DATA_DELETION.md)
-- [VIP bundle discounts](VIP_BUNDLE_DISCOUNTS.md)
-- [Multi-device sync and fast synchronization](MULTI_DEVICE_FAST_SYNC.md)
-- [Data backup and recovery](BACKUP_AND_RECOVERY.md)
-- [Release testing and rollback](RELEASE_TESTING_AND_ROLLBACK.md)
-- [VIP discount administration](VIP_DISCOUNT_ADMINISTRATION.md)
-- [Remote management website](REMOTE_MANAGEMENT_WEBSITE.md)
-- [App speed and interface responsiveness](APP_PERFORMANCE_PLAN.md)
-- [App bug-fixing and reliability](BUG_FIXING_PLAN.md)
+- Core SMS, customer matching, local data, and SIM/USSD workflows remain usable offline.
+- Keep Neon credentials out of the app and browser; access the database through an authenticated backend.
+- Ordinary data sync never triggers USSD. Only a request from the authenticated Casri management website/backend may enter the phone's recharge queue; the phone validates and locally confirms it.
+- Never use real payment/recharge transactions in automated tests.
 
-## Not being changed now
+## Roadmap
 
-- No network client or backend service is being added.
-- No Neon credentials, API keys, or database connection details belong in the Android app.
-- SMS parsing, customer matching, backups, and USSD execution remain local.
-- Ordinary data sync never triggers USSD. Future recharge requests may be accepted only through the authenticated project website/backend command path and must pass the safeguards in the website plan; other sources are rejected.
+See [ordered implementation plan](00_IMPLEMENTATION_ORDER.md).
 
-When this work is eventually started, update `DECISIONS.md`, `DATABASE.md`, `REQUIREMENTS.md`, and `TASKS.md` as the design becomes approved and implementation begins.
+For the online account/database/website sequence only, see [online sync and website order](00_ONLINE_SYNC_WEBSITE_ORDER.md).

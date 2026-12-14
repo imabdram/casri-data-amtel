@@ -48,4 +48,11 @@ class MigrationTest {
         helper.createDatabase(TEST_DB, 4).close()
         helper.runMigrationsAndValidate(TEST_DB, 5, true, AppDatabase.MIGRATION_4_5)
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion5To6() {
+        helper.createDatabase(TEST_DB, 5).close()
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, AppDatabase.MIGRATION_5_6)
+    }
 }

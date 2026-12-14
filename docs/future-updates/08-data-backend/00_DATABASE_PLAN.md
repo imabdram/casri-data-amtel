@@ -28,7 +28,7 @@ Every tenant-owned table includes `account_id`; every entity has a stable UUID i
 | Table | Purpose and key fields |
 |---|---|
 | `accounts` | Account/tenant identity, status, created time. |
-| `account_members` | Account membership, auth subject ID, role, status. Link to an identity provider; do not store plaintext passwords. |
+| `account_members` | Account membership, managed identity provider subject ID, role, status. Store no password or password hash in Neon. |
 | `devices` | Registered app installations, account, public device identifier, app version, last seen, revocation time. Never store PINs. |
 | `customers` | Stable customer ID, account, name, payer numbers, recharge number, plan, enabled flag, version, created/updated metadata, optional deletion tombstone. |
 | `transactions` | Stable transaction ID, account, customer reference, payment/recharge facts, amount, plan, status, timestamps, idempotency key. Preserve history; avoid storing raw SMS text by default. |

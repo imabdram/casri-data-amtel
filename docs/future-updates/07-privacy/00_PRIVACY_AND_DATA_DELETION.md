@@ -40,4 +40,4 @@ Give users a clear understanding and control of the information stored locally a
 - Verify deletion behavior across primary storage and backups according to the published retention policy.
 - Confirm logs and diagnostics do not expose SMS contents, PINs, tokens, phone numbers, or financial details unnecessarily.
 
-Approve this policy alongside [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md) and [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md) before building cloud features.
+Approve this policy alongside [Accounts and sign-in](../06-accounts/00_ACCOUNTS_AND_SIGN_IN.md) and [Neon/PostgreSQL synchronization](../08-data-backend/01_NEON_POSTGRESQL_SYNC.md) before building cloud features.

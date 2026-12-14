@@ -62,7 +62,7 @@ Verification:
 
 ## Recommended next implementation order
 
-1. Reconcile `BUG_FIXING_PLAN.md` Phase 2: verify duplicate-SMS and manual-review safety paths with code review and simulated tests.
+1. Reconcile `docs/future-updates/01-bug-fixing/00_BUG_FIXING_PLAN.md` Phase 2: verify duplicate-SMS and manual-review safety paths with code review and simulated tests.
 2. Add an explicit confirmation to Unknown Payments "Ignore".
 3. Perform the on-device visual/accessibility sweep (dark, large font, small screen, overlay, TalkBack) and record results.
 4. Update screenshots/checklists and refresh this audit against any subsequent changes.

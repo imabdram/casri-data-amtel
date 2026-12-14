@@ -19,6 +19,8 @@ sealed class ParsedSms {
         val amount: Double,
         val rechargeNumber: String,
         val newEvcBalance: Double,
+        val isReversal: Boolean = false,
+        val reversedRef: String? = null,
         val rawSms: String,
         val timestamp: Long = System.currentTimeMillis(),
         val providerEventTimestamp: Long? = null

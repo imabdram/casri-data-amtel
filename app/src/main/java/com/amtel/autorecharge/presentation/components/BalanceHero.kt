@@ -28,6 +28,7 @@ fun BalanceHero(
     amount: String,
     modifier: Modifier = Modifier,
     label: String = "Amtel EVC balance",
+    secondaryText: String? = null,
     supportingText: String? = null,
     supportingTone: Color? = null
 ) {
@@ -53,6 +54,14 @@ fun BalanceHero(
                 color = colors.onPrimary,
                 modifier = Modifier.padding(top = CasriSpacing.Tight)
             )
+            if (secondaryText != null) {
+                Text(
+                    text = secondaryText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onPrimary.copy(alpha = 0.78f),
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
             if (supportingText != null) {
                 Row(
                     modifier = Modifier.padding(top = CasriSpacing.Tight),

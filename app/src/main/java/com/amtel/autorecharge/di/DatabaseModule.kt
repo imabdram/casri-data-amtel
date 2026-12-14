@@ -33,6 +33,9 @@ object DatabaseModule {
     fun provideExternalRechargeDao(database: AppDatabase) = database.externalRechargeDao()
 
     @Provides
+    fun provideAmtelSalesEventDao(database: AppDatabase) = database.amtelSalesEventDao()
+
+    @Provides
     fun provideCustomerDao(database: AppDatabase) = database.customerDao()
 
     @Provides

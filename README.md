@@ -50,7 +50,7 @@ Release builds run R8 and require a signing config.
 
 ## GitHub updates
 
-Settings can check the latest published release at `https://github.com/imabdram/casri-data-amtel/releases/latest`. To make the button offer an update, publish a normal GitHub Release with a numeric tag newer than the installed app version (for example, `v1.1.0` for app version `1.1.0`) and attach the APK built with the configured release key as an asset whose filename ends in `.apk`. The user starts the check manually, and the APK opens in the system browser for download. See [the release upload and verification plan](docs/future-updates/GITHUB_RELEASES.md) for the full checklist and troubleshooting.
+Settings can check the latest published release at `https://github.com/imabdram/casri-data-amtel/releases/latest`. To make the button offer an update, publish a normal GitHub Release with a numeric tag newer than the installed app version (for example, `v1.1.0` for app version `1.1.0`) and attach the APK built with the configured release key as an asset whose filename ends in `.apk`. The user starts the check manually, and the APK opens in the system browser for download. See [the release upload and verification plan](docs/future-updates/03-release-operations/01_GITHUB_RELEASES.md) for the full checklist and troubleshooting.
 
 ## Install
 

@@ -28,6 +28,7 @@
 - [x] Release keystore (alias `casri`) configured and `v1.0.0` GitHub release with the signed APK published
 - [x] Backup import deduped so it never creates duplicate customers; added `BackupRepositoryImplTest` (3 cases)
 - [x] Unknown Payments "Ignore" now requires confirmation
+- [x] Fixed nullable transaction-reference handling in `AmtelConfirmParser` so all confirmation types require a valid reference.
 
 ## In Progress
 
@@ -60,3 +61,5 @@
 - [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`
 - [x] Feature-development workflow under `docs/features/`
 - [x] Added a planning-only `docs/future-updates/` folder (sync, accounts, releases, VIP, bug-fixing plan, performance, database, etc.); these are design documents
+- [x] Reorganized future-update plans into implementation-ordered topic folders with indexed filenames and updated cross-links
+- [x] Added dashboard Sales today tracking from Amtel sale confirmations with duplicate-ID protection and reversal subtraction

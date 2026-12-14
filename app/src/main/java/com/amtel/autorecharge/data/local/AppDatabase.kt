@@ -6,12 +6,14 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.amtel.autorecharge.data.local.dao.BundleDao
+import com.amtel.autorecharge.data.local.dao.AmtelSalesEventDao
 import com.amtel.autorecharge.data.local.dao.CustomerDao
 import com.amtel.autorecharge.data.local.dao.ExternalRechargeDao
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.dao.TransactionDao
 import com.amtel.autorecharge.data.local.dao.UnknownPaymentDao
 import com.amtel.autorecharge.data.local.entity.BundleEntity
+import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
@@ -25,9 +27,10 @@ import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
         UnknownPaymentEntity::class,
         IgnoredNumberEntity::class,
         BundleEntity::class,
-        ExternalRechargeEntity::class
+        ExternalRechargeEntity::class,
+        AmtelSalesEventEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -38,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ignoredNumberDao(): IgnoredNumberDao
     abstract fun bundleDao(): BundleDao
     abstract fun externalRechargeDao(): ExternalRechargeDao
+    abstract fun amtelSalesEventDao(): AmtelSalesEventDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -111,6 +115,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `amtel_sales_events` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `eventRef` TEXT NOT NULL,
+                        `reversedRef` TEXT,
+                        `rechargeNumber` TEXT,
+                        `amount` REAL NOT NULL,
+                        `isReversal` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `providerEventTimestamp` INTEGER,
+                        `receivedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_amtel_sales_events_eventRef` ON `amtel_sales_events` (`eventRef`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_amtel_sales_events_timestamp` ON `amtel_sales_events` (`timestamp`)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }

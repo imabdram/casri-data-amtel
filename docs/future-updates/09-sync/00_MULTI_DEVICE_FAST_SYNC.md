@@ -25,7 +25,7 @@ Measure latency separately for upload, server processing, and pull/visibility. T
 - Use bounded batches, retry with backoff, and resume from the last acknowledged cursor after interruption.
 - Coalesce rapid edits to replaceable profile/configuration fields, while preserving append-only transaction history.
 - Define conflict behavior per entity; expose unresolved conflicts for operator review instead of silently losing changes.
-- Keep ordinary server sync events independent of USSD execution; customer or transaction updates must never enqueue recharges. Only a separately authenticated request from the project website/backend may enter the phone's recharge-request queue, subject to [website command safeguards](REMOTE_MANAGEMENT_WEBSITE.md); reject commands from every other source.
+- Keep ordinary server sync events independent of USSD execution; customer or transaction updates must never enqueue recharges. Only a separately authenticated request from the project website/backend may enter the phone's recharge-request queue, subject to [website command safeguards](../10-website/00_REMOTE_MANAGEMENT_WEBSITE.md); reject commands from every other source.
 - Provide manual sync and optional connectivity-triggered sync; all local workflows must continue offline.
 
 ## Multi-device controls and tests
@@ -36,4 +36,4 @@ Measure latency separately for upload, server processing, and pull/visibility. T
 - Test that a large sync backlog does not block SMS receipt, local database access, or bundle sending.
 - Record privacy-safe timing metrics without logging SMS contents, PINs, tokens, or unnecessary phone/financial details.
 
-Coordinate implementation with [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md), [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md), and [Privacy, retention, and data deletion](PRIVACY_AND_DATA_DELETION.md).
+Coordinate implementation with [Neon/PostgreSQL synchronization](../08-data-backend/01_NEON_POSTGRESQL_SYNC.md), [Accounts and sign-in](../06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), and [Privacy, retention, and data deletion](../07-privacy/00_PRIVACY_AND_DATA_DELETION.md).

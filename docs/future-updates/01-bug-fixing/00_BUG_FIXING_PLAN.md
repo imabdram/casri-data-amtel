@@ -81,5 +81,5 @@ For every report, record: app version/build, device and Android version, exact s
 - `PLAN_ALIGNMENT_AUDIT.md` — plan-versus-source gaps.
 - `UX_INSPECTION.md` — known interaction and safety findings.
 - `dev-tools/testing/TEST_PLAN.md` and `TEST_CASES.md` — existing regression workflow.
-- `docs/PERFORMANCE.md` and `APP_PERFORMANCE_PLAN.md` — performance defects and measurement.
+- `docs/PERFORMANCE.md` and `../02-performance/00_APP_PERFORMANCE_PLAN.md` — performance defects and measurement.
 - `DATABASE.md` — Room schema and migration requirements.

@@ -8,6 +8,8 @@ Common commands:
 .\dev-tools\scripts\status.ps1
 .\dev-tools\scripts\check-environment.ps1
 .\dev-tools\scripts\build.ps1
+.\dev-tools\scripts\build.ps1 -PublishRelease
+.\dev-tools\scripts\build.ps1 -PublishRelease -BumpType Minor -GenerateNotes
 .\dev-tools\scripts\test.ps1 -Unit
 .\dev-tools\scripts\test.ps1 -TestClass SmsParserTest -TestMethod parsesAmtel913
 .\dev-tools\scripts\test.ps1 -Instrumentation
@@ -30,4 +32,4 @@ Common commands:
 
 `git-save.ps1 -Push` stages and commits after confirmation, then requires a separate explicit `PUSH` confirmation before pushing to the selected remote and branch. It never force-pushes.
 
-`build.ps1` tries `gradlew.bat` first, falls back to the documented local Gradle 8.7 installation if the wrapper cannot download, and automatically uses the default Android SDK at `%LOCALAPPDATA%\Android\Sdk` when no SDK environment variable is set.
+`build.ps1` builds a debug APK by default. Use `-PublishRelease` to run the complete version-bump, signed release APK build, signature check, GitHub Release creation, and APK upload flow through `publish-github-release.ps1`. Optional `-BumpType Patch|Minor|Major` and `-GenerateNotes` arguments are passed through for release publishing. Release publishing requires the real signing key and an authenticated GitHub CLI session. For debug builds, the script tries `gradlew.bat` first, falls back to the documented local Gradle 8.7 installation if the wrapper cannot download, and automatically uses the default Android SDK at `%LOCALAPPDATA%\Android\Sdk` when no SDK environment variable is set.

@@ -22,4 +22,4 @@ Make it clear who can create, change, assign, and disable VIP discounts, and mak
 - Test audit history, disable behavior, overlapping rules, and preservation of transaction pricing facts.
 - Ensure discount edits never automatically initiate a recharge.
 
-Coordinate this with [VIP bundle discounts](VIP_BUNDLE_DISCOUNTS.md), [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md), and [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md).
+Coordinate this with [VIP bundle discounts](00_VIP_BUNDLE_DISCOUNTS.md), [Accounts and sign-in](../06-accounts/00_ACCOUNTS_AND_SIGN_IN.md), and [Neon/PostgreSQL synchronization](../08-data-backend/01_NEON_POSTGRESQL_SYNC.md).

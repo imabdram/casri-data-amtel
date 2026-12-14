@@ -656,7 +656,7 @@ private fun RechargeAutomationSection(
                 ValueBadge("${state.externalReviewWindowMs / 60000} minutes")
             }
             Text(
-                text = "Automatically pauses sending when a matching external recharge is detected, allowing manual review.",
+                text = "Pause automatic recharges when this customer was recharged recently. Requests within this period need your approval.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -40,7 +40,7 @@ Candidate synchronized data includes customers, transactions, external recharges
 4. Use idempotent events and cursor-based pull so retries do not duplicate records.
 5. Define conflict handling for customer edits and append-only handling for transaction history.
 6. Define encryption, retention, deletion/export, and recovery policies.
-7. Keep ordinary data-sync events separate from recharge commands. Ordinary sync must never initiate or approve USSD. A future recharge request may be accepted only through the authenticated project website/backend command path described in [Remote management website](REMOTE_MANAGEMENT_WEBSITE.md); reject all other sources and require local phone confirmation.
+7. Keep ordinary data-sync events separate from recharge commands. Ordinary sync must never initiate or approve USSD. A future recharge request may be accepted only through the authenticated project website/backend command path described in [Remote management website](../10-website/00_REMOTE_MANAGEMENT_WEBSITE.md); reject all other sources and require local phone confirmation.
 8. Add migration and sync tests using simulated data only.
 
 ## Suggested future implementation phases
