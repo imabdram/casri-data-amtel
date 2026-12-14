@@ -2,12 +2,18 @@ package com.amtel.autorecharge.presentation.customers
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
+import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -15,10 +21,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import javax.inject.Inject
 
 @HiltViewModel
@@ -26,7 +30,7 @@ import javax.inject.Inject
 class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
-    private val bundleRepository: com.amtel.autorecharge.domain.repository.BundleRepository,
+    private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase
 ) : ViewModel() {
 
@@ -45,19 +49,31 @@ class CustomersViewModel @Inject constructor(
         combine(
             searchedCustomers,
             ignoredNumberRepository.getAll(),
-            bundleRepository.getAll()
-        ) { customers, ignored, bundles ->
+            bundleRepository.getAll(),
+            customerRepository.observeRechargeSummaries()
+        ) { customers, ignored, bundles, summaries ->
             _state.value = _state.value.copy(
                 customers = customers,
                 ignoredNumbers = ignored,
                 bundles = bundles.filter { it.isEnabled },
-                searchQuery = searchQuery.value
+                summaries = summaries.associateBy { it.customerId },
+                searchQuery = searchQuery.value,
+                isLoading = false
             )
         }.launchIn(viewModelScope)
+
+        customerRepository.observeCount()
+            .onEach { count -> _state.value = _state.value.copy(customerCount = count) }
+            .launchIn(viewModelScope)
     }
 
     fun setSearchQuery(query: String) {
         searchQuery.value = query
+        _state.value = _state.value.copy(searchQuery = query)
+    }
+
+    fun clearSearch() {
+        setSearchQuery("")
     }
 
     fun setTab(index: Int) {
@@ -103,9 +119,9 @@ class CustomersViewModel @Inject constructor(
 
     private suspend fun duplicatePaymentError(customer: CustomerEntity): String? {
         val numbers = listOfNotNull(
-            "Payment Number 1" to customer.payingNumber,
-            customer.payingNumber2?.let { "Payment Number 2" to it },
-            "Amtel Number" to customer.rechargeNumber
+            "Payment number" to customer.payingNumber,
+            customer.payingNumber2?.let { "Additional payment number" to it },
+            "Amtel recharge number" to customer.rechargeNumber
         )
         val duplicates = numbers.groupBy { it.second }.filterValues { it.size > 1 }.values.firstOrNull()
         if (duplicates != null) {
@@ -154,9 +170,12 @@ class CustomersViewModel @Inject constructor(
 
     data class CustomersState(
         val customers: List<CustomerEntity> = emptyList(),
+        val summaries: Map<Long, CustomerRechargeSummary> = emptyMap(),
         val ignoredNumbers: List<IgnoredNumberEntity> = emptyList(),
-        val bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity> = emptyList(),
+        val bundles: List<BundleEntity> = emptyList(),
         val searchQuery: String = "",
-        val selectedTab: Int = 0
+        val selectedTab: Int = 0,
+        val customerCount: Int = 0,
+        val isLoading: Boolean = true
     )
 }

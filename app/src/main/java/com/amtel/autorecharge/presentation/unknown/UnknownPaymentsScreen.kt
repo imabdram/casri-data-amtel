@@ -1,22 +1,33 @@
 package com.amtel.autorecharge.presentation.unknown
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,13 +35,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.PlanType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.amtel.autorecharge.presentation.components.CasriAvatar
+import com.amtel.autorecharge.presentation.components.CasriBanner
+import com.amtel.autorecharge.presentation.components.CasriBannerTone
+import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriEmptyState
+import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
+import com.amtel.autorecharge.presentation.format.displayName
+import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.theme.CasriSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,32 +59,51 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var selectedPayment by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
-    val formatter = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Unknown Payments") }) }
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
+                .statusBarsPadding()
         ) {
-            items(state.payments, key = { it.id }) { payment ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+            CasriScreenHeader(
+                title = "Unknown payments",
+                subtitle = if (state.payments.isEmpty()) {
+                    "Nothing needs attention"
+                } else {
+                    "${state.payments.size} payment(s) not matched to a customer"
+                }
+            )
+
+            if (state.payments.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CasriEmptyState(
+                        icon = Icons.Default.Warning,
+                        title = "No unknown payments",
+                        description = "Payments that cannot be matched to a customer appear here."
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = CasriSpacing.Section,
+                        end = CasriSpacing.Section,
+                        bottom = CasriSpacing.Large
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(payment.senderName, style = MaterialTheme.typography.titleMedium)
-                        Text("${payment.payingNumber} · \$${payment.amount}")
-                        Text(formatter.format(Date(payment.timestamp)), style = MaterialTheme.typography.labelSmall)
-                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { selectedPayment = payment }) { Text("Add Customer") }
-                            TextButton(onClick = { viewModel.dismiss(payment) }) { Text("Dismiss") }
-                            TextButton(onClick = { viewModel.ignore(payment) }) { Text("Ignore") }
-                        }
+                    items(state.payments, key = { it.id }) { payment ->
+                        UnknownPaymentCard(
+                            payment = payment,
+                            onAddCustomer = { selectedPayment = payment },
+                            onDismiss = { viewModel.dismiss(payment) },
+                            onIgnore = { viewModel.ignore(payment) }
+                        )
                     }
                 }
             }
@@ -87,6 +127,62 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     }
 }
 
+@Composable
+private fun UnknownPaymentCard(
+    payment: UnknownPaymentEntity,
+    onAddCustomer: () -> Unit,
+    onDismiss: () -> Unit,
+    onIgnore: () -> Unit
+) {
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CasriAvatar(name = payment.senderName)
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = payment.senderName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = payment.payingNumber,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = formatDateTime(payment.timestamp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = formatMoney(payment.amount),
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
+        CasriBanner(
+            tone = CasriBannerTone.INFO,
+            message = "This payment was not matched to a customer. Add the customer to record it and recharge safely.",
+            modifier = Modifier.padding(top = CasriSpacing.Compact)
+        )
+        CasriPrimaryButton(
+            text = "Add customer",
+            onClick = onAddCustomer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Compact)
+        )
+        Row(
+            modifier = Modifier.padding(top = CasriSpacing.Micro),
+            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+        ) {
+            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            TextButton(onClick = onIgnore) { Text("Ignore number") }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddCustomerSheet(
@@ -106,64 +202,84 @@ private fun AddCustomerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = CasriSpacing.Section)
+                .padding(bottom = CasriSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {
-            Text("Add Customer", style = MaterialTheme.typography.headlineSmall)
+            Text("Add customer", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Payment ${formatMoney(payment.amount)} from ${payment.payingNumber}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Name") },
+                label = { Text("Customer name *") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = payment.payingNumber,
                 onValueChange = {},
-                label = { Text("Paying Number") },
+                label = { Text("Payment number") },
                 readOnly = true,
+                supportingText = { Text("Taken from the unmatched payment.") },
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = rechargeNumber,
                 onValueChange = { rechargeNumber = it },
-                label = { Text("Amtel Number") },
+                label = { Text("Amtel recharge number *") },
+                singleLine = true,
+                supportingText = { Text("The Amtel number that receives the data bundle.") },
                 modifier = Modifier.fillMaxWidth()
             )
-            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            PlanSelector(selected = plan, onSelect = { plan = it })
+
+            saveError?.let {
+                CasriBanner(tone = CasriBannerTone.ERROR, message = it)
+            }
+
+            Text("Plan *", style = MaterialTheme.typography.titleSmall)
+            PlanType.entries.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = plan == option, onClick = { plan = option })
+                    Spacer(Modifier.width(CasriSpacing.Tight))
+                    Text(option.displayName(), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = rechargeNow, onCheckedChange = { rechargeNow = it })
-                Text("Add & Recharge Now")
+                Spacer(Modifier.width(CasriSpacing.Tight))
+                Column {
+                    Text("Recharge now", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Off by default. Sends a USSD recharge after saving.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            TextButton(
+
+            CasriPrimaryButton(
+                text = "Save customer",
                 onClick = { onSave(name, rechargeNumber, plan, rechargeNow) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = name.isNotBlank() && rechargeNumber.isNotBlank()
-            ) {
-                Text("Save")
-            }
+                enabled = name.isNotBlank() && rechargeNumber.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            CasriSecondaryButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
-}
-
-@Composable
-private fun PlanSelector(selected: PlanType, onSelect: (PlanType) -> Unit) {
-    Column {
-        Text("Plan", style = MaterialTheme.typography.labelMedium)
-        PlanType.entries.forEach { plan ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(
-                    selected = selected == plan,
-                    onClick = { onSelect(plan) }
-                )
-                Text(planLabel(plan))
-            }
-        }
-    }
-}
-
-private fun planLabel(plan: PlanType): String = when (plan) {
-    PlanType.BULAAL -> "Bulaal (*918#)"
-    PlanType.BULAAL_LITE -> "Bulaal Lite (*919#)"
-    PlanType.TANAAD_ZONE_1 -> "Tanaad Zone 1 (*914#)"
-    PlanType.TANAAD_ZONE_2 -> "Tanaad Zone 2 (*970#)"
 }

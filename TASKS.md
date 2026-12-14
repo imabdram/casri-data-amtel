@@ -20,6 +20,8 @@
 - [x] `NotificationHelper` for foreground, payment, and alert notifications
 - [x] Use cases: `ProcessIncomingSmsUseCase`, `ExecuteRechargeUseCase`, `ExportImportBackupUseCase`
 - [x] Compose UI: theme, four-tab navigation, Dashboard, Customers, Transactions, Settings, plus Automation and Unknown Payments screens
+- [x] Add Customer redesign: focused scrollable full-screen form, neutral number labels, optional second payment number, Save-only default, explicit recharge confirmation, UI tests
+- [x] Settings redesign: grouped SIM/permissions/automation/SMS/backup/appearance/background sections, friendly permission names with granted/denied/permanently-denied states, collapsible advanced sections, real Android permission checks
 
 ## In Progress
 
@@ -34,6 +36,7 @@
 - [ ] Polish overlay layout and UI edge cases
 - [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
 - [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
+- [x] Add user-triggered GitHub Release update checking and APK download link in Settings
 
 ## Done & Verified
 
@@ -42,6 +45,8 @@
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully
 - [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds (debug-signing fallback until keystore is configured)
+- [x] `./gradlew :app:connectedDebugAndroidTest` — 10 tests pass on SM-M135FU (Android 14), including 7 new `AddCustomerFormTest` cases
+- [x] Manual Samsung SM-M135FU check of the customer form with the keyboard open and the recharge confirmation step (simulated data only, nothing sent)
 
 ## Development tooling
 

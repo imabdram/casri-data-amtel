@@ -1,128 +1,389 @@
 package com.amtel.autorecharge.presentation.dashboard
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.presentation.components.BalanceHero
-import com.amtel.autorecharge.presentation.components.CasriScaffold
+import com.amtel.autorecharge.presentation.components.CasriBanner
+import com.amtel.autorecharge.presentation.components.CasriBannerTone
+import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.MetricCard
+import com.amtel.autorecharge.presentation.components.MetricTone
 import com.amtel.autorecharge.presentation.components.SectionHeader
+import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     onOpenUnknownPayments: () -> Unit,
     onOpenCustomers: () -> Unit,
-    onOpenTransactions: () -> Unit
+    onOpenTransactions: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 
-    CasriScaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("casri data amtel") },
-                actions = {
-                    Switch(
-                        checked = state.masterSwitchOn,
-                        onCheckedChange = viewModel::setMasterSwitch,
-                        modifier = Modifier.padding(end = CasriSpacing.Screen)
-                    )
-                }
-            )
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshReadiness()
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = CasriSpacing.Screen)
-                .padding(top = CasriSpacing.Screen, bottom = CasriSpacing.Large)
-                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
         ) {
-            BalanceHero(
-                amount = state.evcBalance?.let { "\$%.2f".format(it) } ?: "—",
-                supportingText = if (state.masterSwitchOn) "Automation is active" else "Automation is paused"
+            CasriScreenHeader(
+                title = "casri data amtel",
+                subtitle = "Recharge control center"
             )
 
-            SectionHeader(
-                title = "Today at a glance",
-                subtitle = "Confirmed recharge activity",
-                modifier = Modifier.padding(top = CasriSpacing.Hero)
-            )
-
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = CasriSpacing.Compact),
-                horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CasriSpacing.Section)
+                    .padding(bottom = CasriSpacing.Hero),
+                verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                MetricCard(
-                    title = "Today",
-                    value = "${state.todayRecharges}",
-                    supportingText = "\$%.2f".format(state.todayTotal),
-                    modifier = Modifier.weight(1f)
+                AutomationCard(
+                    state = state,
+                    onToggle = viewModel::setMasterSwitch,
+                    onOpenSettings = onOpenSettings
                 )
-                MetricCard(
-                    title = "Pending",
-                    value = "${state.pendingCount}",
-                    modifier = Modifier.weight(1f)
+
+                BalanceHero(
+                    amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
+                    supportingText = when {
+                        !state.masterSwitchOn -> "Automatic recharge is paused"
+                        state.queueLength > 0 -> "${state.queueLength} recharge(s) in the queue"
+                        else -> "Automatic recharge is active"
+                    }
                 )
-                MetricCard(
-                    title = "Failed",
-                    value = "${state.failedCount}",
-                    modifier = Modifier.weight(1f)
+
+                if (state.unknownPaymentsCount > 0) {
+                    CasriBanner(
+                        tone = CasriBannerTone.WARNING,
+                        title = "${state.unknownPaymentsCount} payment(s) need a customer",
+                        message = "These payments could not be matched to a customer.",
+                        modifier = Modifier.padding(top = CasriSpacing.Micro)
+                    )
+                }
+                if (state.actionNeededCount > 0) {
+                    CasriBanner(
+                        tone = CasriBannerTone.ERROR,
+                        title = "${state.actionNeededCount} transaction(s) need attention",
+                        message = "Retry, approve or dismiss them from Transactions."
+                    )
+                }
+
+                SectionHeader(
+                    title = "Today at a glance",
+                    subtitle = "Confirmed recharge activity",
+                    modifier = Modifier.padding(top = CasriSpacing.Tight)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    MetricCard(
+                        title = "Today",
+                        value = state.todayRecharges.toString(),
+                        supportingText = formatMoney(state.todayTotal),
+                        icon = Icons.Default.CheckCircle,
+                        tone = MetricTone.SUCCESS,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        title = "Pending",
+                        value = state.pendingCount.toString(),
+                        icon = Icons.Default.Schedule,
+                        tone = MetricTone.WARNING,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        title = "Failed",
+                        value = state.failedCount.toString(),
+                        icon = Icons.Default.Warning,
+                        tone = MetricTone.ERROR,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                SectionHeader(
+                    title = "Quick actions",
+                    subtitle = "Manage customers, payments and settings",
+                    modifier = Modifier.padding(top = CasriSpacing.Tight)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    QuickActionCard(
+                        title = "Customers",
+                        subtitle = "Manage recipients",
+                        icon = Icons.Default.People,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenCustomers
+                    )
+                    QuickActionCard(
+                        title = "Transactions",
+                        subtitle = "History and retries",
+                        icon = Icons.AutoMirrored.Filled.List,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenTransactions
+                    )
+                }
+                QuickActionCard(
+                    title = "Unknown payments",
+                    subtitle = if (state.unknownPaymentsCount > 0) {
+                        "${state.unknownPaymentsCount} waiting for a customer"
+                    } else {
+                        "Payments not matched to a customer"
+                    },
+                    icon = Icons.Default.Warning,
+                    badge = state.unknownPaymentsCount.takeIf { it > 0 },
+                    onClick = onOpenUnknownPayments
+                )
+
+                SectionHeader(
+                    title = "Recent activity",
+                    subtitle = "Latest confirmed recharge",
+                    actionLabel = "View all",
+                    onAction = onOpenTransactions,
+                    modifier = Modifier.padding(top = CasriSpacing.Tight)
+                )
+                RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutomationCard(
+    state: DashboardViewModel.DashboardState,
+    onToggle: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val missing = buildList {
+        if (!state.smsPermissionGranted) add("SMS access")
+        if (!state.simSelected) add("Amtel SIM")
+    }
+    val ready = state.masterSwitchOn && missing.isEmpty()
+    val statusText = when {
+        !state.masterSwitchOn -> "Paused"
+        missing.isNotEmpty() -> "Action needed"
+        else -> "Ready"
+    }
+    val statusColor = when {
+        !state.masterSwitchOn -> MaterialTheme.colorScheme.onSurfaceVariant
+        missing.isEmpty() -> CasriTheme.colors.success
+        else -> CasriTheme.colors.warning
+    }
+    val description = when {
+        !state.masterSwitchOn -> "Turn on automatic recharge to process matching payments."
+        missing.isNotEmpty() -> "Missing: ${missing.joinToString()}. Finish setup to enable automatic recharge."
+        else -> "Incoming payments from trusted senders are recharged automatically."
+    }
+
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Automatic recharge", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            SectionHeader(
-                title = "Quick actions",
-                subtitle = "Review and manage your recharge workflow",
-                modifier = Modifier.padding(top = CasriSpacing.Hero)
-            )
-
-            Row(
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Switch(checked = state.masterSwitchOn, onCheckedChange = onToggle)
+        }
+        Row(
+            modifier = Modifier.padding(top = CasriSpacing.Tight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(top = CasriSpacing.Compact),
-                horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+                    .size(8.dp)
+                    .background(statusColor, CircleShape)
+            )
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium,
+                color = statusColor
+            )
+            if (!ready) {
+                Spacer(Modifier.weight(1f))
+                CasriTextAction(text = "Check settings", onClick = onOpenSettings)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badge: Int? = null
+) {
+    CasriCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(CasriSpacing.Compact)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                AssistChip(
-                    onClick = onOpenUnknownPayments,
-                    label = { Text("Unknown (${state.unknownPaymentsCount})") },
-                    leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null) }
-                )
-                AssistChip(
-                    onClick = onOpenCustomers,
-                    label = { Text("Customers") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
-                )
-                AssistChip(
-                    onClick = onOpenTransactions,
-                    label = { Text("Transactions") }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
+            if (badge != null) {
+                SurfaceBadge(count = badge)
+            } else {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SurfaceBadge(count: Int) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+}
+
+@Composable
+private fun RecentActivityCard(
+    state: DashboardViewModel.DashboardState,
+    onOpenTransactions: () -> Unit
+) {
+    val last = state.lastSuccessfulRecharge
+    if (last == null) {
+        CasriCard {
+            Text(
+                "No confirmed recharges yet",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                "Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
+    CasriCard(onClick = onOpenTransactions) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(CasriTheme.colors.successContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = CasriTheme.colors.success
+                )
+            }
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(last.customerName, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    formatDateTime(last.timestamp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                formatMoney(last.amount),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

@@ -1,18 +1,13 @@
 package com.amtel.autorecharge.presentation.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,59 +15,69 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.domain.model.TransactionStatus
-import com.amtel.autorecharge.presentation.theme.CasriError
-import com.amtel.autorecharge.presentation.theme.CasriErrorDark
-import com.amtel.autorecharge.presentation.theme.CasriSuccess
-import com.amtel.autorecharge.presentation.theme.CasriSuccessDark
+import com.amtel.autorecharge.presentation.theme.CasriSizes
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 
-private data class StatusStyle(
+enum class StatusTone { SUCCESS, WARNING, ERROR, NEUTRAL }
+
+data class StatusVisual(
     val label: String,
-    val icon: ImageVector,
-    val container: Color,
-    val content: Color
+    val tone: StatusTone
 )
 
+fun TransactionStatus.visual(): StatusVisual = when (this) {
+    TransactionStatus.QUEUED -> StatusVisual("Queued", StatusTone.WARNING)
+    TransactionStatus.SENDING -> StatusVisual("Sending", StatusTone.WARNING)
+    TransactionStatus.SENT -> StatusVisual("Sent", StatusTone.WARNING)
+    TransactionStatus.CONFIRMED -> StatusVisual("Confirmed", StatusTone.SUCCESS)
+    TransactionStatus.FAILED -> StatusVisual("Failed", StatusTone.ERROR)
+    TransactionStatus.INVALID_AMOUNT -> StatusVisual("Invalid amount", StatusTone.ERROR)
+    TransactionStatus.MANUAL_REVIEW -> StatusVisual("Needs review", StatusTone.WARNING)
+    TransactionStatus.DISMISSED -> StatusVisual("Dismissed", StatusTone.NEUTRAL)
+}
+
+@Composable
+fun statusColors(tone: StatusTone): Pair<Color, Color> {
+    val semantic = CasriTheme.colors
+    return when (tone) {
+        StatusTone.SUCCESS -> semantic.successContainer to semantic.success
+        StatusTone.WARNING -> semantic.warningContainer to semantic.warning
+        StatusTone.ERROR -> MaterialTheme.colorScheme.errorContainer to
+            MaterialTheme.colorScheme.onErrorContainer
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceVariant to
+            MaterialTheme.colorScheme.onSurfaceVariant
+    }
+}
+
+/** Compact status pill with a colored dot, never color-only. */
 @Composable
 fun StatusBadge(
     status: TransactionStatus,
     modifier: Modifier = Modifier
 ) {
-    val darkTheme = isSystemInDarkTheme()
-    val success = if (darkTheme) CasriSuccessDark else CasriSuccess
-    val error = if (darkTheme) CasriErrorDark else CasriError
-    val style = when (status) {
-        TransactionStatus.QUEUED -> StatusStyle("Queued", Icons.Default.Schedule, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        TransactionStatus.SENDING -> StatusStyle("Sending", Icons.Default.Sync, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        TransactionStatus.SENT -> StatusStyle("Sent", Icons.AutoMirrored.Filled.Send, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        TransactionStatus.CONFIRMED -> StatusStyle("Confirmed", Icons.Default.CheckCircle, success.copy(alpha = 0.16f), success)
-        TransactionStatus.FAILED -> StatusStyle("Failed", Icons.Default.Error, error.copy(alpha = 0.16f), error)
-        TransactionStatus.INVALID_AMOUNT -> StatusStyle("Invalid amount", Icons.Default.Error, error.copy(alpha = 0.16f), error)
-        TransactionStatus.MANUAL_REVIEW -> StatusStyle("Manual review", Icons.Default.Schedule, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-        TransactionStatus.DISMISSED -> StatusStyle("Dismissed", Icons.Default.Block, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-
+    val visual = status.visual()
+    val (container, content) = statusColors(visual.tone)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = style.container
+        shape = RoundedCornerShape(CasriSizes.PillCorner),
+        color = container
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = style.icon,
-                contentDescription = null,
-                tint = style.content
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(content, CircleShape)
             )
             Text(
-                text = style.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = style.content
+                text = visual.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = content
             )
         }
     }

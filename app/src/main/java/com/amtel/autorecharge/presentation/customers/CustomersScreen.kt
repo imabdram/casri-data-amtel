@@ -1,28 +1,38 @@
 package com.amtel.autorecharge.presentation.customers
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,35 +40,57 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.presentation.components.CasriAvatar
+import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriDangerButton
+import com.amtel.autorecharge.presentation.components.CasriEmptyState
+import com.amtel.autorecharge.presentation.components.CasriLoadingState
+import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.components.CasriSearchField
+import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
+import com.amtel.autorecharge.presentation.components.CasriSegment
+import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
+import com.amtel.autorecharge.presentation.components.CustomerCard
+import com.amtel.autorecharge.presentation.format.displayName
+import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.ussdCode
+import com.amtel.autorecharge.presentation.theme.CasriSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomersScreen(viewModel: CustomersViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
-    var showSheet by remember { mutableStateOf(false) }
+
+    var showForm by remember { mutableStateOf(false) }
     var editingCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var detailsCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
+    var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Customers") },
-                actions = {
-                    TabRow(selectedTabIndex = state.selectedTab, modifier = Modifier.fillMaxWidth(0.6f)) {
-                        Tab(selected = state.selectedTab == 0, onClick = { viewModel.setTab(0) }) { Text("Customers") }
-                        Tab(selected = state.selectedTab == 1, onClick = { viewModel.setTab(1) }) { Text("Ignored") }
-                    }
-                }
-            )
-        },
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (state.selectedTab == 0) {
-                FloatingActionButton(onClick = { editingCustomer = null; showSheet = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add customer")
-                }
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        editingCustomer = null
+                        showForm = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp),
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Add Customer") }
+                )
             }
         }
     ) { padding ->
@@ -66,77 +98,226 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
+                .statusBarsPadding()
         ) {
-            when (state.selectedTab) {
-                0 -> CustomersTab(
-                    customers = state.customers,
-                    bundles = state.bundles,
-                    searchQuery = state.searchQuery,
-                    onSearchChange = viewModel::setSearchQuery,
-                    onEdit = { editingCustomer = it; showSheet = true },
-                    onToggle = viewModel::toggleEnabled,
-                    onDelete = viewModel::deleteCustomer,
-                    onRecharge = viewModel::manualRecharge
-                )
+            CasriScreenHeader(
+                title = "Customers",
+                subtitle = when {
+                    state.selectedTab == 1 -> "${state.ignoredNumbers.size} ignored numbers"
+                    state.customerCount == 1 -> "1 customer"
+                    else -> "${state.customerCount} customers"
+                }
+            )
 
-                1 -> IgnoredNumbersTab(
-                    ignoredNumbers = state.ignoredNumbers,
-                    onUnignore = viewModel::unignore
+            Column(modifier = Modifier.padding(horizontal = CasriSpacing.Section)) {
+                CasriSegmentedControl(
+                    options = listOf(
+                        CasriSegment(0, "Customers", state.customerCount),
+                        CasriSegment(1, "Ignored", state.ignoredNumbers.size)
+                    ),
+                    selected = state.selectedTab,
+                    onSelect = viewModel::setTab
                 )
+                if (state.selectedTab == 0) {
+                    Spacer(Modifier.height(CasriSpacing.Compact))
+                    CasriSearchField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::setSearchQuery,
+                        placeholder = "Search by name or phone number"
+                    )
+                }
+                Spacer(Modifier.height(CasriSpacing.Compact))
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    state.isLoading -> CasriLoadingState(message = "Loading customers…")
+                    state.selectedTab == 0 -> CustomersList(
+                        state = state,
+                        onOpen = { detailsCustomer = it },
+                        onClearSearch = viewModel::clearSearch
+                    )
+                    else -> IgnoredList(
+                        ignored = state.ignoredNumbers,
+                        onUnignore = viewModel::unignore
+                    )
+                }
             }
         }
     }
 
-    if (showSheet) {
-        AddEditCustomerSheet(
+    if (showForm) {
+        AddEditCustomerForm(
             customer = editingCustomer,
             bundles = state.bundles,
             saveError = saveError,
             onDismiss = {
-                showSheet = false
+                showForm = false
                 viewModel.clearSaveError()
             },
-            onSave = {
-                viewModel.saveCustomer(it) { showSheet = false }
+            onSave = { customer ->
+                viewModel.saveCustomer(customer) { showForm = false }
             },
             onSaveAndSend = { customer, amount ->
-                viewModel.saveCustomerAndSend(customer, amount) { showSheet = false }
+                viewModel.saveCustomerAndSend(customer, amount) { showForm = false }
             },
             onClearError = viewModel::clearSaveError
+        )
+    }
+
+    detailsCustomer?.let { customer ->
+        CustomerDetailsSheet(
+            customer = customer,
+            summary = state.summaries[customer.id],
+            onDismiss = { detailsCustomer = null },
+            onToggleEnabled = { viewModel.toggleEnabled(customer) },
+            onEdit = {
+                detailsCustomer = null
+                editingCustomer = customer
+                showForm = true
+            },
+            onRecharge = {
+                detailsCustomer = null
+                rechargeTarget = customer
+            },
+            onDelete = {
+                detailsCustomer = null
+                deleteCandidate = customer
+            }
+        )
+    }
+
+    rechargeTarget?.let { customer ->
+        BundlePickerSheet(
+            customer = customer,
+            bundles = state.bundles.filter { it.plan == customer.plan },
+            onDismiss = { rechargeTarget = null },
+            onSelect = { bundle ->
+                viewModel.manualRecharge(customer, bundle.amount)
+                rechargeTarget = null
+            }
+        )
+    }
+
+    deleteCandidate?.let { customer ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("Delete customer?") },
+            text = {
+                Text(
+                    "\"${customer.name}\" will be removed and future payments from this number will no longer match a customer. " +
+                        "Existing transaction history is kept."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteCustomer(customer)
+                        deleteCandidate = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) { Text("Cancel") }
+            }
         )
     }
 }
 
 @Composable
-private fun CustomersTab(
-    customers: List<CustomerEntity>,
-    bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity>,
-    searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    onEdit: (CustomerEntity) -> Unit,
-    onToggle: (CustomerEntity) -> Unit,
-    onDelete: (CustomerEntity) -> Unit,
-    onRecharge: (CustomerEntity, Double) -> Unit
+private fun CustomersList(
+    state: CustomersViewModel.CustomersState,
+    onOpen: (CustomerEntity) -> Unit,
+    onClearSearch: () -> Unit
 ) {
-    val bundlesByPlan = remember(bundles) { bundles.groupBy { it.plan } }
-    Column {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            label = { Text("Search") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        LazyColumn {
-            items(customers, key = { it.id }) { customer ->
+    when {
+        state.customers.isEmpty() && state.searchQuery.isNotBlank() -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CasriEmptyState(
+                icon = Icons.Default.Search,
+                title = "No matches",
+                description = "No customer matches \"${state.searchQuery.trim()}\".",
+                actionLabel = "Clear search",
+                onAction = onClearSearch
+            )
+        }
+
+        state.customers.isEmpty() -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CasriEmptyState(
+                icon = Icons.Default.Person,
+                title = "No customers yet",
+                description = "Customer records will appear here when transactions are detected."
+            )
+        }
+
+        else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = CasriSpacing.Section,
+                end = CasriSpacing.Section,
+                top = CasriSpacing.Micro,
+                bottom = 96.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+        ) {
+            items(state.customers, key = { it.id }) { customer ->
                 CustomerCard(
                     customer = customer,
-                    bundles = bundlesByPlan[customer.plan].orEmpty(),
-                    onEdit = { onEdit(customer) },
-                    onToggle = { onToggle(customer) },
-                    onDelete = { onDelete(customer) },
-                    onRecharge = { onRecharge(customer, it) }
+                    summary = state.summaries[customer.id],
+                    onClick = { onOpen(customer) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IgnoredList(
+    ignored: List<IgnoredNumberEntity>,
+    onUnignore: (IgnoredNumberEntity) -> Unit
+) {
+    if (ignored.isEmpty()) {
+        CasriEmptyState(
+            icon = Icons.Default.Block,
+            title = "No ignored numbers",
+            description = "Ignored payment numbers will appear here when you stop matching them to customers."
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = CasriSpacing.Section,
+            end = CasriSpacing.Section,
+            bottom = 96.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+    ) {
+        items(ignored, key = { it.normalizedNumber }) { item ->
+            CasriCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.normalizedNumber,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = item.senderName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClick = { onUnignore(item) }) { Text("Restore") }
+                }
             }
         }
     }
@@ -144,59 +325,188 @@ private fun CustomersTab(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomerCard(
+private fun CustomerDetailsSheet(
     customer: CustomerEntity,
-    bundles: List<com.amtel.autorecharge.data.local.entity.BundleEntity>,
+    summary: com.amtel.autorecharge.data.local.model.CustomerRechargeSummary?,
+    onDismiss: () -> Unit,
+    onToggleEnabled: () -> Unit,
     onEdit: () -> Unit,
-    onToggle: () -> Unit,
-    onDelete: () -> Unit,
-    onRecharge: (Double) -> Unit
+    onRecharge: () -> Unit,
+    onDelete: () -> Unit
 ) {
-    var showBundles by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CasriSpacing.Section)
+                .padding(bottom = CasriSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Screen)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CasriAvatar(name = customer.name, size = 52.dp)
+                Spacer(Modifier.width(CasriSpacing.Compact))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(customer.name, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        customer.plan.displayName(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                DetailStat(
+                    label = "Recharged",
+                    value = summary?.let { formatMoney(it.confirmedTotal) } ?: "—",
+                    modifier = Modifier.weight(1f)
+                )
+                DetailStat(
+                    label = "Recharges",
+                    value = (summary?.transactionCount ?: 0).toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                DetailStat(
+                    label = "Last",
+                    value = summary?.lastTransactionAt?.let {
+                        com.amtel.autorecharge.presentation.format.formatShortDay(it)
+                    } ?: "—",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                DetailLine(label = "Amtel recharge number", value = customer.rechargeNumber)
+                DetailLine(label = "Payment number", value = customer.payingNumber)
+                customer.payingNumber2?.let {
+                    DetailLine(label = "Additional payment number", value = it)
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(customer.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${customer.rechargeNumber} · ${customer.plan.name}")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Receiving payments", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (customer.isEnabled) {
+                            "Payments from this customer are matched and recharged."
+                        } else {
+                            "Payments are recorded but automatic recharge is paused."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Switch(checked = customer.isEnabled, onCheckedChange = { onToggle() })
+                Switch(checked = customer.isEnabled, onCheckedChange = { onToggleEnabled() })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onDelete) { Text("Delete") }
-                TextButton(onClick = { showBundles = true }) { Text("Recharge") }
+
+            CasriPrimaryButton(
+                text = "Recharge now",
+                onClick = onRecharge,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
+                CasriSecondaryButton(
+                    text = "Edit customer",
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f)
+                )
+                CasriDangerButton(
+                    text = "Delete",
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
+}
 
-    if (showBundles) {
-        androidx.compose.material3.ModalBottomSheet(
-            onDismissRequest = { showBundles = false }
+@Composable
+private fun DetailStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BundlePickerSheet(
+    customer: CustomerEntity,
+    bundles: List<BundleEntity>,
+    onDismiss: () -> Unit,
+    onSelect: (BundleEntity) -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CasriSpacing.Section)
+                .padding(bottom = CasriSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Text("Recharge ${customer.name}", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "${customer.rechargeNumber} · ${customer.plan.displayName()}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(CasriSpacing.Tight))
+            if (bundles.isEmpty()) {
                 Text(
-                    "Recharge ${customer.rechargeNumber}",
-                    style = MaterialTheme.typography.headlineSmall
+                    "No bundles are configured for this plan.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                bundles.forEach { bundle ->
-                    TextButton(
-                        onClick = {
-                            onRecharge(bundle.amount)
-                            showBundles = false
-                        },
-                        modifier = Modifier.fillMaxWidth()
+            } else {
+                bundles.sortedBy { it.amount }.forEach { bundle ->
+                    CasriCard(
+                        onClick = { onSelect(bundle) },
+                        contentPadding = PaddingValues(CasriSpacing.Compact)
                     ) {
-                        Text("\$${bundle.amount} — ${bundle.label}")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = formatMoney(bundle.amount),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(CasriSpacing.Compact))
+                            Text(
+                                text = bundle.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = customer.plan.ussdCode(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

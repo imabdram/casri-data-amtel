@@ -1,6 +1,9 @@
 package com.amtel.autorecharge.presentation.dashboard
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
@@ -32,16 +35,18 @@ class DashboardViewModel @Inject constructor(
         combine(
             settings.masterSwitch,
             settings.latestEvcBalance,
+            settings.amtelSubscriptionId,
             unknownPaymentRepository.getActiveCount(),
             transactionRepository.getActionNeededCount()
-        ) { master, balance, unknownCount, actionNeeded ->
-            _state.value = _state.value.copy(
+        ) { master, balance, subscriptionId, unknownCount, actionNeeded ->
+            _state.value.copy(
                 masterSwitchOn = master,
                 evcBalance = balance,
+                simSelected = subscriptionId >= 0,
                 unknownPaymentsCount = unknownCount,
                 actionNeededCount = actionNeeded
             )
-        }.launchIn(viewModelScope)
+        }.onEach { _state.value = it }.launchIn(viewModelScope)
 
         transactionRepository.observeTodayStats(startOfDay())
             .onEach { stats ->
@@ -53,6 +58,20 @@ class DashboardViewModel @Inject constructor(
                 )
             }
             .launchIn(viewModelScope)
+
+        transactionRepository.observeLastSuccessfulRecharge()
+            .onEach { lastRecharge ->
+                _state.value = _state.value.copy(lastSuccessfulRecharge = lastRecharge)
+            }
+            .launchIn(viewModelScope)
+
+        transactionRepository.observeQueueLength()
+            .onEach { queueLength ->
+                _state.value = _state.value.copy(queueLength = queueLength)
+            }
+            .launchIn(viewModelScope)
+
+        refreshReadiness()
     }
 
     fun setMasterSwitch(enabled: Boolean) {
@@ -64,6 +83,15 @@ class DashboardViewModel @Inject constructor(
                 AutoRechargeForegroundService.stop(application)
             }
         }
+    }
+
+    /** Re-reads runtime permission state when the app returns to the foreground. */
+    fun refreshReadiness() {
+        val smsGranted = ContextCompat.checkSelfPermission(
+            application,
+            Manifest.permission.RECEIVE_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        _state.value = _state.value.copy(smsPermissionGranted = smsGranted)
     }
 
     private fun startOfDay(): Long {
@@ -83,6 +111,10 @@ class DashboardViewModel @Inject constructor(
         val pendingCount: Int = 0,
         val failedCount: Int = 0,
         val unknownPaymentsCount: Int = 0,
-        val actionNeededCount: Int = 0
+        val actionNeededCount: Int = 0,
+        val smsPermissionGranted: Boolean = true,
+        val simSelected: Boolean = false,
+        val queueLength: Int = 0,
+        val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null
     )
 }

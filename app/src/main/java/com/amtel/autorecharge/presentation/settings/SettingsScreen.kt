@@ -1,63 +1,181 @@
 package com.amtel.autorecharge.presentation.settings
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.update.AppUpdate
+import com.amtel.autorecharge.presentation.components.CasriBanner
+import com.amtel.autorecharge.presentation.components.CasriBannerTone
+import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
+import com.amtel.autorecharge.presentation.components.SettingsSection
+import com.amtel.autorecharge.presentation.theme.CasriSizes
+import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import com.amtel.autorecharge.presentation.theme.CasriTheme
+
+private data class PermissionUi(
+    val permission: String,
+    val title: String,
+    val description: String,
+    val why: String,
+    val icon: ImageVector
+)
+
+private val permissionItems = buildList {
+    add(
+        PermissionUi(
+            permission = Manifest.permission.RECEIVE_SMS,
+            title = "Receive SMS",
+            description = "Allows the app to receive recharge confirmation messages.",
+            why = "Detects incoming recharge and payment notifications.",
+            icon = Icons.AutoMirrored.Outlined.Message
+        )
+    )
+    add(
+        PermissionUi(
+            permission = Manifest.permission.READ_SMS,
+            title = "Read SMS",
+            description = "Allows the app to read supported recharge messages.",
+            why = "Identifies recharge amounts, phone numbers, and transaction status.",
+            icon = Icons.Outlined.MailOutline
+        )
+    )
+    add(
+        PermissionUi(
+            permission = Manifest.permission.CALL_PHONE,
+            title = "Make phone calls",
+            description = "Allows the app to initiate USSD operations.",
+            why = "Sends recharge requests using your selected Amtel SIM.",
+            icon = Icons.Outlined.Phone
+        )
+    )
+    add(
+        PermissionUi(
+            permission = Manifest.permission.READ_PHONE_STATE,
+            title = "Read phone status",
+            description = "Allows the app to identify the selected SIM and monitor SIM availability.",
+            why = "Helps ensure recharge requests use the correct SIM.",
+            icon = Icons.Outlined.Smartphone
+        )
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        add(
+            PermissionUi(
+                permission = Manifest.permission.POST_NOTIFICATIONS,
+                title = "Notifications",
+                description = "Allows the app to show recharge updates and important alerts.",
+                why = "Keeps you informed about recharge activity and automation status.",
+                icon = Icons.Outlined.Notifications
+            )
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = remember(context) { context as? Activity }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshPermissions()
+                activity?.let(viewModel::refreshPermissions)
                 viewModel.loadSubscriptions()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.lastSavedAt) {
+        if (state.lastSavedAt != null) {
+            snackbarHostState.showSnackbar("Changes saved")
+        }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -70,176 +188,320 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { viewModel.refreshPermissions() }
+    ) { activity?.let(viewModel::refreshPermissions) }
+
+    fun launchPermissions(permissions: List<String>) {
+        if (permissions.isNotEmpty()) {
+            permissionLauncher.launch(permissions.toTypedArray())
+        }
+    }
+
+    fun requestAllMissing() {
+        launchPermissions(permissionItems.map { it.permission }.filter { permission ->
+            state.permissions[permission] != SettingsViewModel.PermissionStatus.GRANTED
+        })
+    }
+
+    fun openAppSettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        )
+    }
+
+    fun openOverlaySettings() {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            )
+        )
+    }
+
+    fun openBatterySettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        )
+    }
+
+    var simMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings") }) }
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .statusBarsPadding()
         ) {
-            Text("Version ${state.versionName} (${state.versionCode})", style = MaterialTheme.typography.labelSmall)
-
-            var expanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(
-                    value = state.simList.find { it.id == state.subscriptionId }?.label ?: "Select Amtel SIM",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Amtel SIM") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
-                )
-                ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    state.simList.forEach { sim ->
-                        DropdownMenuItem(
-                            text = { Text(sim.label) },
-                            onClick = {
-                                viewModel.setSubscriptionId(sim.id)
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = state.pin,
-                onValueChange = viewModel::setPin,
-                label = { Text("Amtel PIN") },
-                supportingText = { Text("Leave empty to dial USSD without PIN") },
-                modifier = Modifier.fillMaxWidth()
+            CasriScreenHeader(
+                title = "Settings",
+                subtitle = "Configure recharge, permissions and backup"
             )
 
-            Column {
-                Text("USSD Delay: ${state.ussdDelayMs / 1000}s", style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = state.ussdDelayMs.toFloat(),
-                    onValueChange = { viewModel.setUssdDelay(it.toInt()) },
-                    valueRange = 3000f..15000f,
-                    steps = 11
-                )
-            }
-
-            Column {
-                Text(
-                    "Manual review window: ${state.externalReviewWindowMs / 60000} min",
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Text(
-                    "A matching external recharge pauses automatic sending for review.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Slider(
-                    value = state.externalReviewWindowMs.toFloat() / 60000f,
-                    onValueChange = { viewModel.setExternalReviewWindow((it * 60000f).toInt()) },
-                    valueRange = 5f..60f,
-                    steps = 10
-                )
-            }
-
-            SenderField("SAHAL senders", state.sahalSenders, viewModel::setSahalSenders)
-            SenderField("MYCASH senders", state.mycashSenders, viewModel::setMycashSenders)
-            SenderField("Amtel confirm senders", state.amtelConfirmSenders, viewModel::setAmtelConfirmSenders)
-            SenderField("EVC senders", state.evcSenders, viewModel::setEvcSenders)
-
-            Column {
-                Text("Theme", style = MaterialTheme.typography.labelMedium)
-                SettingsDataStore.ThemeMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = state.themeMode == mode,
-                                onClick = { viewModel.setThemeMode(mode) }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = state.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) }
-                        )
-                        Text(mode.name)
-                    }
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { exportLauncher.launch("casri_data_amtel_backup.json") }) {
-                    Text("Export Backup")
-                }
-                Button(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
-                    Text("Import Backup")
-                }
-            }
-
-            Column {
-                Text("Permissions", style = MaterialTheme.typography.labelMedium)
-                state.permissions.forEach { (permission, granted) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(permission.removePrefix("android.permission."))
-                        Text(if (granted) "Granted" else "Denied")
-                    }
-                }
-                Button(
-                    onClick = {
-                        val permissions = mutableListOf(
-                            Manifest.permission.RECEIVE_SMS,
-                            Manifest.permission.READ_SMS,
-                            Manifest.permission.CALL_PHONE,
-                            Manifest.permission.READ_PHONE_STATE
-                        )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        permissionLauncher.launch(permissions.toTypedArray())
-                    }
-                ) {
-                    Text("Request Permissions")
-                }
-
-                Text(
-                    "Overlay permission: ${if (state.overlayPermissionGranted) "Granted" else "Required for the recharge countdown"}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                if (!state.overlayPermissionGranted) {
-                    Button(onClick = {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                        )
-                    }) {
-                        Text("Enable Overlay Permission")
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CasriSpacing.Section)
+                    .padding(bottom = CasriSpacing.Hero),
+                verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                Text("Battery optimization: ${if (state.batteryOptimized) "Enabled" else "Disabled"}")
-                TextButton(onClick = {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                    }
-                    context.startActivity(intent)
-                }) {
-                    Text("Disable")
+                SimCardSection(
+                    state = state,
+                    menuExpanded = simMenuExpanded,
+                    onMenuExpandedChange = { simMenuExpanded = it },
+                    onSelectSim = viewModel::setSubscriptionId
+                )
+
+                PermissionsSection(
+                    state = state,
+                    onAllow = { launchPermissions(listOf(it)) },
+                    onOpenSettings = ::openAppSettings,
+                    onRequestAll = ::requestAllMissing
+                )
+
+                RechargeAutomationSection(state = state, viewModel = viewModel)
+
+                AdvancedSmsSection(state = state, viewModel = viewModel)
+
+                BackupSection(
+                    onExport = { exportLauncher.launch("casri_data_amtel_backup.json") },
+                    onImport = { importLauncher.launch(arrayOf("application/json")) }
+                )
+
+                AppearanceSection(state = state, viewModel = viewModel)
+
+                BackgroundOperationSection(
+                    state = state,
+                    onOpenOverlaySettings = ::openOverlaySettings,
+                    onOpenBatterySettings = ::openBatterySettings
+                )
+
+                AppInfoSection(
+                    state = state,
+                    onCheckForUpdates = viewModel::checkForUpdates,
+                    onDownloadUpdate = viewModel::downloadUpdate
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SimCardSection(
+    state: SettingsViewModel.SettingsState,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
+    onSelectSim: (Int) -> Unit
+) {
+    val selectedSim = state.simList.find { it.id == state.subscriptionId }
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionIcon(Icons.Outlined.SimCard)
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("SIM Card", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Used for automatic USSD recharge operations.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = menuExpanded,
+            onExpandedChange = onMenuExpandedChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Compact)
+        ) {
+            OutlinedTextField(
+                value = selectedSim?.label ?: "Select Amtel SIM",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Amtel SIM") },
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuExpanded)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor()
+            )
+            ExposedDropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { onMenuExpandedChange(false) }
+            ) {
+                if (state.simList.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("No SIM detected. Allow phone access.") },
+                        onClick = { onMenuExpandedChange(false) }
+                    )
+                }
+                state.simList.forEach { sim ->
+                    DropdownMenuItem(
+                        text = { Text(sim.label) },
+                        onClick = {
+                            onSelectSim(sim.id)
+                            onMenuExpandedChange(false)
+                        }
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = if (selectedSim != null) {
+                "Selected: ${selectedSim.label}"
+            } else {
+                "No SIM selected yet."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (selectedSim != null) CasriTheme.colors.success
+            else CasriTheme.colors.warning,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
+        )
+    }
+}
+
+@Composable
+private fun PermissionsSection(
+    state: SettingsViewModel.SettingsState,
+    onAllow: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onRequestAll: () -> Unit
+) {
+    val grantedCount = permissionItems.count {
+        state.permissions[it.permission] == SettingsViewModel.PermissionStatus.GRANTED
+    }
+    val total = permissionItems.size
+    val allGranted = grantedCount == total
+    val anyPermanent = permissionItems.any {
+        state.permissions[it.permission] == SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED
+    }
+
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionIcon(Icons.Outlined.Security)
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("App Permissions", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Allow these permissions to let Amtel Casri Data work correctly.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        val (tone: CasriBannerTone, summary: String) = when {
+            allGranted -> CasriBannerTone.SUCCESS to "All permissions enabled."
+            anyPermanent -> CasriBannerTone.ERROR to "Action required: some permissions are permanently disabled."
+            else -> CasriBannerTone.WARNING to "$grantedCount of $total permissions enabled."
+        }
+        CasriBanner(
+            tone = tone,
+            message = summary,
+            modifier = Modifier.padding(top = CasriSpacing.Compact)
+        )
+
+        permissionItems.forEachIndexed { index, item ->
+            PermissionItem(
+                item = item,
+                status = state.permissions[item.permission]
+                    ?: SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED,
+                onAllow = { onAllow(item.permission) },
+                onOpenSettings = onOpenSettings
+            )
+            if (index < permissionItems.lastIndex) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+            }
+        }
+
+        if (!allGranted) {
+            CasriPrimaryButton(
+                text = "Enable Required Permissions",
+                onClick = onRequestAll,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = CasriSpacing.Compact)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionItem(
+    item: PermissionUi,
+    status: SettingsViewModel.PermissionStatus,
+    onAllow: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(vertical = CasriSpacing.Compact),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(CasriSizes.IconSmall)
+                )
+            }
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(CasriSpacing.Tight))
+                    PermissionStatusChip(status)
+                }
+                Text(
+                    text = item.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = item.why,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                when (status) {
+                    SettingsViewModel.PermissionStatus.GRANTED -> Unit
+                    SettingsViewModel.PermissionStatus.DENIED -> TextButton(
+                        onClick = onAllow,
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) { Text("Allow") }
+
+                    SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED -> TextButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) { Text("Open settings") }
                 }
             }
         }
@@ -247,12 +509,462 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun SenderField(label: String, value: String, onValueChange: (String) -> Unit) {
+private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
+    val semantic = CasriTheme.colors
+    val visual = when (status) {
+        SettingsViewModel.PermissionStatus.GRANTED ->
+            PermissionChipVisual(
+                "Allowed", Icons.Default.CheckCircle, semantic.successContainer, semantic.success
+            )
+
+        SettingsViewModel.PermissionStatus.DENIED ->
+            PermissionChipVisual(
+                "Not allowed", Icons.Default.Warning, semantic.warningContainer, semantic.warning
+            )
+
+        SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED ->
+            PermissionChipVisual(
+                "Action required",
+                Icons.Default.Warning,
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer
+            )
+    }
+    Surface(
+        shape = RoundedCornerShape(CasriSizes.PillCorner),
+        color = visual.container
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = visual.icon,
+                contentDescription = null,
+                tint = visual.content,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = visual.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = visual.content
+            )
+        }
+    }
+}
+
+@Composable
+private fun RechargeAutomationSection(
+    state: SettingsViewModel.SettingsState,
+    viewModel: SettingsViewModel
+) {
+    SettingsSection(
+        title = "Recharge Automation",
+        icon = Icons.Outlined.Tune,
+        subtitle = "PIN and timing for automatic recharges"
+    ) {
+        var pinVisible by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = state.pin,
+            onValueChange = viewModel::setPin,
+            label = { Text("Amtel PIN") },
+            singleLine = true,
+            visualTransformation = if (pinVisible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            trailingIcon = {
+                IconButton(onClick = { pinVisible = !pinVisible }) {
+                    Icon(
+                        imageVector = if (pinVisible) {
+                            Icons.Outlined.VisibilityOff
+                        } else {
+                            Icons.Outlined.Visibility
+                        },
+                        contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
+                    )
+                }
+            },
+            supportingText = { Text("Leave empty to dial USSD without PIN.") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "USSD delay",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ValueBadge("${state.ussdDelayMs / 1000} seconds")
+            }
+            Text(
+                text = "Waiting time before the next USSD action.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = state.ussdDelayMs.toFloat(),
+                onValueChange = { viewModel.setUssdDelay(it.toInt()) },
+                valueRange = 3000f..15000f,
+                steps = 11
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SliderEdge("3 s")
+                Spacer(Modifier.weight(1f))
+                SliderEdge("15 s")
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Manual review window",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ValueBadge("${state.externalReviewWindowMs / 60000} minutes")
+            }
+            Text(
+                text = "Automatically pauses sending when a matching external recharge is detected, allowing manual review.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = state.externalReviewWindowMs.toFloat() / 60000f,
+                onValueChange = { viewModel.setExternalReviewWindow((it * 60000f).toInt()) },
+                valueRange = 5f..60f,
+                steps = 10
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SliderEdge("5 min")
+                Spacer(Modifier.weight(1f))
+                SliderEdge("60 min")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdvancedSmsSection(
+    state: SettingsViewModel.SettingsState,
+    viewModel: SettingsViewModel
+) {
+    SettingsSection(
+        title = "Advanced SMS Configuration",
+        icon = Icons.Outlined.Sms,
+        subtitle = "Manage supported SMS sender IDs and message detection rules.",
+        initiallyExpanded = false
+    ) {
+        SenderField(
+            label = "SAHAL senders",
+            description = "Sender IDs for Sahal payment messages (default 898).",
+            value = state.sahalSenders,
+            onValueChange = viewModel::setSahalSenders
+        )
+        SenderField(
+            label = "MYCASH senders",
+            description = "Sender IDs for MyCash payment messages (default MYCASH).",
+            value = state.mycashSenders,
+            onValueChange = viewModel::setMycashSenders
+        )
+        SenderField(
+            label = "Amtel confirmation senders",
+            description = "Sender IDs for Amtel recharge confirmations (default 913).",
+            value = state.amtelConfirmSenders,
+            onValueChange = viewModel::setAmtelConfirmSenders
+        )
+        SenderField(
+            label = "EVC senders",
+            description = "Sender IDs for EVC payment messages (default 192, EVCPlus, EVC PLUS).",
+            value = state.evcSenders,
+            onValueChange = viewModel::setEvcSenders
+        )
+    }
+}
+
+@Composable
+private fun BackupSection(
+    onExport: () -> Unit,
+    onImport: () -> Unit
+) {
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionIcon(Icons.Outlined.CloudUpload)
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Data Backup", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Protect your app configuration and restore it when needed.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.padding(top = CasriSpacing.Compact),
+            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+        ) {
+            CasriPrimaryButton(
+                text = "Export Backup",
+                onClick = onExport,
+                icon = Icons.Outlined.CloudUpload,
+                modifier = Modifier.weight(1f)
+            )
+            CasriSecondaryButton(
+                text = "Import Backup",
+                onClick = onImport,
+                icon = Icons.Outlined.CloudDownload,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSection(
+    state: SettingsViewModel.SettingsState,
+    viewModel: SettingsViewModel
+) {
+    SettingsSection(
+        title = "Appearance",
+        icon = Icons.Outlined.Palette,
+        subtitle = "Customize how the application looks.",
+        initiallyExpanded = false
+    ) {
+        val options = listOf(
+            SettingsDataStore.ThemeMode.LIGHT to "Light",
+            SettingsDataStore.ThemeMode.DARK to "Dark",
+            SettingsDataStore.ThemeMode.SYSTEM to "System Default"
+        )
+        options.forEach { (mode, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = state.themeMode == mode,
+                    onClick = { viewModel.setThemeMode(mode) }
+                )
+                Spacer(Modifier.width(CasriSpacing.Tight))
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundOperationSection(
+    state: SettingsViewModel.SettingsState,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit
+) {
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionIcon(Icons.Outlined.Settings)
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Background Operation", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Keeps automatic recharge reliable in the background.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            modifier = Modifier.padding(vertical = CasriSpacing.Compact)
+        )
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Overlay permission",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ValueBadge(
+                    if (state.overlayPermissionGranted) "Allowed" else "Not allowed"
+                )
+            }
+            Text(
+                text = "Required to display the recharge countdown over other apps.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!state.overlayPermissionGranted) {
+                TextButton(onClick = onOpenOverlaySettings) { Text("Enable Overlay Permission") }
+            }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            modifier = Modifier.padding(vertical = CasriSpacing.Compact)
+        )
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Battery optimization",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ValueBadge(if (state.batteryOptimized) "Restricted" else "Unrestricted")
+            }
+            Text(
+                text = if (state.batteryOptimized) {
+                    "Battery restrictions may interrupt background automation."
+                } else {
+                    "Battery optimization is disabled."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = onOpenBatterySettings) { Text("Manage Battery Settings") }
+        }
+    }
+}
+
+@Composable
+private fun AppInfoSection(
+    state: SettingsViewModel.SettingsState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: (AppUpdate) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = CasriSpacing.Section),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Amtel Casri Data",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = "Version ${state.versionName} (${state.versionCode})",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        state.updateMessage?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.availableUpdate != null) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = CasriSpacing.Tight)
+            )
+        }
+        val availableUpdate = state.availableUpdate
+        if (availableUpdate != null) {
+            CasriPrimaryButton(
+                text = "Download update",
+                onClick = { onDownloadUpdate(availableUpdate) },
+                modifier = Modifier.padding(top = CasriSpacing.Tight)
+            )
+        } else {
+            CasriSecondaryButton(
+                text = if (state.updateChecking) "Checking…" else "Check for updates",
+                onClick = onCheckForUpdates,
+                enabled = !state.updateChecking,
+                modifier = Modifier.padding(top = CasriSpacing.Tight)
+            )
+            if (state.updateChecking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(top = CasriSpacing.Tight).size(CasriSizes.IconSmall),
+                    strokeWidth = 2.dp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionIcon(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(CasriSizes.IconSmall)
+        )
+    }
+}
+
+@Composable
+private fun SenderField(
+    label: String,
+    description: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    val error = senderIdsError(value)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        supportingText = { Text("Comma-separated sender IDs") },
+        singleLine = true,
+        isError = error != null,
+        supportingText = { Text(error ?: description) },
         modifier = Modifier.fillMaxWidth()
     )
 }
+
+private fun senderIdsError(value: String): String? {
+    if (value.isBlank()) return "Enter at least one sender ID."
+    val tokens = value.split(",").map { it.trim() }
+    if (tokens.any { it.isEmpty() }) return "Remove empty entries between commas."
+    val invalid = tokens.firstOrNull { token ->
+        token.any { !it.isLetterOrDigit() && it != '-' && it != '_' }
+    }
+    if (invalid != null) return "\"$invalid\" contains unsupported characters."
+    return null
+}
+
+@Composable
+private fun ValueBadge(text: String) {
+    Surface(
+        shape = RoundedCornerShape(CasriSizes.PillCorner),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun SliderEdge(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+private data class PermissionChipVisual(
+    val label: String,
+    val icon: ImageVector,
+    val container: Color,
+    val content: Color
+)

@@ -2,6 +2,7 @@ package com.amtel.autorecharge.data.repository
 
 import com.amtel.autorecharge.data.local.dao.CustomerDao
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,11 @@ class CustomerRepositoryImpl @Inject constructor(
     }
 
     override fun search(query: String): Flow<List<CustomerEntity>> = customerDao.search(query)
+
+    override fun observeRechargeSummaries(): Flow<List<CustomerRechargeSummary>> =
+        customerDao.observeRechargeSummaries()
+
+    override fun observeCount(): Flow<Int> = customerDao.observeCount()
 
     override suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity? =
         withContext(Dispatchers.IO) {

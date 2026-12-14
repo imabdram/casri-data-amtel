@@ -3,6 +3,7 @@ package com.amtel.autorecharge.data.repository
 import com.amtel.autorecharge.data.local.dao.TransactionDao
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.data.local.model.TransactionStatusCounts
 import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import androidx.paging.PagingSource
@@ -21,13 +22,16 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override fun getAll(): Flow<List<TransactionEntity>> = transactionDao.getAll()
 
-    override fun getHistory(filter: TransactionHistoryFilter): PagingSource<Int, TransactionListItem> =
-        when (filter) {
-            TransactionHistoryFilter.ALL -> transactionDao.getHistory()
-            TransactionHistoryFilter.CONFIRMED -> transactionDao.getConfirmedHistory()
-            TransactionHistoryFilter.PENDING -> transactionDao.getPendingHistory()
-            TransactionHistoryFilter.FAILED -> transactionDao.getFailedHistory()
-        }
+    override fun searchHistory(
+        search: String,
+        filter: TransactionHistoryFilter,
+        fromTimestamp: Long,
+        toTimestamp: Long
+    ): PagingSource<Int, TransactionListItem> =
+        transactionDao.searchHistory(search, filter.name, fromTimestamp, toTimestamp)
+
+    override fun observeStatusCounts(): Flow<TransactionStatusCounts> =
+        transactionDao.observeStatusCounts()
 
     override suspend fun getQueued(): List<TransactionEntity> = withContext(Dispatchers.IO) {
         transactionDao.getQueued()

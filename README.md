@@ -48,6 +48,10 @@ export RELEASE_KEY_PASSWORD=your_key_password
 
 Release builds run R8 and require a signing config.
 
+## GitHub updates
+
+Settings can check the latest release at `https://github.com/imabdram/casri-data-amtel/releases/latest`. Publish the signed release APK as an asset on the GitHub Release; the filename must end in `.apk`. The user starts the check manually, and the APK opens in the system browser for download.
+
 ## Install
 
 Transfer `app/build/outputs/apk/debug/app-debug.apk` to the device and install. Grant all runtime permissions (SMS, Phone, Notifications, Battery optimization) on first launch.

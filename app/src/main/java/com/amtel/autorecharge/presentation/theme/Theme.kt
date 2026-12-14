@@ -6,58 +6,110 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val CasriDarkColorScheme = darkColorScheme(
-    primary = CasriTeal80,
-    onPrimary = CasriTeal10,
-    primaryContainer = CasriTeal20,
-    onPrimaryContainer = CasriTeal90,
-    secondary = CasriNavy80,
-    onSecondary = CasriNavy10,
-    secondaryContainer = Color(0xFF183B55),
-    onSecondaryContainer = CasriNavy90,
-    tertiary = CasriAmber80,
-    onTertiary = CasriNavy10,
-    tertiaryContainer = CasriAmber20,
-    onTertiaryContainer = CasriAmber90,
-    background = CasriNavy10,
-    onBackground = CasriDarkOnSurface,
-    surface = CasriNavy20,
-    onSurface = CasriDarkOnSurface,
-    surfaceVariant = CasriNavy30,
-    onSurfaceVariant = Color(0xFFBEC9C8),
-    outline = Color(0xFF899392),
-    error = CasriErrorDark,
-    onError = Color(0xFF690005)
+/** Semantic colors that are not part of the Material color scheme. */
+@Immutable
+data class CasriSemanticColors(
+    val success: Color,
+    val onSuccess: Color,
+    val successContainer: Color,
+    val warning: Color,
+    val onWarning: Color,
+    val warningContainer: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val mutedSurface: Color,
+    val subtleText: Color
 )
 
+val LocalCasriColors = staticCompositionLocalOf {
+    CasriSemanticColors(
+        success = CasriSuccess,
+        onSuccess = Color.White,
+        successContainer = CasriSuccessContainer,
+        warning = CasriWarning,
+        onWarning = Color.White,
+        warningContainer = CasriWarningContainer,
+        accent = CasriMint,
+        onAccent = CasriTealDeep,
+        mutedSurface = CasriSurfaceMuted,
+        subtleText = CasriTextSecondary
+    )
+}
+
+object CasriTheme {
+    val colors: CasriSemanticColors
+        @Composable get() = LocalCasriColors.current
+}
+
 private val CasriLightColorScheme = lightColorScheme(
-    primary = CasriTeal40,
+    primary = CasriTeal,
     onPrimary = Color.White,
-    primaryContainer = CasriTeal90,
-    onPrimaryContainer = CasriTeal10,
-    secondary = Color(0xFF315A78),
-    onSecondary = Color.White,
-    secondaryContainer = CasriNavy90,
-    onSecondaryContainer = Color(0xFF0D304A),
-    tertiary = CasriAmber40,
+    primaryContainer = CasriMint,
+    onPrimaryContainer = CasriTealDeep,
+    secondary = CasriTurquoise,
+    onSecondary = CasriTealDeep,
+    secondaryContainer = CasriTealSoft,
+    onSecondaryContainer = CasriTealDeep,
+    tertiary = CasriTealDeep,
     onTertiary = Color.White,
-    tertiaryContainer = CasriAmber90,
-    onTertiaryContainer = Color(0xFF2D1A00),
-    background = CasriLightBackground,
-    onBackground = CasriLightOnSurface,
-    surface = CasriLightSurface,
-    onSurface = CasriLightOnSurface,
-    surfaceVariant = CasriLightSurfaceVariant,
-    onSurfaceVariant = Color(0xFF3F4948),
-    outline = Color(0xFF6F7978),
+    tertiaryContainer = CasriMint,
+    onTertiaryContainer = CasriTealDeep,
+    background = CasriBackground,
+    onBackground = CasriTextPrimary,
+    surface = CasriSurface,
+    onSurface = CasriTextPrimary,
+    surfaceVariant = CasriSurfaceMuted,
+    onSurfaceVariant = CasriTextSecondary,
+    surfaceContainer = CasriSurface,
+    surfaceContainerHigh = CasriSurfaceMuted,
+    outline = CasriOutline,
+    outlineVariant = CasriOutline,
     error = CasriError,
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = CasriErrorContainer,
+    onErrorContainer = Color(0xFF7A1F1F),
+    inverseSurface = CasriTextPrimary,
+    inverseOnSurface = CasriBackground
+)
+
+private val CasriDarkColorScheme = darkColorScheme(
+    primary = CasriDarkPrimary,
+    onPrimary = CasriTealDeep,
+    primaryContainer = CasriDarkPrimaryContainer,
+    onPrimaryContainer = CasriDarkOnPrimaryContainer,
+    secondary = CasriMint,
+    onSecondary = CasriTealDeep,
+    secondaryContainer = CasriDarkPrimaryContainer,
+    onSecondaryContainer = CasriDarkOnPrimaryContainer,
+    tertiary = CasriMint,
+    onTertiary = CasriTealDeep,
+    tertiaryContainer = CasriDarkPrimaryContainer,
+    onTertiaryContainer = CasriDarkOnPrimaryContainer,
+    background = CasriDarkBackground,
+    onBackground = CasriDarkTextPrimary,
+    surface = CasriDarkSurface,
+    onSurface = CasriDarkTextPrimary,
+    surfaceVariant = CasriDarkSurfaceMuted,
+    onSurfaceVariant = CasriDarkTextSecondary,
+    surfaceContainer = CasriDarkSurface,
+    surfaceContainerHigh = CasriDarkSurfaceMuted,
+    outline = CasriDarkOutline,
+    outlineVariant = CasriDarkOutline,
+    error = CasriDarkError,
+    onError = Color(0xFF3D0A0A),
+    errorContainer = CasriDarkErrorContainer,
+    onErrorContainer = Color(0xFFFFD9D9),
+    inverseSurface = CasriDarkTextPrimary,
+    inverseOnSurface = CasriDarkBackground
 )
 
 @Composable
@@ -65,8 +117,35 @@ fun CasriDataAmtelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    // Brand colors remain stable across devices instead of changing with the device wallpaper.
     val colorScheme = if (darkTheme) CasriDarkColorScheme else CasriLightColorScheme
+    val semantic = if (darkTheme) {
+        CasriSemanticColors(
+            success = CasriDarkSuccess,
+            onSuccess = Color(0xFF04241A),
+            successContainer = CasriDarkSuccessContainer,
+            warning = CasriDarkWarning,
+            onWarning = Color(0xFF2E1D05),
+            warningContainer = CasriDarkWarningContainer,
+            accent = CasriMint,
+            onAccent = CasriTealDeep,
+            mutedSurface = CasriDarkSurfaceMuted,
+            subtleText = CasriDarkTextSecondary
+        )
+    } else {
+        CasriSemanticColors(
+            success = CasriSuccess,
+            onSuccess = Color.White,
+            successContainer = CasriSuccessContainer,
+            warning = CasriWarning,
+            onWarning = Color.White,
+            warningContainer = CasriWarningContainer,
+            accent = CasriMint,
+            onAccent = CasriTealDeep,
+            mutedSurface = CasriSurfaceMuted,
+            subtleText = CasriTextSecondary
+        )
+    }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -80,10 +159,12 @@ fun CasriDataAmtelTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        shapes = CasriShapes,
-        typography = CasriTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalCasriColors provides semantic) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            shapes = CasriShapes,
+            typography = CasriTypography,
+            content = content
+        )
+    }
 }

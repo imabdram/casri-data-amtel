@@ -8,44 +8,57 @@ import androidx.room.Update
 import androidx.paging.PagingSource
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.data.local.model.TransactionStatusCounts
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionDao {
 
+    /**
+     * Lightweight paged history with optional status filter, search and date range.
+     * Raw SMS text and USSD payloads are deliberately excluded from the projection.
+     */
     @Query(
         """
         SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
-        FROM transactions ORDER BY timestamp DESC
-        """
-    )
-    fun getHistory(): PagingSource<Int, TransactionListItem>
-
-    @Query(
-        """
-        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
-        FROM transactions WHERE status = 'CONFIRMED' ORDER BY timestamp DESC
-        """
-    )
-    fun getConfirmedHistory(): PagingSource<Int, TransactionListItem>
-
-    @Query(
-        """
-        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
-        FROM transactions WHERE status IN ('SENT', 'SENDING', 'QUEUED') ORDER BY timestamp DESC
-        """
-    )
-    fun getPendingHistory(): PagingSource<Int, TransactionListItem>
-
-    @Query(
-        """
-        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
-        FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED')
+        FROM transactions
+        WHERE timestamp >= :fromTimestamp
+          AND timestamp <= :toTimestamp
+          AND (
+            :statusFilter = 'ALL'
+            OR (:statusFilter = 'CONFIRMED' AND status = 'CONFIRMED')
+            OR (:statusFilter = 'PENDING' AND status IN ('SENT', 'SENDING', 'QUEUED'))
+            OR (:statusFilter = 'FAILED' AND status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED'))
+          )
+          AND (
+            :search = ''
+            OR rechargeNumber LIKE '%' || :search || '%'
+            OR payingNumber LIKE '%' || :search || '%'
+            OR customerName LIKE '%' || :search || '%'
+            OR CAST(id AS TEXT) LIKE '%' || :search || '%'
+          )
         ORDER BY timestamp DESC
         """
     )
-    fun getFailedHistory(): PagingSource<Int, TransactionListItem>
+    fun searchHistory(
+        search: String,
+        statusFilter: String,
+        fromTimestamp: Long,
+        toTimestamp: Long
+    ): PagingSource<Int, TransactionListItem>
+
+    @Query(
+        """
+        SELECT
+            COUNT(*) AS allCount,
+            COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS confirmedCount,
+            COALESCE(SUM(CASE WHEN status IN ('SENT', 'SENDING', 'QUEUED') THEN 1 ELSE 0 END), 0) AS pendingCount,
+            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED') THEN 1 ELSE 0 END), 0) AS failedCount
+        FROM transactions
+        """
+    )
+    fun observeStatusCounts(): Flow<TransactionStatusCounts>
 
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>

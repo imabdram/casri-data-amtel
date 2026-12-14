@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.settings
 
+import android.app.Activity
 import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -7,11 +8,15 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.telephony.SubscriptionManager
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.update.AppUpdate
+import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
+import com.amtel.autorecharge.data.update.UpdateCheckResult
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +32,8 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val application: Application,
     private val settings: SettingsDataStore,
-    private val backupUseCase: ExportImportBackupUseCase
+    private val backupUseCase: ExportImportBackupUseCase,
+    private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsState())
@@ -68,7 +74,15 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    fun refreshPermissions() {
+    /**
+     * Reads the real Android runtime state for each permission.
+     *
+     * - granted -> [PermissionStatus.GRANTED]
+     * - denied but the system will show the rationale again -> [PermissionStatus.DENIED]
+     * - denied and the rationale is suppressed (e.g. "Don't ask again") ->
+     *   [PermissionStatus.PERMANENTLY_DENIED]
+     */
+    fun refreshPermissions(activity: Activity) {
         val permissions = listOf(
             android.Manifest.permission.RECEIVE_SMS,
             android.Manifest.permission.READ_SMS,
@@ -76,13 +90,21 @@ class SettingsViewModel @Inject constructor(
             android.Manifest.permission.READ_PHONE_STATE,
             android.Manifest.permission.POST_NOTIFICATIONS
         )
-        val granted = permissions.associateWith {
-            ContextCompat.checkSelfPermission(application, it) == PackageManager.PERMISSION_GRANTED
+        val statuses = permissions.associateWith { permission ->
+            when {
+                ContextCompat.checkSelfPermission(application, permission) ==
+                    PackageManager.PERMISSION_GRANTED -> PermissionStatus.GRANTED
+
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) ->
+                    PermissionStatus.DENIED
+
+                else -> PermissionStatus.PERMANENTLY_DENIED
+            }
         }
         val powerManager = application.getSystemService(Application.POWER_SERVICE) as PowerManager
         val ignored = powerManager.isIgnoringBatteryOptimizations(application.packageName)
         _state.value = _state.value.copy(
-            permissions = granted,
+            permissions = statuses,
             batteryOptimized = !ignored,
             overlayPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     Settings.canDrawOverlays(application)
@@ -151,6 +173,7 @@ class SettingsViewModel @Inject constructor(
         pendingWrites[key] = viewModelScope.launch {
             delay(250)
             write()
+            _state.value = _state.value.copy(lastSavedAt = System.currentTimeMillis())
         }
     }
 
@@ -166,6 +189,27 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun checkForUpdates() {
+        if (_state.value.updateChecking) return
+        _state.value = _state.value.copy(updateChecking = true, updateMessage = null, availableUpdate = null)
+        viewModelScope.launch {
+            when (val result = updateChecker.check()) {
+                UpdateCheckResult.UpToDate -> _state.value = _state.value.copy(
+                    updateChecking = false, updateMessage = "You are using the latest version."
+                )
+                is UpdateCheckResult.Available -> _state.value = _state.value.copy(
+                    updateChecking = false, availableUpdate = result.update,
+                    updateMessage = "Version ${result.update.versionName} is available."
+                )
+                is UpdateCheckResult.Failed -> _state.value = _state.value.copy(
+                    updateChecking = false, updateMessage = result.message
+                )
+            }
+        }
+    }
+
+    fun downloadUpdate(update: AppUpdate) = updateChecker.openDownload(update.apkUrl)
+
     data class SettingsState(
         val pin: String = "",
         val subscriptionId: Int = -1,
@@ -176,13 +220,23 @@ class SettingsViewModel @Inject constructor(
         val amtelConfirmSenders: String = "",
         val evcSenders: String = "",
         val themeMode: SettingsDataStore.ThemeMode = SettingsDataStore.ThemeMode.SYSTEM,
-        val permissions: Map<String, Boolean> = emptyMap(),
+        val permissions: Map<String, PermissionStatus> = emptyMap(),
         val batteryOptimized: Boolean = false,
         val overlayPermissionGranted: Boolean = false,
         val simList: List<SimInfo> = emptyList(),
         val versionName: String = "",
-        val versionCode: Int = 0
+        val versionCode: Int = 0,
+        val lastSavedAt: Long? = null,
+        val updateChecking: Boolean = false,
+        val updateMessage: String? = null,
+        val availableUpdate: AppUpdate? = null
     )
 
     data class SimInfo(val id: Int, val label: String)
+
+    enum class PermissionStatus {
+        GRANTED,
+        DENIED,
+        PERMANENTLY_DENIED
+    }
 }

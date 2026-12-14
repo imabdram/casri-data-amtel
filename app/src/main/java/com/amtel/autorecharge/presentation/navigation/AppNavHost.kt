@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -22,7 +23,8 @@ fun AppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
     Scaffold(
-        bottomBar = { BottomNavBar(navController) }
+        bottomBar = { BottomNavBar(navController) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -34,7 +36,8 @@ fun AppNavHost(
                     viewModel = hiltViewModel(),
                     onOpenUnknownPayments = { navController.navigate(Screen.UnknownPayments.route) },
                     onOpenCustomers = { navController.navigate(Screen.Customers.route) },
-                    onOpenTransactions = { navController.navigate(Screen.Transactions.route) }
+                    onOpenTransactions = { navController.navigate(Screen.Transactions.route) },
+                    onOpenSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
             composable(Screen.Transactions.route) {

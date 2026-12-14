@@ -3,8 +3,8 @@
 ## 1. App Name
 The app is branded **casri data amtel** in lowercase everywhere (manifest, strings, UI titles) per explicit user request.
 
-## 2. Offline-Only Distribution
-The app is sideloaded privately. No in-app online update checker is implemented to preserve the 100% offline requirement. Updates are delivered by installing newer signed APKs manually.
+## 2. Offline-Only Distribution (superseded)
+The app was originally designed as 100% offline. This was superseded by Decision 18: update checks are allowed only when explicitly started by the user from Settings.
 
 ## 3. Versioning
 `versionCode` and `versionName` live in `versions.gradle.kts` and are read into `defaultConfig`. This gives one place to bump versions for releases.
@@ -56,4 +56,8 @@ Transaction history uses Room projections and Paging 3 rather than loading full 
 ## Decision 17: Primary navigation keeps Customers visible
 
 The primary bottom navigation is Dashboard, Customers, Transactions, and Settings. Automation is not a bottom-navigation destination; its recharge behavior remains owned by the background service and existing dashboard/settings controls. Customers and Unknown Payments remain available through dashboard actions where appropriate.
+
+## Decision 18: User-triggered GitHub updates
+
+The Settings screen may check the latest GitHub Release only after the user taps **Check for updates**. The app opens the selected APK asset in the system browser for download; it does not silently download or install updates, and it does not check in the background.
 

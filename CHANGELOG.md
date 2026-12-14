@@ -1,5 +1,23 @@
 # Changelog
 
+# Unreleased
+
+- Reorganized Settings into clear, non-technical sections: SIM Card, App Permissions, Recharge Automation, Advanced SMS Configuration (collapsed), Data Backup, Appearance (collapsed), Background Operation, and App Information.
+- Replaced raw Android permission names (`RECEIVE_SMS`, `READ_PHONE_STATE`, …) with friendly rows (`Receive SMS`, `Read SMS`, `Make phone calls`, `Read phone status`, `Notifications`) that explain what each permission does and why it is needed.
+- Permission rows now show three real states — `Allowed` (green check), `Not allowed` (amber), and `Action required` (red, when permanently denied) — with an overall summary and an `Enable Required Permissions` action. Denied permissions offer `Allow`, while permanently denied permissions offer `Open settings`.
+- Added a `SIM Card` card (icon, SIM selector, selected-SIM status, and an explanation that the SIM drives automatic USSD), plus a `Background Operation` card separating overlay permission from battery optimization.
+- `Advanced SMS Configuration` and `Appearance` are now collapsible and collapsed by default, with smooth expand/collapse animation; sender-ID validation and automatic persistence are preserved.
+- Added a minimal `Amtel Casri Data` app-information footer with the version.
+
+- Added a user-triggered GitHub Releases update check in Settings. When a newer APK release is found, the app opens its download link in the system browser.
+- Redesigned Add Customer as a focused, scrollable full-screen form instead of a crowded bottom sheet. The form keeps Save/Cancel visible with the keyboard open and meets the 48dp touch-target minimum.
+- Customer form uses neutral labels (`Customer name`, `Payment number`, `Amtel recharge number`) and no longer exposes Sahal/EVC/Zaad provider names.
+- Payment Number 2 is hidden until `Add another payment number` is selected.
+- The primary action is `Save customer` and it never starts a USSD recharge. `Recharge after saving` is unchecked by default; when enabled it requires a bundle selection and a confirmation step that shows customer, Amtel number, plan, and amount before the existing save-and-recharge callback runs.
+- Added required-field markers, helper text, and inline validation for names and phone numbers while keeping existing repository validation and duplicate-number checks.
+- Added `AddCustomerFormTest` instrumentation coverage for save-only, optional second number, validation, duplicate numbers, confirmation details, and cancel-from-confirmation, using simulated data only.
+- Hardened `NavigationUiTest` so it verifies the navigation shell on a clean install without opening live permission or battery dialogs.
+
 ## [1.0.0] — Unreleased
 
 ### Added
@@ -66,4 +84,3 @@
 
 - Fixed the USSD queue stopping when the recharge overlay permission is missing.
 - Added overlay permission status and a direct Settings action.
-

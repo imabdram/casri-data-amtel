@@ -20,9 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.presentation.navigation.AppNavHost
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
+import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -32,7 +37,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            CasriDataAmtelTheme {
+            val themeMode by hiltViewModel<ThemeViewModel>()
+                .themeMode
+                .collectAsStateWithLifecycle()
+            val darkTheme = when (themeMode) {
+                SettingsDataStore.ThemeMode.LIGHT -> false
+                SettingsDataStore.ThemeMode.DARK -> true
+                SettingsDataStore.ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            CasriDataAmtelTheme(darkTheme = darkTheme) {
                 PermissionStartupRequest()
                 AppNavHost()
             }

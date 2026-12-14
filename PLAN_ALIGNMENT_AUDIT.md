@@ -15,27 +15,13 @@ This audit compares the current source implementation with the product, UX, visu
 - Gradle builds, unit tests, migration tests, and Samsung instrumentation tests pass.
 - Macrobenchmark suite passes on Samsung SM-M135FU.
 - Validation and duplicate-recharge protection remain in the core flow.
+- Add Customer is now a focused, scrollable full-screen form with a pinned action bar that stays visible with the keyboard open.
+- Customer form labels are neutral (`Customer name`, `Payment number`, `Amtel recharge number`); `Payment Number 2` stays hidden until `Add another payment number` is selected.
+- The primary action is `Save customer` and never starts a USSD recharge. `Recharge after saving` is unchecked by default and opens a confirmation step showing customer, Amtel number, plan, and amount before the existing save-and-recharge callback runs.
+- Required markers, helper text, and inline phone-number validation are present without changing repository validation or duplicate-number checks.
+- `AddCustomerFormTest` covers save-only, the optional second number, required-field gating, invalid and duplicate numbers, confirmation details, and cancelling the confirmation (7 instrumentation tests).
 
 ## Documented but not yet implemented
-
-### Add Customer
-
-The plans require:
-
-- a prominent **Add new customer** action;
-- a focused scrollable popup or dedicated form;
-- neutral labels without Sahal/EVC/Zaad;
-- Payment Number 2 hidden behind an explicit option;
-- default **Save customer**;
-- optional unchecked **Save and send recharge**;
-- a confirmation before any USSD action.
-
-Current source still has:
-
-- a `ModalBottomSheet` form without a scroll container;
-- visible Payment Number 1 and Payment Number 2 fields;
-- provider names in the Payment Number 1 label;
-- direct `Save & Send` bundle choices without the planned confirmation step.
 
 ### Settings
 
@@ -51,7 +37,9 @@ The plans require consistent loading, empty, error, and status feedback. Several
 
 ### Manual verification
 
-The device tests verify build, migration, and primary navigation. They do not replace human visual review of Add Customer, Settings, keyboard-open forms, overlay behavior, large fonts, dark theme, or a real approved recharge scenario.
+The device tests verify build, migration, primary navigation, and the Add Customer form. The Add Customer form, its keyboard-open layout, and its confirmation step were visually checked on the Samsung SM-M135FU on 2026-12-14 with simulated data; nothing was sent. Human review is still outstanding for Settings, overlay behavior, large fonts, dark theme, and a real approved recharge scenario.
+
+Known cosmetic note: while the full-screen customer form dialog is open, Samsung One UI renders the system bars with its own modal styling. This is platform behavior and is not a layout defect in the form.
 
 ## Documentation corrections made
 
@@ -62,8 +50,8 @@ The device tests verify build, migration, and primary navigation. They do not re
 
 ## Recommended next implementation order
 
-1. Add the new Add Customer flow and safe recharge confirmation.
+1. Improve Unknown Payments safety (Add Customer as primary action, secondary Dismiss/Ignore, empty/loading/error states, same recharge confirmation).
 2. Reorganize Settings and add human-readable permission readiness.
 3. Establish shared button, card, color, spacing, and animation components.
-4. Add empty/loading/error states.
+4. Add empty/loading/error states to Customers and Transactions.
 5. Perform Samsung visual verification and update screenshots/checklists.

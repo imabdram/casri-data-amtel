@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.domain.repository
 
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import kotlinx.coroutines.flow.Flow
 
 interface CustomerRepository {
@@ -9,6 +10,8 @@ interface CustomerRepository {
     suspend fun findByNumber(number: String): CustomerEntity?
     suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity?
     fun search(query: String): Flow<List<CustomerEntity>>
+    fun observeRechargeSummaries(): Flow<List<CustomerRechargeSummary>>
+    fun observeCount(): Flow<Int>
     suspend fun save(customer: CustomerEntity): Long
     suspend fun update(customer: CustomerEntity)
     suspend fun delete(customer: CustomerEntity)

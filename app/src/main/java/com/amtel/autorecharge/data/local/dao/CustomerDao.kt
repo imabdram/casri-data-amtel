@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -49,6 +50,19 @@ interface CustomerDao {
     )
     fun search(query: String): Flow<List<CustomerEntity>>
 
+    @Query(
+        """
+        SELECT customerId AS customerId,
+               COUNT(*) AS transactionCount,
+               COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0.0 END), 0.0) AS confirmedTotal,
+               MAX(timestamp) AS lastTransactionAt
+        FROM transactions
+        WHERE customerId IS NOT NULL
+        GROUP BY customerId
+        """
+    )
+    fun observeRechargeSummaries(): Flow<List<CustomerRechargeSummary>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(customer: CustomerEntity): Long
 
@@ -60,4 +74,7 @@ interface CustomerDao {
 
     @Query("SELECT COUNT(*) FROM customers")
     suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM customers")
+    fun observeCount(): Flow<Int>
 }

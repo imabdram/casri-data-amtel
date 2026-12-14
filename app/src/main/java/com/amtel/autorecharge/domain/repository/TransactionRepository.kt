@@ -2,6 +2,7 @@ package com.amtel.autorecharge.domain.repository
 
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.data.local.model.TransactionStatusCounts
 import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import androidx.paging.PagingSource
@@ -16,7 +17,13 @@ interface TransactionRepository {
     )
 
     fun getAll(): Flow<List<TransactionEntity>>
-    fun getHistory(filter: TransactionHistoryFilter): PagingSource<Int, TransactionListItem>
+    fun searchHistory(
+        search: String,
+        filter: TransactionHistoryFilter,
+        fromTimestamp: Long,
+        toTimestamp: Long
+    ): PagingSource<Int, TransactionListItem>
+    fun observeStatusCounts(): Flow<TransactionStatusCounts>
     suspend fun getQueued(): List<TransactionEntity>
     fun getSince(startOfDay: Long): Flow<List<TransactionEntity>>
     fun observeTodayStats(startOfDay: Long): Flow<DashboardStats>
