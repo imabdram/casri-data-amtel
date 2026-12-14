@@ -1,5 +1,7 @@
 # DeepSeek Harness implementation sequence
 
+Historical implementation sequence. Current source behavior is documented in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md); this sequence is not a current status report.
+
 Use these prompts one at a time. Do not give DeepSeek the next prompt until the current task is implemented, tested, and reviewed.
 
 ## Shared instruction for every task

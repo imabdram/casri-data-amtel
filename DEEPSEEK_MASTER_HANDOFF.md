@@ -1,5 +1,7 @@
 # DeepSeek master handoff — deliver the complete product
 
+Historical implementation brief. Current source behavior is documented in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md); use it instead of this brief when describing what the app currently does.
+
 ## Mission
 
 Finish `casri data amtel` as a reliable, professional, fast native Android application for offline Amtel customer data-bundle recharge management.

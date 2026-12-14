@@ -8,23 +8,19 @@ Do not move an item to implementation until the affected files, risks, dependenc
 
 ## Backlog
 
-### FEAT-001 — Add Room migration tests
+### FEAT-001 — Add Room migration tests (completed)
 
 - Size: Small
 - Purpose: Verify database upgrades preserve existing data.
-- Status: Backlog
+- Status: Completed in implementation tracking; migration coverage is recorded in `TASKS.md`. This entry remains as historical intake.
 - Dependencies: Existing Room schema exports and database module.
-- Initial acceptance criteria:
-  - Migration tests cover every supported schema version.
-  - Existing records remain readable after migration.
-  - Unit/instrumentation test results are recorded before completion.
-- Investigation required: Confirm current schema versions, exported schemas, and test fixtures.
+- Completion note: Migration tests, including the v4-to-v5 index migration, are marked complete in `TASKS.md`. Refer to current Gradle reports for the latest verification.
 
-### FEAT-002 — Add critical-flow instrumentation tests
+### FEAT-002 — Expand critical-flow instrumentation tests
 
 - Size: Large
 - Purpose: Protect critical dashboard, automation, permission, and transaction flows.
-- Status: Backlog
+- Status: Backlog; partial UI coverage exists, while broader critical-flow coverage and current Add Customer test updates remain.
 - Dependencies: Test fixtures, stable UI selectors, and an approved test device for physical checks.
 - Initial acceptance criteria:
   - Critical UI flows have repeatable automated coverage.

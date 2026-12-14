@@ -1,5 +1,7 @@
 package com.amtel.autorecharge.presentation.unknown
 
+import com.amtel.autorecharge.data.local.entity.BundleEntity
+import com.amtel.autorecharge.domain.repository.BundleRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
@@ -10,6 +12,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +27,7 @@ class UnknownPaymentsViewModel @Inject constructor(
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
+    private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase
 ) : ViewModel() {
 
@@ -36,6 +40,14 @@ class UnknownPaymentsViewModel @Inject constructor(
         unknownPaymentRepository.getActive()
             .onEach { payments ->
                 _state.value = _state.value.copy(payments = payments)
+            }
+            .launchIn(viewModelScope)
+
+        bundleRepository.getAll()
+            .onEach { bundles ->
+                _state.value = _state.value.copy(
+                    bundles = bundles.filter { it.isEnabled }
+                )
             }
             .launchIn(viewModelScope)
     }
@@ -64,9 +76,16 @@ class UnknownPaymentsViewModel @Inject constructor(
         rechargeNumber: String,
         plan: PlanType,
         rechargeNow: Boolean,
+        rechargeAmount: Double? = null,
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
+            val formatError = CustomerNumberRules.paymentNumberError(payment.payingNumber)
+                ?: CustomerNumberRules.rechargeNumberError(rechargeNumber)
+            if (formatError != null) {
+                _saveError.value = formatError
+                return@launch
+            }
             val normalizedPayingNumber = PhoneNormalizer.normalize(payment.payingNumber)
             val normalizedRechargeNumber = PhoneNormalizer.normalize(rechargeNumber)
             if (normalizedPayingNumber == normalizedRechargeNumber) {
@@ -89,7 +108,7 @@ class UnknownPaymentsViewModel @Inject constructor(
             unknownPaymentRepository.dismiss(payment.id)
             _saveError.value = null
             if (rechargeNow && normalizedRechargeNumber.isNotBlank()) {
-                executeRecharge(customer.copy(id = id), payment.amount)
+                executeRecharge(customer.copy(id = id), rechargeAmount ?: payment.amount)
             }
             onSaved()
         }
@@ -98,6 +117,7 @@ class UnknownPaymentsViewModel @Inject constructor(
     fun clearSaveError() { _saveError.value = null }
 
     data class UnknownPaymentsState(
-        val payments: List<UnknownPaymentEntity> = emptyList()
+        val payments: List<UnknownPaymentEntity> = emptyList(),
+        val bundles: List<BundleEntity> = emptyList()
     )
 }

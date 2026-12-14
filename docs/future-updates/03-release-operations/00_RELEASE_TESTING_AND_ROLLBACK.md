@@ -10,6 +10,10 @@ Catch installation, migration, and critical-workflow problems before publishing 
 
 `dev-tools/scripts/build.ps1 -PublishRelease` increments the version, builds the release APK, verifies its signature, and creates/uploads the GitHub release. It requires the real keystore and authenticated GitHub CLI. This automates publishing steps; it does not replace release testing or human review.
 
+The separate `dev-tools/scripts/release.ps1` pipeline additionally stages/commits/pushes source changes and attempts a USB install after publishing. A failure in its final install stage does not undo the preceding push or release publication. By default it stages all changes except `dev-tools/backups` and `dev-tools/test-results`, so inspect `git status --short` before use.
+
+The observed device install failure was `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: the installed app and candidate APK have different signing certificates. An in-place update requires the same release key that signed the installed version. USB scripts use `adb install -r`, preserve app data, and intentionally do not uninstall. Resolve the signing-key mismatch before retrying; uninstalling can erase local Room and DataStore data. The JSON backup only contains customers and ignored numbers. See [USB release troubleshooting](../../../dev-tools/README.md#release-signing-and-usb-install-failures) and [implemented behavior](../../../IMPLEMENTED_LOGIC.md#updates-release-signing-and-usb-installation).
+
 ## Remaining pre-release checks
 
 - Run unit tests and relevant instrumented tests using simulated SMS and payment data only.

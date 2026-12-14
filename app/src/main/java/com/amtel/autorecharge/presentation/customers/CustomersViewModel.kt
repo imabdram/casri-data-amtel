@@ -11,6 +11,7 @@ import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +96,11 @@ class CustomersViewModel @Inject constructor(
 
     fun saveCustomer(customer: CustomerEntity, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            val formatError = customerNumberError(customer)
+            if (formatError != null) {
+                _saveError.value = formatError
+                return@launch
+            }
             val normalized = normalizeCustomerNumbers(customer)
             val error = duplicatePaymentError(normalized)
             if (error != null) {
@@ -113,6 +119,11 @@ class CustomersViewModel @Inject constructor(
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
+            val formatError = customerNumberError(customer)
+            if (formatError != null) {
+                _saveError.value = formatError
+                return@launch
+            }
             val normalized = normalizeCustomerNumbers(customer)
             val error = duplicatePaymentError(normalized)
             if (error != null) {
@@ -129,6 +140,13 @@ class CustomersViewModel @Inject constructor(
     fun clearSaveError() {
         _saveError.value = null
     }
+
+    private fun customerNumberError(customer: CustomerEntity): String? =
+        CustomerNumberRules.paymentNumberError(customer.payingNumber)
+            ?: customer.payingNumber2
+                ?.takeIf { it.isNotBlank() }
+                ?.let(CustomerNumberRules::paymentNumberError)
+            ?: CustomerNumberRules.rechargeNumberError(customer.rechargeNumber)
 
     private suspend fun duplicatePaymentError(customer: CustomerEntity): String? {
         val numbers = listOfNotNull(

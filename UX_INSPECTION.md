@@ -4,6 +4,12 @@ Date: 2026-12-14
 
 Scope: Compose navigation, dashboard, Customers, Transactions, Settings, first-run permissions, and recharge-related actions. This is a code-based inspection; live recharge was not performed.
 
+This is a UX inspection, not the authoritative behavior specification. For current implemented logic and safety edge cases, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
+
+## Status refresh — 2026-12-14
+
+This document includes an original inspection snapshot and recommendations. The Add Customer redesign, grouped Zone 2/Zone 1 plan choices, explicit plan selection, Unknown Payments reuse of the full-screen form, and customer-number format rules have since been implemented. Do not treat superseded findings below as current defects. Current number rules accept payer prefixes 090/061/063 (10 digits) or 90/61/63 (9 digits), and Amtel prefixes 071 (10 digits) or 71 (9 digits). Latest edits still need build/test and physical-device verification; see `TASKS.md`.
+
 ## Requested UX direction
 
 The preferred design direction is now:
@@ -59,15 +65,11 @@ Automation is still a background capability, but it is not a primary destination
 
    Recommended change: use a confirmation sheet with an explicit “Send recharge” action, then show queued/sending/success/failure feedback.
 
-4. **Add Customer is the highest-risk form and needs a clearer flow.**
-   The form combines customer identity, two payment numbers, the Amtel number, plan selection, Save, and Save & Send in one bottom sheet. On a small screen, the keyboard can cover the lower actions because the sheet content is not itself scrollable.
+4. **Resolved: Add Customer form layout and safety flow.**
+   The former bottom-sheet finding is superseded. Customers and Unknown Payments now use the same full-screen scrollable form with a fixed action bar, neutral labels, required-field feedback, a hidden optional second payer field, Save-only default, and explicit recharge confirmation. Keyboard inset behavior and strict number rules still require current-device verification; see `TASKS.md`.
 
-   Recommended change: replace the crowded menu-style bottom sheet with a focused popup or dedicated form opened by **Add new customer**. Make it vertically scrollable, mark required fields, use neutral number labels, hide the second payment number until requested, and keep **Save customer** as the default primary action. Put **Save and send recharge** behind an unchecked option and a confirmation step.
-
-5. **“Save & Send” and “Add & Recharge Now” can trigger USSD too easily.**
-   Both actions combine configuration and an external recharge action. The checkbox in the Unknown Payments flow does not explain that it can start a real USSD request.
-
-   Recommended change: rename the action to “Save customer,” then show a separate confirmation screen containing customer name, Amtel number, plan, amount, and a clear warning before sending.
+5. **Resolved: recharge is not the default customer-save action.**
+   New customers are saved without USSD by default. If **Recharge after saving** is enabled, the user selects a bundle and reviews the customer, Amtel number, plan, and amount in a separate confirmation step before a recharge request is queued.
 
 ### Medium priority
 
@@ -96,48 +98,34 @@ Automation is still a background capability, but it is not a primary destination
 
    Recommended change: normalize source files and string resources to UTF-8, then verify on the device.
 
-11. **Required form fields and number roles are not sufficiently explained.**
-   “Payment Number 1,” “Payment Number 2,” and “Amtel Number” require domain knowledge. The form does not explain which number receives money and which number is recharged, and there is no visible required-field indicator.
+11. **Updated: number roles and required fields are clearer.**
+   The form uses `Payment number` and `Amtel recharge number`, helper text, required markers, and inline validation. Exact supported prefixes and lengths are listed in `REQUIREMENTS.md`; on-device readability and error-message behavior still need verification.
 
-   Recommended change: add supporting text such as “Number that sends the payment” and “Amtel number that receives the bundle,” with examples and normalization feedback.
+15. **Resolved: the customer form uses neutral payment labels.**
+   Provider names are not exposed in the form. Sender detection remains in SMS parsing and advanced sender configuration.
 
-15. **The current payment field exposes provider names unnecessarily.**
-   Provider names in the label make the form look more complicated and can become inaccurate as supported payment sources change.
+16. **Resolved: the second payment number uses progressive disclosure.**
+   The additional payer field is hidden until **Add another payment number** is selected.
 
-   Recommended change: remove Sahal/EVC/Zaad from the visible form labels. Keep provider detection and parser configuration in the background or in the advanced Settings section.
+17. **Resolved: Settings uses grouped sections.**
+   SIM, permissions, recharge automation, advanced SMS configuration, backup, appearance, background operation, and app information have separate sections; advanced SMS configuration and appearance are collapsible.
 
-16. **The optional second payment number should be progressive disclosure.**
-   Showing the second field immediately increases cognitive load for the common one-number case.
-
-   Recommended change: show only `Payment number` initially, then reveal the second field after an explicit **Add another payment number** checkbox or text action.
-
-17. **Settings currently presents too many unrelated controls together.**
-   SIM selection, PIN, timing sliders, sender IDs, theme, backup, permissions, overlay, and battery behavior are all in one long scroll with limited hierarchy.
-
-   Recommended change: use grouped cards or clear section headers, keep sender IDs under an `Advanced SMS settings` area, and put permissions/overlay/battery status near the top when setup is incomplete.
-
-18. **Permission status does not communicate setup completion well enough.**
-   Raw labels such as `RECEIVE_SMS` and `READ_PHONE_STATE` are technical and do not tell the user whether the app is ready.
-
-   Recommended change: add a setup summary card: `Ready`, `Action needed`, or `Recharge paused`, followed by human-readable permission rows and direct actions.
+18. **Partially resolved: permission rows are human-readable.**
+   Permission rows show friendly labels, status, explanation, and actions. A single overall setup-readiness summary is not confirmed as implemented; keep this as a follow-up only if current Settings inspection still finds it missing.
 
 19. **Button hierarchy is inconsistent.**
    Large buttons, small text buttons, and controls inside rows compete for attention. This is especially risky in Add Customer and Settings.
 
    Recommended change: define shared button styles and minimum touch targets, use one primary filled button per section, outlined buttons for secondary actions, and text buttons only for low-risk actions.
 
-12. **Plan selection needs a default explanation.**
-   A plan is preselected, but the form does not explain why or what each USSD plan means beyond the code.
+12. **Resolved: plan selection requires an explicit choice.**
+   New customers start without a selected plan. Plan choices are grouped with Zone 2 first, then Zone 1; the selected-plan preview shows the plan and USSD code. Saving and recharge bundle selection remain gated until the required choices are made.
 
-   Recommended change: show the plan name, code, and a short bundle/rate description; require an explicit selection for new customers if the default could cause a wrong recharge.
+13. **Partially resolved: Unknown Payments actions.**
+   Ignore now has a confirmation that explains it can be undone from Customers → Ignored. Add Customer opens the shared full-screen form. Small-screen action spacing remains a visual verification item.
 
-13. **Unknown Payments has risky actions in a crowded row.**
-   Add Customer, Dismiss, and Ignore are placed together and may be cramped on small screens. Ignore is a durable behavior change but has no explanation or confirmation.
-
-   Recommended change: use a vertical action menu or bottom sheet, explain Ignore, and confirm before suppressing future matching payments.
-
-14. **Empty states are missing.**
-   Customers, Ignored, Transactions, and Unknown Payments should explain what the user can do when there are no records instead of showing a blank list.
+14. **Resolved in current screens: empty-state guidance.**
+   Customers, Ignored, Transactions, and Unknown Payments provide empty-state UI; verify the copy and accessibility at large font scale during the planned visual sweep.
 
 ### Accessibility and polish
 
@@ -149,7 +137,9 @@ Automation is still a background capability, but it is not a primary destination
 
 18. Add loading and error states for all database-backed screens instead of showing only an empty list.
 
-## Recommended implementation order
+## Historical implementation recommendations
+
+This sequence was written before the redesign and is retained as inspection history, not as the current backlog. Items below that are already implemented are recorded in the status refresh and findings above; outstanding verification is tracked in `TASKS.md`.
 
 1. Fix UTF-8 display artifacts and first-run permission explanations.
 2. Replace Add Customer with the focused popup/dedicated form and default Save flow.
@@ -163,13 +153,13 @@ Automation is still a background capability, but it is not a primary destination
 10. Polish the overlay and verify large-font, dark-theme, and small-screen layouts.
 11. Re-run the navigation UI test and perform manual visual verification on the Samsung device.
 
-## Current-version UX improvement plan
+### Original incremental UX plan (historical)
 
-This plan improves the existing app incrementally. It preserves the current offline architecture, Customers-primary navigation, SMS validation, duplicate protection, and background recharge service.
+This plan was drafted before several listed features were implemented. Current source paths and remaining work should be checked against `IMPLEMENTED_LOGIC.md` and `TASKS.md` before using it. In particular, `AddEditCustomerSheet.kt` was a planned/old name; the shared form is now implemented in `AddEditCustomerForm.kt`.
 
 ### Phase 1 — Make customer setup safe and simple
 
-Target: `CustomersScreen.kt`, `AddEditCustomerSheet.kt`, `UnknownPaymentsScreen.kt`.
+Target (original plan): `CustomersScreen.kt`, `AddEditCustomerSheet.kt`, `UnknownPaymentsScreen.kt`.
 
 - Add a prominent **Add new customer** action.
 - Replace the crowded customer bottom sheet with a scrollable focused form or dedicated route.

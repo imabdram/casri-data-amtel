@@ -2,6 +2,10 @@
 
 # Unreleased
 
+- Enforced customer number formats when adding or editing: payer numbers must start with 090, 061, or 063 (10 digits) or 90, 61, or 63 (9 digits without the leading zero); Amtel recharge numbers must start with 071 (10 digits) or 71 (9 digits). The same payer rule applies to the optional second payer number and is checked again before saving.
+- Changed Unknown Payments → Add customer to open the shared full-screen Add Customer form instead of a sliding bottom sheet. It now uses the same grouped Zone 2/Zone 1 plan choices, requires an explicit plan selection, and pre-fills the sender name and payment number from the unmatched payment.
+- Fixed the Add Customer form's keyboard handling by enabling resize-based IME inset delivery for the edge-to-edge activity, keeping the Save/Cancel bar accessible above the keyboard on devices such as Samsung A17.
+- Added `IMPLEMENTED_LOGIC.md` as the current end-to-end code behavior reference and aligned architecture, data, SMS, USSD, requirements, project, and release-operation docs with implemented paths. Added signing-certificate mismatch recovery guidance, including release ordering and uninstall data-loss implications.
 - Fixed Amtel 913 confirmation parsing so reversal messages with a missing transaction reference are rejected safely and the parser compiles.
 
 - Added a small “Sales today” value inside the Amtel EVC balance card. It uses Amtel 913 confirmation SMS messages, ignores duplicate transaction IDs, and subtracts reversal transactions.
@@ -14,7 +18,7 @@
 
 - Changed the application ID to `com.casridata.amtel` (the internal source package stays `com.amtel.autorecharge`) and recolored the launcher icon from purple to red.
 
-- Redesigned the Add Customer plan selection into two grouped, compact selectable cards — Zone 2 (Bulaal Lite `*919#`, Tanaad Zone 2 `*970#`) first, then Zone 1 (Bulaal `*918#`, Tanaad Zone 1 `*914#`) — with a live "Selected plan" preview that updates as the user changes selection. Whole-card taps work and the default plan is unchanged.
+- Redesigned Add Customer plan selection into two grouped, compact selectable cards — Zone 2 (Bulaal Lite `*919#`, Tanaad Zone 2 `*970#`) first, then Zone 1 (Bulaal `*918#`, Tanaad Zone 1 `*914#`) — with a live "Selected plan" preview. Historical note: new-customer forms now start with no plan selected and require an explicit choice.
 
 - Polished the recharge countdown overlay: a rounded, teal-bordered card now shows the customer name, Amtel number, amount, plan, and USSD code with a large readable countdown and a prominent full-width `Cancel recharge` action. The overlay still honors the cancel broadcast and stays draggable.
 
@@ -34,7 +38,7 @@
 - Added `AddCustomerFormTest` instrumentation coverage for save-only, optional second number, validation, duplicate numbers, confirmation details, and cancel-from-confirmation, using simulated data only.
 - Hardened `NavigationUiTest` so it verifies the navigation shell on a clean install without opening live permission or battery dialogs.
 
-## [1.0.0] — Unreleased
+## [1.0.0] — Published
 
 ### Added
 - Initial project scaffolding with Gradle 8.7 wrapper, Kotlin 2.0, Compose Material 3, Room, Hilt, DataStore, Kotlinx Serialization
@@ -80,7 +84,7 @@
 ### Verified
 - `./gradlew testDebugUnitTest` — all 22 unit tests pass
 - `./gradlew assembleDebug` — debug APK builds successfully
-# Unreleased
+## Historical development notes — version attribution incomplete
 
 - Added offline Windows PowerShell development automation and USB testing documentation under `dev-tools/`.
 - Added the Casri Compose design-system foundation with branded color, typography, spacing, shape, and light/dark theme tokens.
@@ -96,7 +100,7 @@
 - Documented multipart SMS handling, SIM-targeted empty-PIN USSD fallback, reboot recovery, Android 14 foreground-service metadata, and manual recharge safeguards.
 - Added Phase 1 Macrobenchmark and Baseline Profile measurement scaffolding; no performance improvement is claimed yet.
 
-# Unreleased
+## Additional reliability fixes — version attribution incomplete
 
 - Fixed the USSD queue stopping when the recharge overlay permission is missing.
 - Added overlay permission status and a direct Settings action.

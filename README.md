@@ -2,6 +2,8 @@
 
 Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used only for optional features such as manually checking GitHub Releases; future data synchronization will also require internet when implemented.
 
+For the complete description of behavior implemented in code—including payment decisions, duplicate handling, manual review, queue recovery, reversals, backup limits, permissions, and release signing—see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md). It complements [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), [SMS_FORMATS.md](SMS_FORMATS.md), and [USSD_FLOW.md](USSD_FLOW.md).
+
 ## Prerequisites
 
 - Android SDK at `C:\Users\dhom\AppData\Local\Android\Sdk` (or set `ANDROID_HOME`)
@@ -46,7 +48,9 @@ export RELEASE_KEY_PASSWORD=your_key_password
 ./gradlew assembleRelease
 ```
 
-Release builds run R8 and require a signing config.
+Release builds run R8 and must use the configured release signing key. Android only permits an in-place update when the installed APK and new APK have the same signing certificate. If `adb install -r` reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, check key continuity; uninstalling can erase local data. See [USB release troubleshooting](dev-tools/README.md#release-signing-and-usb-install-failures).
+
+For local verification only, `assembleRelease` falls back to debug signing when no release keystore is configured. The GitHub publishing script rejects debug-signed APKs; configure the release key before publishing or distributing an APK.
 
 ## GitHub updates
 
@@ -54,11 +58,11 @@ Settings can check the latest published release at `https://github.com/imabdram/
 
 ## Install
 
-Transfer `app/build/outputs/apk/debug/app-debug.apk` to the device and install. Grant all runtime permissions (SMS, Phone, Notifications, Battery optimization) on first launch.
+USB install scripts and release publishing commands are documented in [dev-tools/README.md](dev-tools/README.md). The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`; the release APK is at `app/build/outputs/apk/release/app-release.apk`. Grant required Android permissions on first launch. A release APK signed by a different key cannot update the installed package in place.
 
 ## Project Layout
 
-See `CORE_APP_PLAN.md` for the consolidated product plan. Use `DEEPSEEK_MASTER_HANDOFF.md` for the complete DeepSeek implementation brief, `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` for the one-task-at-a-time sequence, and `PLAN_ALIGNMENT_AUDIT.md` to distinguish implemented work from planned UX improvements. Detailed references are in `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
+See `CORE_APP_PLAN.md` for the product plan. Use `IMPLEMENTED_LOGIC.md` as the current code-behavior reference; planning and design documents are proposals unless the implementation audit confirms them. `DEEPSEEK_MASTER_HANDOFF.md` and `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` are historical implementation briefs. `PLAN_ALIGNMENT_AUDIT.md` records alignment and known gaps. Detailed references include `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
 
 ## Performance measurement
 

@@ -2,7 +2,9 @@
 
 Date: 2026-12-14
 
-This audit compares the current source implementation with the product, UX, visual, and performance plans. A plan item is not treated as implemented just because it is documented.
+This is a dated audit snapshot of source implementation versus product, UX, visual, and performance plans. A plan item is not treated as implemented just because it is documented. Later corrections and verification status are recorded below; use `IMPLEMENTED_LOGIC.md` and `TASKS.md` for current behavior and validation status.
+
+`IMPLEMENTED_LOGIC.md` is the current behavior reference; this audit remains a dated comparison and historical verification record.
 
 ## Aligned and implemented
 
@@ -13,7 +15,7 @@ Navigation and data:
 - Transaction history uses Room projections and Paging 3.
 - Customer search is database-backed and debounced.
 - Dashboard/automation summaries use targeted aggregate queries; the transaction list also supports search, friendly status filters (with counts), and a date range.
-- Room v5 indexes and migration are present.
+- Room v5 query indexes and migration are present; the current database schema is Room v6, which also includes Amtel sales/reversal events.
 - Validation and duplicate-recharge protection remain in the core flow.
 
 Visual system and screens:
@@ -26,6 +28,8 @@ Visual system and screens:
 - Unknown Payments explains why a payment is unmatched, keeps Add Customer primary and Dismiss/Ignore secondary, and has an empty state.
 - Add Customer is a focused, scrollable full-screen form with a pinned action bar, neutral labels, an optional second payment number, a Save-only default, and an explicit recharge confirmation showing customer, Amtel number, plan, and amount.
 - Plan selection is grouped into Zone 2 (first) and Zone 1 with a live selected-plan preview.
+- New customer records require explicit plan selection; there is no preselected plan. The current supported payer and Amtel number formats are documented in `REQUIREMENTS.md` and `IMPLEMENTED_LOGIC.md`.
+- Unknown Payments → **Add customer** opens the same full-screen form as Customers, prefilled with the payment sender name and payer number.
 - The recharge countdown overlay is a rounded card showing customer, Amtel number, amount, plan, and USSD code, with a large countdown and a prominent Cancel action.
 
 Settings:
@@ -37,18 +41,18 @@ Release and identity:
 
 - Application ID is `com.casridata.amtel` (source package remains `com.amtel.autorecharge`).
 - Launcher icon is the same shape, recolored red.
-- Release builds are signed with the `casri` release keystore (no debug-signing fallback) and published as GitHub release `v1.0.0` with the signed APK attached.
+- Public release publishing requires the configured release signing certificate. For local pipeline verification only, `assembleRelease` falls back to debug signing if no release key is configured; the publishing script rejects debug-signed APKs. A signed `v1.0.0` GitHub release is recorded in `TASKS.md`.
 
-Verification:
+Historical verification snapshot (not current-tree verification):
 
-- Gradle builds (`assembleDebug`, signed `assembleRelease`), unit tests, migration tests, and Samsung instrumentation tests pass.
-- `AddCustomerFormTest` (7 cases) covers save-only, the optional second number, required-field gating, invalid and duplicate numbers, confirmation details, and cancelling the confirmation.
-- The Add Customer form, plan grouping, Settings sections/order, and permission states were checked on the SM-M135FU via the on-device UI hierarchy with simulated data; nothing was sent.
-- The historical `dev-tools/test-results/test-report-20261214-012432.md` failure is explained (the run lacked `ANDROID_HOME`, not a test failure); the later report is a pass.
+- Earlier Gradle builds (`assembleDebug`, signed `assembleRelease`), unit tests, migration tests, and Samsung instrumentation tests passed for the revisions recorded in their reports; these results do not validate the current working tree.
+- Earlier `AddCustomerFormTest` coverage exercised save-only, optional second number, required-field gating, invalid/duplicate numbers, confirmation details, and cancelling confirmation. It predates the required explicit plan choice and latest phone-format rules.
+- The Add Customer form and settings were previously inspected on an SM-M135FU using simulated data; this is not A17 verification and does not verify the latest Unknown Payments integration.
+- A later connected instrumentation run on 2026-12-14 reported four AddCustomerFormTest failures because tests still assume former plan/default behavior. The newest phone validation changes have not been built or tested. See the latest entry in `TASKS.md` before relying on any test claim.
 
 ## Known gaps (not yet implemented)
 
-1. **On-device visual sweep not recorded** (P3). Overlay appearance, dark theme, large font scale, small screen, keyboard-open forms, and TalkBack labels have not been human-verified end-to-end.
+1. **On-device visual sweep not recorded** (P3). Overlay appearance, dark theme, large font scale, small screen, and TalkBack labels have not been human-verified end-to-end on the current working tree. Keyboard-open form behavior was checked on an SM-M135FU on an earlier revision; the A17 and latest form changes remain unverified.
 2. **Physical end-to-end recharge verification is pending** (P0 gate). It requires explicit human approval and non-production test data; it must not be run unattended.
 3. **EVC/ZAAD parser refinement** is pending real sample SMS (P2/P3).
 4. **Performance before/after measurements** are a separate effort and not yet a recorded defect list.
@@ -59,10 +63,13 @@ Verification:
 - Customers-primary navigation is recorded as the active decision.
 - The core, UX, UI design, and responsiveness plans are linked from README.
 - Historical test counts remain historical; current verification should use the latest Gradle reports.
+- Added an implementation-level behavior reference covering payment/reversal logic, data and backup scope, queue execution/recovery, settings, permissions, update flow, and release signing continuity.
+- Documented the observed USB failure where the installed package certificate does not match the release APK. Release upload/push may already have completed before the pipeline's final device-install stage fails.
+- Updated current customer-form behavior, payer/Amtel number rules, optional permissions, and local-versus-published release-signing guidance. Older visual recommendations below should be read with their status labels and not as current defects.
 
 ## Recommended next implementation order
 
-1. Reconcile `docs/future-updates/01-bug-fixing/00_BUG_FIXING_PLAN.md` Phase 2: verify duplicate-SMS and manual-review safety paths with code review and simulated tests.
-2. Add an explicit confirmation to Unknown Payments "Ignore".
-3. Perform the on-device visual/accessibility sweep (dark, large font, small screen, overlay, TalkBack) and record results.
+1. Resolve release signing-key continuity and verify in-place update installation on the device without deleting its local data.
+2. Perform the on-device visual/accessibility sweep (dark, large font, small screen, overlay, TalkBack) and record results.
+3. Complete the pending physical end-to-end verification only with explicit approval and non-production test recharge data.
 4. Update screenshots/checklists and refresh this audit against any subsequent changes.

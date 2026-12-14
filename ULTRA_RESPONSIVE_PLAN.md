@@ -1,5 +1,7 @@
 # Ultra-responsive performance plan — casri data amtel
 
+This is a performance plan. Current app behavior is documented in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md); planned optimizations are not shipped behavior unless confirmed by code and measurement.
+
 ## Goal
 
 Make the app feel immediate: taps respond instantly, navigation does not wait for database work, cached content appears without unnecessary spinners, and long lists never load or render more data than the user needs.

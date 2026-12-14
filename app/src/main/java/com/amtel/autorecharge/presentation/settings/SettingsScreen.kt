@@ -570,7 +570,8 @@ private fun PinSection(
     SettingsSection(
         title = "Amtel PIN",
         icon = Icons.Outlined.Lock,
-        subtitle = "Used to send silent USSD recharges"
+        subtitle = "Used to send silent USSD recharges",
+        initiallyExpanded = false
     ) {
         var pin by remember(state.pin) { mutableStateOf(state.pin) }
         var pinVisible by remember { mutableStateOf(false) }
@@ -614,7 +615,8 @@ private fun RechargeAutomationSection(
     SettingsSection(
         title = "Recharge timing",
         icon = Icons.Outlined.Tune,
-        subtitle = "USSD delay and manual review window"
+        subtitle = "USSD delay and manual review window",
+        initiallyExpanded = false
     ) {
         Column {
 

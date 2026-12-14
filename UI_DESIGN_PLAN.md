@@ -1,5 +1,9 @@
 # Modern UI design plan — casri data amtel
 
+This is a visual design plan. Current app behavior is documented in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md); a design recommendation should not be treated as implemented unless the code or implementation audit confirms it.
+
+Status note — 2026-12-14: The shared full-screen Add Customer form, fixed action bar, grouped Zone 2/Zone 1 plan choices, explicit plan selection, optional second payer field, and shared Unknown Payments entry flow are implemented. The animation recommendations below remain design proposals; they are not claims about shipped transitions. Current implementation and verification status are in `IMPLEMENTED_LOGIC.md` and `TASKS.md`.
+
 ## Goal
 
 Make the current app feel like a polished, modern native Android product: clean, colorful, confident, and easy to understand. The visual language should communicate trust because the app handles customer information, payments, and recharge actions.
@@ -115,7 +119,7 @@ Fields:
 - Payment number — required, with plain-language helper text.
 - **Add another payment number** — unchecked by default; reveal the second field only when selected.
 - Amtel recharge number — required.
-- Plan — use clear cards or a compact selection component with plan name and USSD code.
+- Plan — use the implemented grouped choice cards (Zone 2 first, then Zone 1), show plan name and USSD code, and require explicit selection for a new customer; do not silently preselect a plan.
 
 Actions:
 
@@ -164,7 +168,7 @@ Recommended:
 - Shared-axis or fade-through transition for primary tab content.
 - Subtle card placement animation when a new customer or transaction appears.
 - Animated status change from queued → sending → confirmed.
-- Bottom-sheet spring animation for Add Customer and confirmations.
+- Dialog/form transition for Add Customer and confirmations (the former bottom-sheet proposal is superseded by the full-screen form).
 - Short success checkmark animation after saving, followed by stable content.
 - Shimmer/skeleton only while waiting for initial data.
 

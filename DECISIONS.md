@@ -40,7 +40,7 @@ The original navigation plan used Dashboard, Transactions, Automation, and Setti
 - 60-second confirmation timeout flags a transaction as failed.
 
 ## 13. Overlay Before USSD
-A draggable system overlay shows customer, USSD code, and a 5-second countdown. Cancel aborts the queued transaction. This is a safeguard against accidental USSD execution.
+A draggable system overlay shows recharge context and a PIN-masked USSD code for a 5-second countdown. It is enabled by default but can be disabled in Settings. Cancel marks the queued transaction `DISMISSED`. When enabled, missing overlay permission fails the request instead of silently bypassing the countdown. This is a safeguard against accidental USSD execution.
 
 ## 14. External Recharge Duplicate Safeguard
 
@@ -60,4 +60,8 @@ The primary bottom navigation is Dashboard, Customers, Transactions, and Setting
 ## Decision 18: User-triggered GitHub updates
 
 The Settings screen may check the latest GitHub Release only after the user taps **Check for updates** and an internet connection is available. The app opens the selected APK asset in the system browser for download; it does not silently download or install updates, and it does not check in the background. An unavailable internet connection must not affect core offline operation.
+
+## Decision 19: Release signing continuity and local-data safety
+
+Every public release intended as an in-place update must use the same release signing key as the installed version. Android rejects an APK signed with a different certificate for the same application ID (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). USB install scripts use `adb install -r`, preserve local data, and do not uninstall to bypass the mismatch. Uninstalling may erase the local database and settings; the available JSON backup contains customers and ignored numbers only. Document this before asking an operator to uninstall. See `IMPLEMENTED_LOGIC.md` and `dev-tools/README.md`.
 

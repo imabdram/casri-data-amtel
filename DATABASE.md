@@ -2,6 +2,20 @@
 
 Room database version **6**, schema exported to `app/schemas`.
 
+For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
+
+## `bundle_options`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | Long | Primary key, auto-generated |
+| plan | PlanType | Bundle plan |
+| amount | Double | Exact amount accepted by automatic payment validation |
+| label | String | User-facing bundle label |
+| isEnabled | Boolean | Disabled options are not accepted or offered |
+
+The `(plan, amount)` pair is unique. Defaults are inserted only when this table is empty; see `BundleDefaults` and the bundle list in `REQUIREMENTS.md`.
+
 ## `customers`
 
 | Column | Type | Notes |

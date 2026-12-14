@@ -2,6 +2,8 @@
 
 All trusted sender IDs are configurable in Settings and matched case-insensitively. Multipart SMS messages are concatenated before parsing.
 
+The complete payment decision pipeline after parsing—including deduplication, master-switch behavior, customer and bundle validation, ignored numbers, and external-recharge review—is in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md#incoming-sms-and-payment-decisions).
+
 ## SAHAL (`898`)
 
 ### Sample A — Standard

@@ -1,5 +1,9 @@
 # Core app plan — casri data amtel
 
+This is a product plan. For behavior verified in the current source code, use [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md); proposed or aspirational requirements below are not proof that a behavior has shipped.
+
+Status note — 2026-12-14: Customer entry is implemented as a shared full-screen form used from Customers and Unknown Payments. New customers require an explicit grouped plan selection and the payer/Amtel number formats listed in `REQUIREMENTS.md`. Test and device verification for the latest changes remains pending in `TASKS.md`.
+
 ## Product purpose
 
 `casri data amtel` is an offline Android app for managing Amtel customer data bundles. It receives trusted mobile-money SMS messages, matches them to configured customers, validates the payment and bundle amount, and places safe recharge requests into a sequential USSD queue.
@@ -58,6 +62,8 @@ No UI optimization may skip or reorder these stages.
 - Use a clear **Add new customer** action.
 - Open a focused, scrollable form or dedicated screen.
 - Required fields: customer name, payment number, Amtel recharge number, and plan.
+- Payer numbers must be 090/061/063 plus seven digits (10 digits total), or 90/61/63 plus seven digits (9 digits without the leading zero). Amtel recharge numbers must be 071 plus seven digits or 71 plus seven digits. The optional second payer number follows the payer rule. See `REQUIREMENTS.md` for the normative rule.
+- A new customer has no default plan: the user must explicitly choose a plan from the grouped Zone 2 then Zone 1 choices.
 - Use neutral labels; do not expose Sahal/EVC/Zaad in the basic form.
 - Keep the second payment number hidden until **Add another payment number** is selected.
 - Default action is **Save customer**.
@@ -95,6 +101,7 @@ Use cached-first rendering and aggregate Room queries. Do not load the entire tr
 - Require confirmation for Retry, Approve & Send, and Send Bundle.
 - Unknown Payments must explain why a payment is unmatched.
 - Make Add Customer the primary unknown-payment action.
+- Open the shared full-screen Add Customer form and prefill the payer name and number from the selected payment.
 - Keep Ignore and Dismiss secondary, with confirmation for durable Ignore behavior.
 
 ## Settings and readiness

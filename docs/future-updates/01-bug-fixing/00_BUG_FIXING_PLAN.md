@@ -1,19 +1,19 @@
 # App bug-fixing and reliability plan
 
-Status: **Planning — no single verified current crash is recorded; known UX gaps and one historical test failure are documented**
+Status: **Planning — latest instrumentation run has Add Customer test failures; newest number-validation edits are unverified**
 
 ## Goal
 
 Find, reproduce, prioritize, fix, and verify real defects in **casri data amtel** without creating duplicate payments, losing local records, weakening SMS validation, or accidentally sending a recharge.
 
-This plan distinguishes a confirmed software defect from a missing polish item or an old test report. The latest report in the checked set records unit tests passing with no known failures; an earlier report records a failure but does not identify the failing test. Use current repeatable runs to establish today's state rather than treating that old report as an active defect.
+This plan distinguishes a confirmed software defect from a missing polish item or an old test report. The connected instrumentation run on 2026-12-14 reported four AddCustomerFormTest failures because the tests still assume the former default-plan behavior. The newest phone-format changes have not been built or tested. Use a fresh run before treating either old passes or current failures as the final state.
 
 ## Known items from the project review
 
-- `PLAN_ALIGNMENT_AUDIT.md` records remaining UI gaps: Unknown Payments safety/feedback, shared visual consistency, and missing empty/loading/error states on some list screens.
-- `UX_INSPECTION.md` identifies high-risk user paths to review: permission setup, manual recharge confirmation, delete/ignore actions, and transaction failure explanations.
+- `PLAN_ALIGNMENT_AUDIT.md` is a dated audit; its historical verification and remaining visual sweep are not current-tree verification.
+- `UX_INSPECTION.md` has a status refresh: Add Customer redesign, grouped/explicit plans, Unknown Payments shared form, ignore confirmation, and empty states are implemented; small-screen/accessibility verification remains.
 - `TASKS.md` still lists physical end-to-end verification as pending; it requires approved non-production test data and must not use a real transaction without explicit approval.
-- `dev-tools/test-results/test-report-20261214-012432.md` records a historical unit-test failure without the individual test details. The later `test-report-20261214-012505.md` records a pass and no known failures.
+- Older dated test reports are historical. The latest connected run and current unverified changes are listed in `TASKS.md`; don't use an older pass as evidence for the current working tree.
 - The performance report is a separate effort; slow response or UI jank should be recorded as a reproducible performance defect with measurements.
 
 These findings are not proof that every listed screen currently contains a functional bug. Confirm each issue against the current build before implementation.

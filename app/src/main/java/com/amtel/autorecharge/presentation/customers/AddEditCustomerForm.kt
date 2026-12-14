@@ -55,6 +55,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import java.util.Locale
@@ -91,9 +92,14 @@ fun AddEditCustomerForm(
     onDismiss: () -> Unit,
     onSave: (CustomerEntity) -> Unit,
     onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> },
-    onClearError: () -> Unit = {}
+    onClearError: () -> Unit = {},
+    initialName: String = "",
+    initialPaymentNumber: String = ""
 ) {
-    val state = remember(customer?.id) { CustomerFormState(customer) }
+    val state = remember(customer?.id, initialName, initialPaymentNumber) {
+        CustomerFormState(customer, initialName, initialPaymentNumber)
+    }
+
     val planBundles = remember(bundles, state.plan) {
         bundles.filter { it.plan == state.plan && it.isEnabled }.sortedBy { it.amount }
     }
@@ -682,11 +688,15 @@ private fun DetailRow(label: String, value: String) {
     }
 }
 
-private class CustomerFormState(customer: CustomerEntity?) {
+private class CustomerFormState(
+    customer: CustomerEntity?,
+    initialName: String,
+    initialPaymentNumber: String
+) {
     private val existing = customer
 
-    var name by mutableStateOf(customer?.name.orEmpty())
-    var paymentNumber by mutableStateOf(customer?.payingNumber.orEmpty())
+    var name by mutableStateOf(customer?.name ?: initialName)
+    var paymentNumber by mutableStateOf(customer?.payingNumber ?: initialPaymentNumber)
     var addSecondPaymentNumber by mutableStateOf(!customer?.payingNumber2.isNullOrBlank())
     var secondPaymentNumber by mutableStateOf(customer?.payingNumber2.orEmpty())
     var rechargeNumber by mutableStateOf(customer?.rechargeNumber.orEmpty())
@@ -715,20 +725,28 @@ private class CustomerFormState(customer: CustomerEntity?) {
         get() = if (nameTouched && name.isBlank()) "Enter the customer's name." else null
 
     val paymentError: String?
-        get() = if (!paymentTouched) null else requiredPhoneError(paymentNumber, "the payment number")
+        get() = if (!paymentTouched) null else requiredNumberError(
+            paymentNumber,
+            "the payment number",
+            CustomerNumberRules::paymentNumberError
+        )
 
     val secondPaymentError: String?
         get() = if (!addSecondPaymentNumber || !secondPaymentTouched) {
             null
         } else {
-            phoneFormatError(secondPaymentNumber)
+            CustomerNumberRules.paymentNumberError(secondPaymentNumber)
         }
 
     val rechargeNumberError: String?
         get() = if (!rechargeTouched) {
             null
         } else {
-            requiredPhoneError(rechargeNumber, "the Amtel recharge number")
+            requiredNumberError(
+                rechargeNumber,
+                "the Amtel recharge number",
+                CustomerNumberRules::rechargeNumberError
+            )
         }
 
     val duplicatePaymentNumbers: Boolean
@@ -748,12 +766,13 @@ private class CustomerFormState(customer: CustomerEntity?) {
     val canSave: Boolean
         get() = name.isNotBlank() &&
             PhoneNormalizer.normalize(paymentNumber).isNotEmpty() &&
-            phoneFormatError(paymentNumber) == null &&
+            CustomerNumberRules.paymentNumberError(paymentNumber) == null &&
             PhoneNormalizer.normalize(rechargeNumber).isNotEmpty() &&
-            phoneFormatError(rechargeNumber) == null &&
+            CustomerNumberRules.rechargeNumberError(rechargeNumber) == null &&
             plan != null &&
             !duplicatePaymentNumbers &&
-            (!addSecondPaymentNumber || phoneFormatError(secondPaymentNumber) == null) &&
+            (!addSecondPaymentNumber || secondPaymentNumber.isBlank() ||
+                CustomerNumberRules.paymentNumberError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)
 
     fun customerFromForm() = CustomerEntity(
@@ -769,20 +788,11 @@ private class CustomerFormState(customer: CustomerEntity?) {
     )
 }
 
-private fun requiredPhoneError(raw: String, fieldName: String): String? =
-    if (raw.isBlank()) "Enter $fieldName." else phoneFormatError(raw)
-
-private fun phoneFormatError(raw: String): String? {
-    if (raw.isBlank()) return null
-    val digits = PhoneNormalizer.normalize(raw)
-    return when {
-        digits.isEmpty() -> "Enter a phone number."
-        digits.any { !it.isDigit() } -> "Use digits only, for example 71 234 5678."
-        digits.length < 7 -> "That number looks too short."
-        digits.length > 12 -> "That number looks too long."
-        else -> null
-    }
-}
+private fun requiredNumberError(
+    raw: String,
+    fieldName: String,
+    validate: (String) -> String?
+): String? = if (raw.isBlank()) "Enter $fieldName." else validate(raw)
 
 private fun planName(plan: PlanType): String = when (plan) {
     PlanType.BULAAL -> "Bulaal"
@@ -813,3 +823,4 @@ private fun formatMoney(amount: Double): String {
     }
     return "$" + body
 }
+

@@ -5,7 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -22,9 +22,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 fun BottomNavBar(navController: NavController) {
     val items = listOf(
         Screen.Dashboard to Icons.Default.Dashboard,
+        Screen.UnknownPayments to Icons.Default.HelpOutline,
         Screen.Customers to Icons.Default.People,
         Screen.Transactions to Icons.AutoMirrored.Filled.List,
-        Screen.UnknownPayments to Icons.Default.Warning,
         Screen.Settings to Icons.Default.Settings
     )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route

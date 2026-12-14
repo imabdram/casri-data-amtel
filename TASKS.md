@@ -29,6 +29,7 @@
 - [x] Backup import deduped so it never creates duplicate customers; added `BackupRepositoryImplTest` (3 cases)
 - [x] Unknown Payments "Ignore" now requires confirmation
 - [x] Fixed nullable transaction-reference handling in `AmtelConfirmParser` so all confirmation types require a valid reference.
+- [x] Audited app documentation against implemented logic; documented signing-certificate mismatch behavior, release pipeline ordering, and uninstall data-loss implications.
 
 ## In Progress
 
@@ -37,6 +38,9 @@
 
 ## Pending
 
+- [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; latest number-rule edits have not been built or tested.
+- [ ] Manually verify Unknown Payments → Add customer uses the shared full-screen form, prefilled name/payer, grouped plans, and no default plan.
+- [ ] Verify the Add Customer keyboard/Save bar and accepted/rejected number formats on a physical Samsung A17; only an SM-M135FU has been connected for prior checks.
 - [x] Add UI/instrumentation coverage for the primary navigation flow
 - [x] Implement approved performance data-access and state-flow optimizations without changing transaction validation or duplicate protection
 - [ ] Manual end-to-end verification on a physical device (requires human approval and non-production test recharge data)
@@ -47,12 +51,13 @@
 
 ## Done & Verified
 
+- [x] Set the edge-to-edge activity to `adjustResize` to provide the Add Customer form with keyboard resize/inset handling; A17 behavior still needs physical verification.
 - [x] USSD queue survives overlay failures and exposes the required overlay permission in Settings
 
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully
 - [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds and is signed with the release keystore (alias `casri`)
-- [x] `./gradlew :app:connectedDebugAndroidTest` — 13 tests pass on SM-M135FU (Android 14), including 7 `AddCustomerFormTest` and 3 `BackupRepositoryImplTest` cases
+- [x] Historical `./gradlew :app:connectedDebugAndroidTest` run — 13 tests passed on SM-M135FU (Android 14); this predates the current explicit-plan and strict-number validation changes. The latest connected run is recorded under Pending above.
 - [x] Manual Samsung SM-M135FU check of the customer form with the keyboard open and the recharge confirmation step (simulated data only, nothing sent)
 
 ## Development tooling

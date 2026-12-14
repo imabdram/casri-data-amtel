@@ -1,5 +1,7 @@
 # USSD Flow
 
+The end-to-end SMS, customer, review, queue, and confirmation logic is documented in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md). This page focuses on constructing and dispatching USSD requests.
+
 ## Prefixes
 
 | Plan | Prefix |
@@ -26,7 +28,7 @@ Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
 
 1. `ProcessIncomingSmsUseCase` inserts a `QUEUED` transaction and enqueues `RechargeRequest`.
 2. `UssdQueueManager` consumes from a FIFO `Channel`.
-3. Before dialing, `RechargeOverlayService` shows customer name, payment number, USSD code, and a 5-second countdown. Cancel aborts the queue item.
+3. If enabled (default), before dialing `RechargeOverlayService` shows customer name, Amtel recharge number, amount, and PIN-masked USSD code with a 5-second countdown. Cancel changes the transaction to `DISMISSED`. If the overlay is enabled but permission is missing, the request fails; disabling the overlay avoids that permission requirement.
 4. If PIN is set:
    - `TelephonyManager.createForSubscriptionId(amtelSubId).sendUssdRequest(ussdCode, callback, handler)`
    - `onReceiveUssdResponse` → transaction `SENT`
@@ -35,7 +37,7 @@ Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
    - `Intent.ACTION_CALL` with `tel:` URI and `TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE` targeting the Amtel SIM.
 6. Wait `ussdDelayMs` (default 6000 ms) before the next queued item.
 7. If no `913` confirmation SMS arrives within 60 seconds, the transaction is marked `FAILED` with "Confirmation timeout".
-8. When a `913` SMS arrives, `AmtelConfirmParser` extracts the ref/amount/rechargeNumber/newEvcBalance, updates `latestEvcBalance`, and marks the most recent matching `SENT`/`SENDING` transaction `CONFIRMED`.
+8. A normal `913` SMS updates `latestEvcBalance`, records a unique sale event, and marks the most recent matching `SENT`/`SENDING` transaction `CONFIRMED`. If none matches, a recent failed transaction can still be reconciled; otherwise the confirmation is stored as an external recharge. A reversal is recorded as a negative sales event, does not update EVC balance, and does not confirm a transaction.
 
 ## Safety and device edge cases
 
@@ -44,3 +46,5 @@ Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
 - The foreground service is declared with Android 14 `specialUse` metadata and is restarted after boot only when the Master Switch is enabled.
 - Manual recharge from Customers uses the same FIFO queue and confirmation workflow as an SMS-triggered recharge.
 - No real-money USSD command is generated automatically by documentation or testing tools; the operator must approve manual review items.
+
+Normal confirmations update EVC balance and record sales; reversal confirmations only record a negative sales event. A recent failed transaction can be reconciled by a late matching confirmation. See [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md#amtel-confirmations-external-activity-and-sales).

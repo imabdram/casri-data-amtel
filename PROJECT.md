@@ -1,13 +1,13 @@
 # casri data amtel — Project Overview
 
 ## Current Status
-All layers (domain, data, service, presentation) are implemented. `testDebugUnitTest` passes (22 tests) and `assembleDebug` succeeds. Remaining work: release build verification, device testing, and polish — see TASKS.md.
+Implemented behavior is summarized in `IMPLEMENTED_LOGIC.md`. Verification is behind the current working tree: the latest saved unit report is historical, and the most recent connected instrumentation run on 2026-12-14 had failures in Add Customer tests that have not yet been updated for explicit plan selection and the new validation rules. The latest number-rule changes have not been built or tested. A recent USB release install failed because the installed package was signed with a different certificate than the release APK. The release may already have been published before installation failed. See `TASKS.md` and `dev-tools/README.md` for verification status and safe troubleshooting/data-loss implications.
 
 ## What This App Does
-- Listens for mobile-money SMS (SAHAL, MYCASH, EVC) and Amtel USSD confirmation SMS.
-- Matches the payer phone number to a local customer.
-- Automatically dials the correct Amtel recharge USSD for the customer's configured plan.
-- Tracks transactions, unknown payments, and ignored numbers in Room.
+- Listens for configured mobile-money SMS (SAHAL, MYCASH, EVC) and Amtel 913 confirmations/reversals.
+- Matches and validates payments against local customer numbers, enabled bundle options, duplicate fingerprints, and external-recharge review rules.
+- Queues eligible recharges over the selected SIM, tracks confirmation/timeout/reversal events, and supports manual review and manual recharge.
+- Tracks customers, transactions, unknown payments, ignored numbers, external recharges, bundles, and Amtel sales events in Room; settings are local in DataStore.
 
 ## Tech Stack
 - Kotlin, Jetpack Compose Material 3, Navigation Compose
@@ -16,6 +16,7 @@ All layers (domain, data, service, presentation) are implemented. `testDebugUnit
 - Min SDK 26, Target/Compile SDK 35
 
 ## Key Links
+- Implemented code behavior: `IMPLEMENTED_LOGIC.md`
 - Architecture: `ARCHITECTURE.md`
 - Database schema: `DATABASE.md`
 - SMS parsing rules: `SMS_FORMATS.md`
