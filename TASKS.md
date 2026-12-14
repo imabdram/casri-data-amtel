@@ -39,7 +39,7 @@
 ## Pending
 
 - [ ] Visually review the new red/crimson theme across light/dark screens and recharge overlay.
-- [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the latest code moves IME/navigation inset handling to the dialog root, but no A17 check has been made.
+- [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the dialog now pads to safe display, touchable system-bar, and IME insets, but no A17 check has been made.
 - [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; the latest edits have only had a debug build, not test coverage.
 - [ ] Manually verify Unknown Payments → Add customer uses the shared full-screen form, prefilled name/payer, grouped plans, and no default plan.
 - [ ] Verify the Add Customer keyboard/Save bar and accepted/rejected number formats on a physical Samsung A17; only an SM-M135FU has been connected for prior checks.
@@ -54,6 +54,7 @@
 
 ## Done & Verified
 
+- [x] Add Customer dialog now respects safe display, touchable system-bar, and IME insets; `./dev-tools/scripts/build.ps1 -Force` succeeds. Samsung A17 visual verification remains pending.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the crimson/rose palette and overlay resource update.
 - [x] Update-check feedback reports both the installed version and latest GitHub release version; release scripts verify the APK's embedded version name/code matches the version bump before publishing or installing.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the dialog and update-version changes; APK metadata reports version 1.0.5 (versionCode 6).
@@ -75,3 +76,4 @@
 - [x] Added a planning-only `docs/future-updates/` folder (sync, accounts, releases, VIP, bug-fixing plan, performance, database, etc.); these are design documents
 - [x] Reorganized future-update plans into implementation-ordered topic folders with indexed filenames and updated cross-links
 - [x] Added dashboard Sales today tracking from Amtel sale confirmations with duplicate-ID protection and reversal subtraction
+- [x] Documented the two-website, one-repository Vercel deployment setup in `docs/WEBSITE_DEPLOYMENT.md`
