@@ -1,5 +1,7 @@
 # Future sync database design
 
+> This document is retained as a compatibility link for existing references. The maintained planning document is [Future Neon/PostgreSQL synchronization](future-updates/NEON_POSTGRESQL_SYNC.md).
+
 This document describes a future optional sync service. The Android app remains fully functional offline and must not require Neon, PostgreSQL, or any network connection for SMS parsing, customer matching, or USSD execution.
 
 ## Future architecture

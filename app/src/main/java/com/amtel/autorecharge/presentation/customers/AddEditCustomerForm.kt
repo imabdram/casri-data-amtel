@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -278,39 +281,123 @@ private fun CustomerFormContent(
     )
 }
 
+private data class PlanGroupDef(val label: String, val plans: List<PlanType>)
+
+// Zone 2 is intentionally listed first per the product requirement.
+private val planGroups = listOf(
+    PlanGroupDef("Zone 2", listOf(PlanType.BULAAL_LITE, PlanType.TANAAD_ZONE_2)),
+    PlanGroupDef("Zone 1", listOf(PlanType.BULAAL, PlanType.TANAAD_ZONE_1))
+)
+
 @Composable
 private fun PlanSection(state: CustomerFormState) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
         Text("Plan *", style = MaterialTheme.typography.titleMedium)
         Text(
-            "The plan decides which USSD code and bundles are used.",
+            "The plan determines which USSD code and bundle configuration will be used.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        PlanType.entries.forEach { option ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = state.plan == option,
-                        role = Role.RadioButton,
-                        onClick = { state.selectPlan(option) }
-                    )
-                    .testTag(CustomerFormTags.plan(option)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = state.plan == option, onClick = null)
-                Spacer(Modifier.width(CasriSpacing.Tight))
-                Column {
-                    Text(planName(option), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "USSD ${planCode(option)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+
+        planGroups.forEach { group ->
+            PlanGroup(group = group, selected = state.plan, onSelect = state::selectPlan)
+        }
+
+        SelectedPlanPreview(plan = state.plan)
+    }
+}
+
+@Composable
+private fun PlanGroup(
+    group: PlanGroupDef,
+    selected: PlanType,
+    onSelect: (PlanType) -> Unit
+) {
+    Column {
+        Text(
+            text = group.label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+            modifier = Modifier.padding(start = CasriSpacing.Micro)
+        )
+        Spacer(Modifier.height(6.dp))
+        group.plans.forEach { plan ->
+            PlanOption(plan = plan, selected = selected == plan, onClick = { onSelect(plan) })
+            Spacer(Modifier.height(CasriSpacing.Tight))
+        }
+    }
+}
+
+@Composable
+private fun PlanOption(plan: PlanType, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(CustomerFormTags.plan(plan)),
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
             }
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CasriSpacing.Compact, vertical = CasriSpacing.Tight)
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = planName(plan),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "USSD ${planCode(plan)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedPlanPreview(plan: PlanType) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(modifier = Modifier.padding(CasriSpacing.Compact)) {
+            Text(
+                text = "Selected plan",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = planName(plan),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${planZone(plan)} · USSD ${planCode(plan)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -702,6 +789,11 @@ private fun planCode(plan: PlanType): String = when (plan) {
 }
 
 private fun planLabel(plan: PlanType): String = "${planName(plan)} (${planCode(plan)})"
+
+private fun planZone(plan: PlanType): String = when (plan) {
+    PlanType.BULAAL, PlanType.TANAAD_ZONE_1 -> "Zone 1"
+    PlanType.BULAAL_LITE, PlanType.TANAAD_ZONE_2 -> "Zone 2"
+}
 
 private fun formatMoney(amount: Double): String {
     val body = if (amount % 1.0 == 0.0) {

@@ -1,6 +1,6 @@
 # casri data amtel — README
 
-Offline Android auto-recharge app for Amtel. It watches incoming mobile-money SMS and recharges customers automatically.
+Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used only for optional features such as manually checking GitHub Releases; future data synchronization will also require internet when implemented.
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ Release builds run R8 and require a signing config.
 
 ## GitHub updates
 
-Settings can check the latest release at `https://github.com/imabdram/casri-data-amtel/releases/latest`. Publish the signed release APK as an asset on the GitHub Release; the filename must end in `.apk`. The user starts the check manually, and the APK opens in the system browser for download.
+Settings can check the latest published release at `https://github.com/imabdram/casri-data-amtel/releases/latest`. To make the button offer an update, publish a normal GitHub Release with a numeric tag newer than the installed app version (for example, `v1.1.0` for app version `1.1.0`) and attach the APK built with the configured release key as an asset whose filename ends in `.apk`. The user starts the check manually, and the APK opens in the system browser for download. See [the release upload and verification plan](docs/future-updates/GITHUB_RELEASES.md) for the full checklist and troubleshooting.
 
 ## Install
 

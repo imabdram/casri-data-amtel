@@ -25,9 +25,9 @@ $model = (& $adb -s $id shell getprop ro.product.model).Trim()
 $android = (& $adb -s $id shell getprop ro.build.version.release).Trim()
 $storage = (& $adb -s $id shell df -h /data | Select-Object -Last 1).ToString().Trim()
 Write-Host "Device: PASS ($model, Android $android, ID $id)"
-$installed = (& $adb -s $id shell pm path com.amtel.autorecharge 2>$null)
+$installed = (& $adb -s $id shell pm path com.casridata.amtel 2>$null)
 Write-Host "Application installed: $(if ($installed) { 'PASS' } else { 'FAIL' })"
-$permissions = @(& $adb -s $id shell dumpsys package com.amtel.autorecharge 2>$null | Select-String 'android.permission.(RECEIVE_SMS|READ_SMS|CALL_PHONE|READ_PHONE_STATE|POST_NOTIFICATIONS)')
+$permissions = @(& $adb -s $id shell dumpsys package com.casridata.amtel 2>$null | Select-String 'android.permission.(RECEIVE_SMS|READ_SMS|CALL_PHONE|READ_PHONE_STATE|POST_NOTIFICATIONS)')
 Write-Host "Required permission state: $(if ($permissions.Count) { 'REVIEW (no permissions changed)' } else { 'UNAVAILABLE' })"
 Write-Host "Storage: $storage"
 Write-Host 'Physical device test result: PREFLIGHT COMPLETE; review permission state before testing.'

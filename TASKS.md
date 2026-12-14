@@ -33,7 +33,7 @@
 - [x] Add UI/instrumentation coverage for the primary navigation flow
 - [x] Implement approved performance data-access and state-flow optimizations without changing transaction validation or duplicate protection
 - [ ] Manual end-to-end verification on a physical device (requires human approval and non-production test recharge data)
-- [ ] Polish overlay layout and UI edge cases
+- [x] Polish recharge overlay: rounded card, customer/Amtel/amount/plan context, large countdown, prominent Cancel
 - [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
 - [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
 - [x] Add user-triggered GitHub Release update checking and APK download link in Settings
@@ -53,3 +53,4 @@
 - [x] Windows PowerShell development automation toolkit under `dev-tools/`
 - [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`
 - [x] Feature-development workflow under `docs/features/`
+- [x] Added a planning-only `docs/future-updates/` folder for later Neon/PostgreSQL synchronization; no network code was added

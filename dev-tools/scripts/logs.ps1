@@ -8,7 +8,7 @@ $adb = if (Test-Path (Join-Path $sdk 'platform-tools\adb.exe')) { Join-Path $sdk
 if (-not $adb) { throw 'adb is not available.' }
 $suffix = if ($DeviceId) { "-$DeviceId" } else { '' }
 $file = Join-Path $resultDir ("logcat-{0}{1}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $suffix)
-$raw = & $adb $(if ($DeviceId) { @('-s', $DeviceId) }) logcat -d -v threadtime 'com.amtel.autorecharge:V' '*:S'
+$raw = & $adb $(if ($DeviceId) { @('-s', $DeviceId) }) logcat -d -v threadtime 'com.casridata.amtel:V' '*:S'
 $redacted = $raw | ForEach-Object { $_ -replace '(?i)(sms|message|body|pin|ussd|password|token|secret)([=:]\s*)[^\s,;]+', '$1$2[REDACTED]' -replace '\b\d{6,}\b', '[REDACTED_NUMBER]' }
 $redacted | Set-Content -Path $file -Encoding UTF8
 Write-Host "Application logcat saved to $file"

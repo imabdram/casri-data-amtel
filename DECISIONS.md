@@ -3,8 +3,8 @@
 ## 1. App Name
 The app is branded **casri data amtel** in lowercase everywhere (manifest, strings, UI titles) per explicit user request.
 
-## 2. Offline-Only Distribution (superseded)
-The app was originally designed as 100% offline. This was superseded by Decision 18: update checks are allowed only when explicitly started by the user from Settings.
+## 2. Offline Core Operation
+Core app workflows must work without an internet connection. SMS parsing, local customer/payment matching, local data storage, and sending bundles through the device's supported SIM/USSD service must not depend on internet access. Internet is required only for explicitly requested online features such as GitHub update checks and, when approved and implemented, optional account/data synchronization. Loss of internet must not block core workflows. These online features must not make the app dependent on a server for normal operation.
 
 ## 3. Versioning
 `versionCode` and `versionName` live in `versions.gradle.kts` and are read into `defaultConfig`. This gives one place to bump versions for releases.
@@ -48,7 +48,7 @@ Unmatched Amtel `913` confirmations are stored as external recharge events. A la
 
 ## 15. Future Sync Boundary
 
-Room remains the offline source of truth. A future Neon/PostgreSQL service may synchronize append-only events through an outbox, but no network dependency, remote-triggered USSD, PIN sync, or raw SMS upload is allowed without separate privacy and security approval.
+Room remains the offline source of truth. A future Neon/PostgreSQL service may synchronize data through an outbox. Ordinary sync events must never trigger USSD. The only planned remote recharge request source is the authenticated casri data amtel management website through its trusted backend command path; the phone must validate each request and require local confirmation before USSD. Requests from any other source are rejected. PIN sync and raw SMS upload remain disallowed by default, subject to separate privacy and security approval.
 
 ## 16. Performance Data Access
 
@@ -59,5 +59,5 @@ The primary bottom navigation is Dashboard, Customers, Transactions, and Setting
 
 ## Decision 18: User-triggered GitHub updates
 
-The Settings screen may check the latest GitHub Release only after the user taps **Check for updates**. The app opens the selected APK asset in the system browser for download; it does not silently download or install updates, and it does not check in the background.
+The Settings screen may check the latest GitHub Release only after the user taps **Check for updates** and an internet connection is available. The app opens the selected APK asset in the system browser for download; it does not silently download or install updates, and it does not check in the background. An unavailable internet connection must not affect core offline operation.
 

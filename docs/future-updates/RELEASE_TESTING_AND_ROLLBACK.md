@@ -1,0 +1,26 @@
+# Release testing and rollback
+
+Status: **Future planning — release safety process can be strengthened**
+
+## Goal
+
+Catch installation, migration, and critical-workflow problems before publishing an APK, and provide a clear response if a published release causes trouble.
+
+## Pre-release checks
+
+- Build the release APK using the real release signing key and verify its signature and package/version metadata.
+- Run unit tests and relevant instrumented tests using simulated SMS and payment data only.
+- Install over the previous public version and verify local data survives the update.
+- Exercise SMS parsing, customer matching, transaction history, backup/restore, and safe recharge confirmation without sending a real transaction.
+- Test the update-check flow against a draft/staging release process where possible, then verify the final public release asset.
+- Record the tested commit, version, APK checksum, test results, and known limitations in release notes or a release record.
+
+## Incident and rollback response
+
+- Define who can pause or remove a problematic release and how users are notified.
+- Keep previous signed APKs and release notes available for diagnosis; Android downgrades may not be safe or allowed, so prefer publishing a corrected higher version.
+- Define a recovery procedure for data migration issues, including backups and a fix-forward migration plan.
+- Never replace a release asset with a different APK under the same version/tag without an explicit policy; preserve traceability.
+- Keep signing keys and credentials out of source control and restrict access to release permissions.
+
+Automate repeatable checks only after the repository's CI permissions and secret handling are approved. Keep all test transactions simulated.

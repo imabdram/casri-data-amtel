@@ -20,7 +20,7 @@ class NavigationBenchmark {
 
     @Test
     fun bottomNavigationTabs() = benchmarkRule.measureRepeated(
-        packageName = "com.amtel.autorecharge",
+        packageName = "com.casridata.amtel",
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Partial(),
         iterations = 5,
@@ -42,7 +42,7 @@ class NavigationBenchmark {
 
     @Test
     fun dashboardToTransactionHistory() = benchmarkRule.measureRepeated(
-        packageName = "com.amtel.autorecharge",
+        packageName = "com.casridata.amtel",
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Partial(),
         iterations = 5,

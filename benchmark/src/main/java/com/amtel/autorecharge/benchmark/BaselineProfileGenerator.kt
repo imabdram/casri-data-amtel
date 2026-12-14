@@ -16,7 +16,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun generate() = baselineProfileRule.collect(
-        packageName = "com.amtel.autorecharge",
+        packageName = "com.casridata.amtel",
         maxIterations = 5,
         stableIterations = 2
     ) {

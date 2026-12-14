@@ -2,6 +2,12 @@
 
 # Unreleased
 
+- Changed the application ID to `com.casridata.amtel` (the internal source package stays `com.amtel.autorecharge`) and recolored the launcher icon from purple to red.
+
+- Redesigned the Add Customer plan selection into two grouped, compact selectable cards — Zone 2 (Bulaal Lite `*919#`, Tanaad Zone 2 `*970#`) first, then Zone 1 (Bulaal `*918#`, Tanaad Zone 1 `*914#`) — with a live "Selected plan" preview that updates as the user changes selection. Whole-card taps work and the default plan is unchanged.
+
+- Polished the recharge countdown overlay: a rounded, teal-bordered card now shows the customer name, Amtel number, amount, plan, and USSD code with a large readable countdown and a prominent full-width `Cancel recharge` action. The overlay still honors the cancel broadcast and stays draggable.
+
 - Reorganized Settings into clear, non-technical sections: SIM Card, App Permissions, Recharge Automation, Advanced SMS Configuration (collapsed), Data Backup, Appearance (collapsed), Background Operation, and App Information.
 - Replaced raw Android permission names (`RECEIVE_SMS`, `READ_PHONE_STATE`, …) with friendly rows (`Receive SMS`, `Read SMS`, `Make phone calls`, `Read phone status`, `Notifications`) that explain what each permission does and why it is needed.
 - Permission rows now show three real states — `Allowed` (green check), `Not allowed` (amber), and `Action required` (red, when permanently denied) — with an overall summary and an `Enable Required Permissions` action. Denied permissions offer `Allow`, while permanently denied permissions offer `Open settings`.

@@ -23,7 +23,7 @@
 
 ## Non-Functional
 
-1. 100% offline operation.
+1. Core workflows must work 100% offline: SMS parsing, customer/payment matching, local data access, and sending bundles through the device's supported SIM/USSD service must not require internet. Internet is needed only for optional online features such as user-triggered GitHub update checks and future approved data synchronization. If internet is unavailable, core workflows continue to work.
 2. Room database with indexed queries and Flow-based UI updates.
 3. Sequential USSD execution with configurable delay (default 6s).
 4. Min SDK 26, Target/Compile SDK 35.

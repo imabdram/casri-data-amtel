@@ -1,6 +1,6 @@
 param()
 $ErrorActionPreference = 'Stop'
-$package = 'com.amtel.autorecharge'
+$package = 'com.casridata.amtel'
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = if (Test-Path (Join-Path $sdk 'platform-tools\adb.exe')) { Join-Path $sdk 'platform-tools\adb.exe' } else { (Get-Command adb -ErrorAction SilentlyContinue).Source }
 if (-not $adb) { throw 'adb is not available.' }

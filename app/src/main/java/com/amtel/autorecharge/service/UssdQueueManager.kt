@@ -13,6 +13,7 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.domain.model.RechargeRequest
+import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.notification.NotificationHelper
@@ -207,10 +208,13 @@ class UssdQueueManager @Inject constructor(
         )
 
         RechargeOverlayService.start(
-            context,
-            "${request.customerName} · ${request.payingNumber}",
-            request.ussdCode,
-            durationMs.toInt()
+            context = context,
+            customerName = request.customerName,
+            rechargeNumber = request.rechargeNumber,
+            amount = request.amount,
+            planLabel = request.plan.displayLabel(),
+            ussdCode = request.ussdCode,
+            durationMs = durationMs.toInt()
         )
 
         continuation.invokeOnCancellation {
@@ -254,4 +258,11 @@ class UssdQueueManager @Inject constructor(
         private const val CONFIRMATION_TIMEOUT_MS = 60_000L
         private const val OVERLAY_COUNTDOWN_MS = 5_000L
     }
+}
+
+private fun PlanType.displayLabel(): String = when (this) {
+    PlanType.BULAAL -> "Bulaal"
+    PlanType.BULAAL_LITE -> "Bulaal Lite"
+    PlanType.TANAAD_ZONE_1 -> "Tanaad Zone 1"
+    PlanType.TANAAD_ZONE_2 -> "Tanaad Zone 2"
 }

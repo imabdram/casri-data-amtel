@@ -19,7 +19,7 @@ class StartupBenchmark {
 
     @Test
     fun coldStartup() = benchmarkRule.measureRepeated(
-        packageName = "com.amtel.autorecharge",
+        packageName = "com.casridata.amtel",
         metrics = listOf(StartupTimingMetric()),
         compilationMode = CompilationMode.Partial(),
         iterations = 5,
