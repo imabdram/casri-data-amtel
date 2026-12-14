@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Added a Settings toggle under Background Operation to show or hide the pre-recharge countdown overlay (default: on). Turning it off sends recharges immediately without the cancel step.
+
 - Fixed backup import so it no longer creates duplicate customers: a customer whose paying or recharge number already exists is skipped during import. Added `BackupRepositoryImplTest` (3 cases) to cover skip-existing and add-new behavior.
 - Added a confirmation dialog before ignoring a number in Unknown Payments (explains the effect and can be undone in Customers → Ignored).
 

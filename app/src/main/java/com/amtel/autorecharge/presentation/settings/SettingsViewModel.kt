@@ -71,6 +71,9 @@ class SettingsViewModel @Inject constructor(
         settings.lastBackupAt
             .onEach { _state.value = _state.value.copy(lastBackupAt = it) }
             .launchIn(viewModelScope)
+        settings.overlayEnabled
+            .onEach { _state.value = _state.value.copy(overlayEnabled = it) }
+            .launchIn(viewModelScope)
         _state.value = _state.value.copy(
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE
@@ -170,6 +173,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
 
+    fun setOverlayEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setOverlayEnabled(enabled) }
+    }
+
     private fun scheduleWrite(key: String, write: suspend () -> Unit) {
         pendingWrites[key]?.cancel()
         pendingWrites[key] = viewModelScope.launch {
@@ -233,6 +240,7 @@ class SettingsViewModel @Inject constructor(
         val versionCode: Int = 0,
         val lastSavedAt: Long? = null,
         val lastBackupAt: Long? = null,
+        val overlayEnabled: Boolean = true,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null

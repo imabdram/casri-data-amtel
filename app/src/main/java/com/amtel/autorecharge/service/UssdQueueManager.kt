@@ -86,8 +86,9 @@ class UssdQueueManager @Inject constructor(
 
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
+        val overlayEnabled = settings.overlayEnabled.first()
 
-        if (showOverlayAndAwaitCancel(request, OVERLAY_COUNTDOWN_MS)) {
+        if (overlayEnabled && showOverlayAndAwaitCancel(request, OVERLAY_COUNTDOWN_MS)) {
             transactionRepository.updateStatus(
                 request.transactionId,
                 TransactionStatus.DISMISSED,

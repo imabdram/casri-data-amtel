@@ -62,6 +62,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -273,6 +274,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
                 BackgroundOperationSection(
                     state = state,
+                    onOverlayEnabledChange = viewModel::setOverlayEnabled,
                     onOpenOverlaySettings = ::openOverlaySettings,
                     onOpenBatterySettings = ::openBatterySettings
                 )
@@ -800,6 +802,7 @@ private fun AppearanceSection(
 @Composable
 private fun BackgroundOperationSection(
     state: SettingsViewModel.SettingsState,
+    onOverlayEnabledChange: (Boolean) -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenBatterySettings: () -> Unit
 ) {
@@ -815,6 +818,26 @@ private fun BackgroundOperationSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Compact),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Recharge countdown overlay",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = "Shows a 5-second cancel window before each recharge. Turn off to send recharges immediately.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = state.overlayEnabled, onCheckedChange = onOverlayEnabledChange)
         }
 
         HorizontalDivider(

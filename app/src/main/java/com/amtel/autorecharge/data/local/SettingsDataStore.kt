@@ -38,6 +38,7 @@ class SettingsDataStore @Inject constructor(
         val EVC_SENDERS = stringPreferencesKey("cdar_evc_senders")
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
+        val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
     }
 
     val masterSwitch: Flow<Boolean> = dataStore.data
@@ -77,6 +78,9 @@ class SettingsDataStore @Inject constructor(
 
     val lastBackupAt: Flow<Long?> = dataStore.data
         .map { it[Keys.LAST_BACKUP_AT] }
+
+    val overlayEnabled: Flow<Boolean> = dataStore.data
+        .map { it[Keys.OVERLAY_ENABLED] ?: true }
 
     suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
@@ -124,6 +128,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setLastBackupAt(time: Long) {
         dataStore.edit { it[Keys.LAST_BACKUP_AT] = time }
+    }
+
+    suspend fun setOverlayEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.OVERLAY_ENABLED] = enabled }
     }
 
     private fun parseSenderList(saved: String?, default: List<String>): List<String> {
