@@ -22,6 +22,12 @@
 - [x] Compose UI: theme, four-tab navigation, Dashboard, Customers, Transactions, Settings, plus Automation and Unknown Payments screens
 - [x] Add Customer redesign: focused scrollable full-screen form, neutral number labels, optional second payment number, Save-only default, explicit recharge confirmation, UI tests
 - [x] Settings redesign: grouped SIM/permissions/automation/SMS/backup/appearance/background sections, friendly permission names with granted/denied/permanently-denied states, collapsible advanced sections, real Android permission checks
+- [x] Full Material 3 visual redesign: design system (teal palette, typography, shapes, spacing, shared components), Dashboard, Customers, Transactions, Unknown Payments, Automation, and bottom navigation with light/dark/system themes
+- [x] Add Customer plan selection grouped into Zone 2 (first) and Zone 1 with a live selected-plan preview
+- [x] Package renamed to `com.casridata.amtel`; launcher icon recolored red
+- [x] Release keystore (alias `casri`) configured and `v1.0.0` GitHub release with the signed APK published
+- [x] Backup import deduped so it never creates duplicate customers; added `BackupRepositoryImplTest` (3 cases)
+- [x] Unknown Payments "Ignore" now requires confirmation
 
 ## In Progress
 
@@ -44,8 +50,8 @@
 
 - [x] `./gradlew testDebugUnitTest` — 22 tests pass (PhoneNormalizer, UssdFormatter, SAHAL/MYCASH/EVC/913 parsers)
 - [x] `./gradlew assembleDebug` — APK builds successfully
-- [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds (debug-signing fallback until keystore is configured)
-- [x] `./gradlew :app:connectedDebugAndroidTest` — 10 tests pass on SM-M135FU (Android 14), including 7 new `AddCustomerFormTest` cases
+- [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds and is signed with the release keystore (alias `casri`)
+- [x] `./gradlew :app:connectedDebugAndroidTest` — 13 tests pass on SM-M135FU (Android 14), including 7 `AddCustomerFormTest` and 3 `BackupRepositoryImplTest` cases
 - [x] Manual Samsung SM-M135FU check of the customer form with the keyboard open and the recharge confirmation step (simulated data only, nothing sent)
 
 ## Development tooling
@@ -53,4 +59,4 @@
 - [x] Windows PowerShell development automation toolkit under `dev-tools/`
 - [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`
 - [x] Feature-development workflow under `docs/features/`
-- [x] Added a planning-only `docs/future-updates/` folder for later Neon/PostgreSQL synchronization; no network code was added
+- [x] Added a planning-only `docs/future-updates/` folder (sync, accounts, releases, VIP, bug-fixing plan, performance, database, etc.); these are design documents

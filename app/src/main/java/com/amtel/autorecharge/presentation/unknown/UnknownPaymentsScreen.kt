@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var selectedPayment by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
+    var ignoreCandidate by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -102,7 +104,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                             payment = payment,
                             onAddCustomer = { selectedPayment = payment },
                             onDismiss = { viewModel.dismiss(payment) },
-                            onIgnore = { viewModel.ignore(payment) }
+                            onIgnore = { ignoreCandidate = payment }
                         )
                     }
                 }
@@ -122,6 +124,30 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                 viewModel.addCustomer(payment, name, rechargeNumber, plan, rechargeNow) {
                     selectedPayment = null
                 }
+            }
+        )
+    }
+
+    ignoreCandidate?.let { payment ->
+        AlertDialog(
+            onDismissRequest = { ignoreCandidate = null },
+            title = { Text("Ignore this number?") },
+            text = {
+                Text(
+                    "Payments from ${payment.payingNumber} will be ignored and no longer matched to " +
+                        "a customer. You can undo this later in Customers → Ignored."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.ignore(payment)
+                        ignoreCandidate = null
+                    }
+                ) { Text("Ignore", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { ignoreCandidate = null }) { Text("Cancel") }
             }
         )
     }

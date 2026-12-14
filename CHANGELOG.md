@@ -2,6 +2,9 @@
 
 # Unreleased
 
+- Fixed backup import so it no longer creates duplicate customers: a customer whose paying or recharge number already exists is skipped during import. Added `BackupRepositoryImplTest` (3 cases) to cover skip-existing and add-new behavior.
+- Added a confirmation dialog before ignoring a number in Unknown Payments (explains the effect and can be undone in Customers → Ignored).
+
 - Changed the application ID to `com.casridata.amtel` (the internal source package stays `com.amtel.autorecharge`) and recolored the launcher icon from purple to red.
 
 - Redesigned the Add Customer plan selection into two grouped, compact selectable cards — Zone 2 (Bulaal Lite `*919#`, Tanaad Zone 2 `*970#`) first, then Zone 1 (Bulaal `*918#`, Tanaad Zone 1 `*914#`) — with a live "Selected plan" preview that updates as the user changes selection. Whole-card taps work and the default plan is unchanged.

@@ -14,6 +14,7 @@ Common commands:
 .\dev-tools\scripts\full-device-check.ps1
 .\dev-tools\scripts\install-usb.ps1
 .\dev-tools\scripts\install-release-usb.ps1
+.\dev-tools\scripts\publish-github-release.ps1
 .\dev-tools\scripts\device-info.ps1
 .\dev-tools\scripts\logs.ps1
 .\dev-tools\scripts\backup.ps1
@@ -24,6 +25,8 @@ Common commands:
 `install-usb.ps1` uses `adb install -r` and never uninstalls or clears data. `clear-logcat.ps1` requires confirmation. Logs are sanitized and saved locally under `dev-tools/test-results/`; nothing is uploaded. See `testing/` for the test plan, cases, schedule, and bug template.
 
 `install-release-usb.ps1` builds `assembleRelease` when the release APK is missing or out of date, then installs `app-release.apk` with `adb install -r`. Use `-ForceBuild` to rebuild it. It preserves application data and never uninstalls the app.
+
+`publish-github-release.ps1` automatically increments the version before each release (patch by default: `1.0.0` to `1.0.1`), increments `versionCode`, builds a fresh release APK, verifies its signature, and creates a published GitHub Release with the matching tag and APK asset. Use `-BumpType Minor` or `-BumpType Major` for larger version changes. Before first use, configure the real release signing values through Gradle properties or environment variables and authenticate GitHub CLI with `gh auth login`. It refuses debug-signed APKs and refuses to replace an existing APK asset. Use `-GenerateNotes` to ask GitHub to generate release notes. Review the generated release notes and release page after publishing.
 
 `git-save.ps1 -Push` stages and commits after confirmation, then requires a separate explicit `PUSH` confirmation before pushing to the selected remote and branch. It never force-pushes.
 

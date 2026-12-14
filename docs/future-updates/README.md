@@ -7,6 +7,7 @@ The first planned area is optional synchronization with a Neon-hosted PostgreSQL
 ## Planned work
 
 - [Neon/PostgreSQL synchronization](NEON_POSTGRESQL_SYNC.md)
+- [Database schema and rollout plan](DATABASE_PLAN.md)
 - [GitHub Releases and update distribution](GITHUB_RELEASES.md)
 - [Accounts and sign-in](ACCOUNTS_AND_SIGN_IN.md)
 - [Privacy, retention, and data deletion](PRIVACY_AND_DATA_DELETION.md)
@@ -16,6 +17,8 @@ The first planned area is optional synchronization with a Neon-hosted PostgreSQL
 - [Release testing and rollback](RELEASE_TESTING_AND_ROLLBACK.md)
 - [VIP discount administration](VIP_DISCOUNT_ADMINISTRATION.md)
 - [Remote management website](REMOTE_MANAGEMENT_WEBSITE.md)
+- [App speed and interface responsiveness](APP_PERFORMANCE_PLAN.md)
+- [App bug-fixing and reliability](BUG_FIXING_PLAN.md)
 
 ## Not being changed now
 

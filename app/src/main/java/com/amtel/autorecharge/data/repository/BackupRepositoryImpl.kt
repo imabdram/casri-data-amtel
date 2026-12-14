@@ -68,14 +68,24 @@ class BackupRepositoryImpl @Inject constructor(
             val text = context.contentResolver.openInputStream(uri)?.use {
                 it.readBytes().decodeToString()
             } ?: throw IllegalStateException("Could not open input stream")
+            importFromJson(text)
+        }
+    }
 
-            val data = json.decodeFromString(BackupData.serializer(), text)
-            if (data.version > CURRENT_BACKUP_VERSION) {
-                throw IllegalStateException("Backup version ${data.version} is not supported")
-            }
+    /**
+     * Imports a backup payload. A customer whose paying or recharge number already belongs to an
+     * existing customer is skipped so an import can never create a duplicate customer.
+     * Public for regression tests.
+     */
+    suspend fun importFromJson(text: String): Int {
+        val data = json.decodeFromString(BackupData.serializer(), text)
+        if (data.version > CURRENT_BACKUP_VERSION) {
+            throw IllegalStateException("Backup version ${data.version} is not supported")
+        }
 
-            var count = 0
-            data.customers.forEach { customer ->
+        var count = 0
+        data.customers.forEach { customer ->
+            if (!hasExistingNumber(customer)) {
                 customerDao.insert(
                     CustomerEntity(
                         id = 0,
@@ -90,18 +100,27 @@ class BackupRepositoryImpl @Inject constructor(
                 )
                 count++
             }
-            data.ignoredNumbers.forEach { ignored ->
-                ignoredNumberDao.insert(
-                    IgnoredNumberEntity(
-                        normalizedNumber = ignored.normalizedNumber,
-                        senderName = ignored.senderName,
-                        ignoredAt = ignored.ignoredAt
-                    )
-                )
-                count++
-            }
-            count
         }
+        data.ignoredNumbers.forEach { ignored ->
+            ignoredNumberDao.insert(
+                IgnoredNumberEntity(
+                    normalizedNumber = ignored.normalizedNumber,
+                    senderName = ignored.senderName,
+                    ignoredAt = ignored.ignoredAt
+                )
+            )
+            count++
+        }
+        return count
+    }
+
+    private suspend fun hasExistingNumber(customer: BackupCustomer): Boolean {
+        val numbers = listOfNotNull(
+            customer.payingNumber.takeIf { it.isNotBlank() },
+            customer.payingNumber2?.takeIf { it.isNotBlank() },
+            customer.rechargeNumber.takeIf { it.isNotBlank() }
+        )
+        return numbers.any { customerDao.findByNumber(it) != null }
     }
 
     companion object {

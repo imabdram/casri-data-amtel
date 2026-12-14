@@ -37,6 +37,8 @@ Never publish a debug-signed APK for normal users. The debug-signing fallback ex
 
 ## Release checklist
 
+The project helper at `dev-tools/scripts/publish-github-release.ps1` automatically increments the patch version and Android `versionCode` before each publishing run, then builds, verifies the signature, and uploads the APK to the matching GitHub Release. Use `-BumpType Minor` or `-BumpType Major` when appropriate. It requires GitHub CLI authentication and the real release keystore, and refuses to overwrite an existing APK asset. Review the release notes and page after it completes. Ordinary local builds do not change version numbers.
+
 1. Update the version in `versions.gradle.kts`.
 2. Update `CHANGELOG.md` with the user-visible changes.
 3. Run the required unit tests and release build.
