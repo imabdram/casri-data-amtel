@@ -2,8 +2,9 @@
 
 # Unreleased
 
+- MYCASH parsing accepts merchant payment messages with the `ganacsade` label and colon-formatted balance text.
 - Payer number validation now accepts `071xxxxxxx` and `71xxxxxxx` for primary and optional secondary payment numbers.
-- Adjusted the Add Customer dialog to reserve Android navigation-bar space so its Save action stays above the system navbar.
+- Adjusted the Add Customer dialog to reserve Android navigation-bar space and sit slightly higher so its Save action stays clear of the system navbar.
 - Automatic recharge is enabled by default on first launch; saved user choices continue to take precedence.
 - Changed the app's visual brand from teal to a warm crimson/red palette across light and dark themes, customer avatars, launcher icon, and recharge overlay styling. Success and warning colors remain semantically distinct.
 - Resized the shared Add Customer form into a centered card at 90% of usable height (max width 560dp); the fixed action bars now apply navigation/tappable-system insets directly, while the dialog resizes for the keyboard.

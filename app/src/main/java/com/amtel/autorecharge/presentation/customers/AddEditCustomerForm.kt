@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -130,6 +131,7 @@ fun AddEditCustomerForm(
                 modifier = Modifier
                     .fillMaxWidth(0.96f)
                     .fillMaxHeight(0.9f)
+                    .offset(y = (-24).dp)
                     .widthIn(max = 560.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.background

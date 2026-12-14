@@ -47,12 +47,15 @@ class MyCashSmsParser : SmsParser {
     }
 
     private fun extractName(body: String): String? {
-        val regex = Regex("""ka\s*heshay\s+([A-Za-z\s]+?)(?:\s+[+]?[0-9]|\s+Tariikhda)""")
+        val regex = Regex(
+            """ka\s*heshay\s+(?:ganacsade\s+)?([A-Za-z\s]+?)(?:\s+[+]?[0-9]|\s+Tariikhda)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.trim()
     }
 
     private fun extractBalance(body: String): Double? {
-        val regex = Regex("""Haraagaagu\s+waa\s+USD\s*([0-9]+(?:\.[0-9]+)?)""")
+        val regex = Regex("""Haraagaagu\s*:?\s*waa\s+USD\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 

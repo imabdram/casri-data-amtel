@@ -44,6 +44,15 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 
 **Duplicate key:** `MYCASH_<normNumber>_<amount>_<dateTimeString>_<balance>`.
 
+### Merchant payment variant
+```
+-MYCASH- USD <amount> ka heshay ganacsade <MERCHANT NAME> +<payer number> Tariikhda: On <date> at <time> Haraagaagu:waa USD<balance>.
+```
+- The merchant variant uses the same `MYCASH` parser and payment handling as the standard message.
+- `ganacsade` is a merchant label and is omitted from the parsed payer name; the merchant name follows it.
+- The balance parser accepts both `Haraagaagu waa USD...` and `Haraagaagu:waa USD...` punctuation.
+- The amount, payer number, date/time, and balance feed the existing MYCASH duplicate key.
+
 ## EVC (`192` / `EVCPlus`)
 
 ### Sample

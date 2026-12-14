@@ -33,8 +33,9 @@
 
 ## In Progress
 
+- [ ] Support the MYCASH merchant message variant with `ganacsade` and `Haraagaagu:waa`; parser and format docs updated, tests not run.
 - [ ] Accept `071` / `71` prefixes for primary and secondary payer numbers; implementation and docs updated, tests not run.
-- [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog now reserves navigation/tappable insets.
+- [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog reserves navigation/tappable insets and is offset upward by 24dp.
 - [ ] Set Automatic Recharge's first-run default to on while preserving saved user choices; implementation builds, behavior-level verification is pending.
 - [x] Add Room migration test(s), including the v4-to-v5 index migration
 - [x] Run Phase 1 performance benchmarks on the physical Samsung SM-M135FU (suite passes; before/after comparison still needs a pre-optimization capture)
