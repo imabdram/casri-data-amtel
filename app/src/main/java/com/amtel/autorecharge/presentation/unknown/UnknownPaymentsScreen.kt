@@ -103,6 +103,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
             bundles = state.bundles,
             saveError = saveError,
             onCheckPaymentNumberDuplicate = viewModel::isPaymentNumberDuplicate,
+            onCheckAmtelNumberDuplicate = viewModel::isAmtelNumberDuplicate,
             initialName = payment.senderName,
             initialPaymentNumber = payment.payingNumber,
             onDismiss = {
@@ -173,7 +174,7 @@ private fun UnknownPaymentCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = formatDateTime(payment.timestamp),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
@@ -184,7 +185,7 @@ private fun UnknownPaymentCard(
                 )
                 Text(
                     text = payment.payingNumber,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

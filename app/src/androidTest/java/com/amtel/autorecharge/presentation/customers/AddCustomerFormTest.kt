@@ -44,7 +44,8 @@ class AddCustomerFormTest {
         customer: CustomerEntity? = null,
         onSave: (CustomerEntity) -> Unit = {},
         onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> },
-        onCheckPaymentNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false }
+        onCheckPaymentNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false },
+        onCheckAmtelNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false }
     ) {
         composeRule.setContent {
             CasriDataAmtelTheme {
@@ -52,6 +53,7 @@ class AddCustomerFormTest {
                     customer = customer,
                     bundles = sampleBundles,
                     onCheckPaymentNumberDuplicate = onCheckPaymentNumberDuplicate,
+                    onCheckAmtelNumberDuplicate = onCheckAmtelNumberDuplicate,
                     onDismiss = {},
                     onSave = onSave,
                     onSaveAndSend = onSaveAndSend
@@ -181,6 +183,24 @@ class AddCustomerFormTest {
         composeRule.onNodeWithTag(CustomerFormTags.PAYMENT_NUMBER)
             .performScrollTo()
             .performTextInput("612345678")
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(
+                "This number is already in use. Enter a different number."
+            ).fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText("This number is already in use. Enter a different number.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun duplicateExistingAmtelNumberShowsInlineError() {
+        showForm(onCheckAmtelNumberDuplicate = { _, _ -> true })
+
+        composeRule.onNodeWithTag(CustomerFormTags.RECHARGE_NUMBER)
+            .performScrollTo()
+            .performTextInput("0711234567")
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(

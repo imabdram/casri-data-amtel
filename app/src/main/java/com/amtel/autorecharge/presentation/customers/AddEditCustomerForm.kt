@@ -96,6 +96,7 @@ fun AddEditCustomerForm(
     bundles: List<BundleEntity> = emptyList(),
     saveError: String? = null,
     onCheckPaymentNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false },
+    onCheckAmtelNumberDuplicate: suspend (String, Long) -> Boolean = { _, _ -> false },
     onDismiss: () -> Unit,
     onSave: (CustomerEntity) -> Unit,
     onSaveAndSend: (CustomerEntity, Double) -> Unit = { _, _ -> },
@@ -116,9 +117,21 @@ fun AddEditCustomerForm(
             false
         }
     }
+    LaunchedEffect(state.rechargeNumber, state.rechargeTouched, customer?.id) {
+        state.amtelNumberAlreadyUsed = if (
+            state.rechargeTouched &&
+            CustomerNumberRules.rechargeNumberError(state.rechargeNumber) == null
+        ) {
+            onCheckAmtelNumberDuplicate(state.rechargeNumber, customer?.id ?: 0L)
+        } else {
+            false
+        }
+    }
 
     val paymentNumberDuplicate =
         state.paymentNumberAlreadyUsed || state.paymentNumberDuplicateInForm
+    val amtelNumberDuplicate =
+        state.amtelNumberAlreadyUsed || state.amtelNumberDuplicateInForm
 
     val planBundles = remember(bundles, state.plan) {
         bundles.filter { it.plan == state.plan && it.isEnabled }.sortedBy { it.amount }
@@ -158,6 +171,7 @@ fun AddEditCustomerForm(
                             isEditing = isEditing,
                             planBundles = planBundles,
                             paymentNumberDuplicate = paymentNumberDuplicate,
+                            amtelNumberDuplicate = amtelNumberDuplicate,
                             saveError = saveError,
                             scrollAreaModifier = Modifier.weight(1f),
                             onDismiss = onDismiss,
@@ -185,6 +199,7 @@ private fun CustomerFormContent(
     isEditing: Boolean,
     planBundles: List<BundleEntity>,
     paymentNumberDuplicate: Boolean,
+    amtelNumberDuplicate: Boolean,
     saveError: String?,
     scrollAreaModifier: Modifier,
     onDismiss: () -> Unit,
@@ -305,7 +320,17 @@ private fun CustomerFormContent(
             },
             modifier = Modifier.fillMaxWidth().testTag(CustomerFormTags.RECHARGE_NUMBER),
             label = { Text("Amtel recharge number *") },
-            isError = state.rechargeNumberError != null,
+            supportingText = {
+                Text(
+                    state.rechargeNumberError
+                        ?: if (amtelNumberDuplicate) {
+                            "This number is already in use. Enter a different number."
+                        } else {
+                            "The Amtel number that receives the data bundle."
+                        }
+                )
+            },
+            isError = state.rechargeNumberError != null || amtelNumberDuplicate,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
@@ -737,6 +762,7 @@ private class CustomerFormState(
     var paymentNumberAlreadyUsed by mutableStateOf(false)
     var secondPaymentTouched by mutableStateOf(false)
     var rechargeTouched by mutableStateOf(false)
+    var amtelNumberAlreadyUsed by mutableStateOf(false)
 
     fun selectPlan(next: PlanType) {
         if (next == plan) return
@@ -796,6 +822,23 @@ private class CustomerFormState(
                 (normalizedRecharge.isNotEmpty() && normalizedRecharge == payment)
         }
 
+    val amtelNumberDuplicateInForm: Boolean
+        get() {
+            val amtelNumber = PhoneNormalizer.normalize(rechargeNumber)
+            if (amtelNumber.isEmpty()) return false
+            val normalizedPaymentNumber = PhoneNormalizer.normalize(paymentNumber)
+            val duplicateOfPayment = normalizedPaymentNumber.isNotEmpty() &&
+                normalizedPaymentNumber == amtelNumber
+            val normalizedSecondPaymentNumber = if (addSecondPaymentNumber) {
+                PhoneNormalizer.normalize(secondPaymentNumber)
+            } else {
+                ""
+            }
+            return duplicateOfPayment ||
+                (normalizedSecondPaymentNumber.isNotEmpty() &&
+                    normalizedSecondPaymentNumber == amtelNumber)
+        }
+
     val isMissingRequiredValue: Boolean
         get() = name.isBlank() ||
             PhoneNormalizer.normalize(paymentNumber).isEmpty() ||
@@ -810,7 +853,9 @@ private class CustomerFormState(
             CustomerNumberRules.rechargeNumberError(rechargeNumber) == null &&
             plan != null &&
             !paymentNumberAlreadyUsed &&
+            !amtelNumberAlreadyUsed &&
             !paymentNumberDuplicateInForm &&
+            !amtelNumberDuplicateInForm &&
             (!addSecondPaymentNumber || secondPaymentNumber.isBlank() ||
                 CustomerNumberRules.paymentNumberError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)

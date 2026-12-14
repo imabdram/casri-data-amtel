@@ -2,7 +2,7 @@
 
 # Unreleased
 
-- Duplicate payment numbers now show an inline warning while entering the number in the Add Customer form.
+- Duplicate payment and Amtel numbers now show an inline warning while entering the number in the Add Customer form.
 - Increased the payer number font size in Unknown Payments cards for better readability.
 - Removed the avatar beside unknown payment details to give the sender and payment information more room.
 - MYCASH parsing accepts merchant payment messages with the `ganacsade` label and colon-formatted balance text.

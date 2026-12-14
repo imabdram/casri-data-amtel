@@ -121,6 +121,11 @@ class UnknownPaymentsViewModel @Inject constructor(
         return customerRepository.findByAnyNumberExcept(number, customerId) != null
     }
 
+    suspend fun isAmtelNumberDuplicate(number: String, customerId: Long): Boolean {
+        if (CustomerNumberRules.rechargeNumberError(number) != null) return false
+        return customerRepository.findByAnyNumberExcept(number, customerId) != null
+    }
+
     data class UnknownPaymentsState(
         val payments: List<UnknownPaymentEntity> = emptyList(),
         val bundles: List<BundleEntity> = emptyList()

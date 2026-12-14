@@ -172,6 +172,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
             bundles = state.bundles,
             saveError = saveError,
             onCheckPaymentNumberDuplicate = viewModel::isPaymentNumberDuplicate,
+            onCheckAmtelNumberDuplicate = viewModel::isAmtelNumberDuplicate,
             onDismiss = {
                 showForm = false
                 viewModel.clearSaveError()

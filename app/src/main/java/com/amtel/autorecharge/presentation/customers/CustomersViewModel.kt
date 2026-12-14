@@ -146,6 +146,11 @@ class CustomersViewModel @Inject constructor(
         return customerRepository.findByAnyNumberExcept(number, customerId) != null
     }
 
+    suspend fun isAmtelNumberDuplicate(number: String, customerId: Long): Boolean {
+        if (CustomerNumberRules.rechargeNumberError(number) != null) return false
+        return customerRepository.findByAnyNumberExcept(number, customerId) != null
+    }
+
     private fun customerNumberError(customer: CustomerEntity): String? =
         CustomerNumberRules.paymentNumberError(customer.payingNumber)
             ?: customer.payingNumber2

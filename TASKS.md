@@ -33,7 +33,7 @@
 
 ## In Progress
 
-- [ ] Run the targeted instrumentation test for the Add Customer duplicate payment-number warning; release compilation is verified.
+- [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
 - [ ] Validate the larger payer number font in Unknown Payments with a debug build.
 - [ ] Remove the avatar from Unknown Payments rows; layout and changelog updated, build pending.
 - [ ] Support the MYCASH merchant message variant with `ganacsade` and `Haraagaagu:waa`; parser and format docs updated, tests not run.
@@ -79,6 +79,7 @@
 
 ## Development tooling
 
+- [x] Added a readiness snapshot to the online sync plan that identifies current implementation gaps, decision gates, and a staged first online release.
 - [x] Added separate `build-release.ps1` and `git-release.ps1` steps; PowerShell parser validation passed.
 - [x] Windows PowerShell development automation toolkit under `dev-tools/`
 - [x] Confirmed commit-and-push option in `dev-tools/scripts/git-save.ps1`

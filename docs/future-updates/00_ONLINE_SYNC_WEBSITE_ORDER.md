@@ -2,6 +2,25 @@
 
 Use this as the ordered index for online features. Complete one phase at a time. Do not ask an implementation agent to build the whole online system in one task.
 
+## Readiness snapshot — what is missing
+
+The Android app is still local-first: Room handles customer and transaction data, SMS matching, and USSD. Its only current online feature is the user-triggered GitHub release check. There is no sign-in, shared API, Neon database, data synchronization, registered-device service, or admin/user website implementation. The Vercel document describes deployment setup only; the `admin-web/` and `user-web/` applications do not exist yet.
+
+The project already has detailed designs for these features. The items below are the gates that remain before implementation can safely start:
+
+1. **Choose the service stack.** Complete the Better Auth prototype and decide managed or self-managed auth plus where the authenticated API runs.
+2. **Approve cloud data and privacy rules.** Map each Room field to a cloud allowlist, retention period, export, deletion, backup, and region policy. PINs, raw SMS, auth tokens, and physical SIM subscription IDs stay device-local.
+3. **Define first sign-in and migration.** Decide how existing local-only records from one or two phones are assigned to the first account and how duplicates are reconciled before upload.
+4. **Lock the sync contract.** Specify stable IDs, event versions, idempotency, cursor acknowledgement, deletion tombstones, concurrent offline edits, and account-switch behavior.
+5. **Prevent duplicate cross-phone sends.** Define server claims/leases and recovery for ambiguous outcomes. Ordinary sync must never start USSD; cross-phone recharge handoff remains a separate gated feature.
+6. **Assign production operations.** Name who owns deployments and credentials, database backups/restore drills, monitoring, incident response, rollout pause/rollback, and account recovery.
+
+## Recommended first online release
+
+Start with one operator account and at most two phones. Keep Room as the working database and require a deliberate **Sync now** action (with connectivity-triggered retry) before adding realtime behavior. Sync approved customer records first, then structured payment/transaction history after the privacy allowlist and transaction-idempotency rules are approved. Do not include website editing or website recharge commands in this first sync release.
+
+The first release is ready only when both phones can work offline, reconnect and converge without duplicate records, enforce account isolation, recover from interrupted batches, and show pending/synced/error states. Verify that no ordinary sync path can queue or send a recharge. Then add a read-only website, customer editing, faster update delivery, and—last—separately authorized website recharge requests with local phone confirmation.
+
 ## Open questions before online migration
 
 1. Complete the Better Auth prototype and choose Neon-managed vs self-managed Better Auth and the API hosting location.
