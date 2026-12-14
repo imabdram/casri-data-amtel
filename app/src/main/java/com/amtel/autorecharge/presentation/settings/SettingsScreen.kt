@@ -526,7 +526,8 @@ private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
 
         SettingsViewModel.PermissionStatus.DENIED ->
             PermissionChipVisual(
-                "Not allowed", Icons.Default.Warning, semantic.warningContainer, semantic.warning
+                "Not allowed", Icons.Default.Warning,
+                MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer
             )
 
         SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED ->
@@ -860,10 +861,25 @@ private fun BackgroundOperationSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Allowed",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CasriTheme.colors.success
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Not allowed",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-                ValueBadge(
-                    if (state.overlayPermissionGranted) "Allowed" else "Not allowed"
-                )
             }
             Text(
                 text = "Required to display the recharge countdown over other apps.",
@@ -895,8 +911,25 @@ private fun BackgroundOperationSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Unrestricted",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CasriTheme.colors.success
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Restricted",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-                ValueBadge(if (state.batteryOptimized) "Restricted" else "Unrestricted")
             }
             Text(
                 text = if (state.batteryOptimized) {
@@ -933,6 +966,12 @@ private fun AppInfoSection(
             text = "Version ${state.versionName} (${state.versionCode})",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Contact · 0717102026 / 0716408296",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
         state.updateMessage?.let { message ->
             Text(

@@ -54,12 +54,21 @@ fun CustomerCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = customer.rechargeNumber,
+                    text = customer.payingNumber,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                customer.payingNumber2?.takeIf { it.isNotBlank() }?.let { second ->
+                    Text(
+                        text = second,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = customer.plan.displayName(),
                     style = MaterialTheme.typography.labelSmall,

@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.min
 
 @AndroidEntryPoint
 class RechargeOverlayService : Service() {
@@ -34,11 +35,10 @@ class RechargeOverlayService : Service() {
         val customerName = intent?.getStringExtra(EXTRA_TITLE) ?: "Recharge"
         val rechargeNumber = intent?.getStringExtra(EXTRA_NUMBER) ?: ""
         val amount = intent?.getDoubleExtra(EXTRA_AMOUNT, 0.0) ?: 0.0
-        val planLabel = intent?.getStringExtra(EXTRA_PLAN) ?: ""
         val ussdCode = intent?.getStringExtra(EXTRA_USSD_CODE) ?: ""
         val durationMs = intent?.getIntExtra(EXTRA_DURATION_MS, 5000) ?: 5000
 
-        showOverlay(customerName, rechargeNumber, amount, planLabel, ussdCode, durationMs)
+        showOverlay(customerName, rechargeNumber, amount, ussdCode, durationMs)
         return START_NOT_STICKY
     }
 
@@ -46,15 +46,18 @@ class RechargeOverlayService : Service() {
         customerName: String,
         rechargeNumber: String,
         amount: Double,
-        planLabel: String,
         ussdCode: String,
         durationMs: Int
     ) {
         removeOverlay()
 
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val density = resources.displayMetrics.density
+        val screenWidth = resources.displayMetrics.widthPixels
+        val overlayWidth = min((screenWidth * 0.88f).toInt(), (400 * density).toInt())
+
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWidth,
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -69,11 +72,9 @@ class RechargeOverlayService : Service() {
 
         overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_recharge, null).apply {
             findViewById<TextView>(R.id.overlayTitle).text = customerName
-            findViewById<TextView>(R.id.overlayNumber).text =
-                if (rechargeNumber.isNotBlank()) "Amtel $rechargeNumber" else ""
+            findViewById<TextView>(R.id.overlayNumber).text = rechargeNumber
             findViewById<TextView>(R.id.overlayAmount).text = formatAmount(amount)
-            findViewById<TextView>(R.id.overlayPlan).text = planLabel
-            findViewById<TextView>(R.id.overlayUssd).text = "USSD $ussdCode"
+            findViewById<TextView>(R.id.overlayUssd).text = ussdCode
             findViewById<View>(R.id.overlayCancel).setOnClickListener {
                 sendBroadcast(Intent(ACTION_CANCEL_RECHARGE))
                 removeOverlay()
@@ -112,7 +113,7 @@ class RechargeOverlayService : Service() {
         countdownJob = CoroutineScope(Dispatchers.Main).launch {
             var remaining = durationMs / 1000
             while (remaining >= 0) {
-                countdownView?.text = remaining.toString()
+                countdownView?.text = String.format(Locale.US, "%02ds", remaining)
                 delay(1000)
                 remaining--
             }
@@ -146,7 +147,6 @@ class RechargeOverlayService : Service() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_NUMBER = "recharge_number"
         private const val EXTRA_AMOUNT = "amount"
-        private const val EXTRA_PLAN = "plan"
         private const val EXTRA_USSD_CODE = "ussd_code"
         private const val EXTRA_DURATION_MS = "duration_ms"
 
@@ -155,7 +155,6 @@ class RechargeOverlayService : Service() {
             customerName: String,
             rechargeNumber: String,
             amount: Double,
-            planLabel: String,
             ussdCode: String,
             durationMs: Int = 5000
         ) {
@@ -163,7 +162,6 @@ class RechargeOverlayService : Service() {
                 putExtra(EXTRA_TITLE, customerName)
                 putExtra(EXTRA_NUMBER, rechargeNumber)
                 putExtra(EXTRA_AMOUNT, amount)
-                putExtra(EXTRA_PLAN, planLabel)
                 putExtra(EXTRA_USSD_CODE, ussdCode)
                 putExtra(EXTRA_DURATION_MS, durationMs)
             }

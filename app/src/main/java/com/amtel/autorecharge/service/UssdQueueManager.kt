@@ -13,7 +13,6 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.domain.model.RechargeRequest
-import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.notification.NotificationHelper
@@ -87,8 +86,9 @@ class UssdQueueManager @Inject constructor(
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
         val overlayEnabled = settings.overlayEnabled.first()
+        val displayUssdCode = maskPin(request.ussdCode, pin)
 
-        if (overlayEnabled && showOverlayAndAwaitCancel(request, OVERLAY_COUNTDOWN_MS)) {
+        if (overlayEnabled && showOverlayAndAwaitCancel(request, displayUssdCode, OVERLAY_COUNTDOWN_MS)) {
             transactionRepository.updateStatus(
                 request.transactionId,
                 TransactionStatus.DISMISSED,
@@ -184,6 +184,7 @@ class UssdQueueManager @Inject constructor(
 
     private suspend fun showOverlayAndAwaitCancel(
         request: RechargeRequest,
+        displayUssdCode: String,
         durationMs: Long
     ): Boolean = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
@@ -213,8 +214,7 @@ class UssdQueueManager @Inject constructor(
             customerName = request.customerName,
             rechargeNumber = request.rechargeNumber,
             amount = request.amount,
-            planLabel = request.plan.displayLabel(),
-            ussdCode = request.ussdCode,
+            ussdCode = displayUssdCode,
             durationMs = durationMs.toInt()
         )
 
@@ -261,9 +261,5 @@ class UssdQueueManager @Inject constructor(
     }
 }
 
-private fun PlanType.displayLabel(): String = when (this) {
-    PlanType.BULAAL -> "Bulaal"
-    PlanType.BULAAL_LITE -> "Bulaal Lite"
-    PlanType.TANAAD_ZONE_1 -> "Tanaad Zone 1"
-    PlanType.TANAAD_ZONE_2 -> "Tanaad Zone 2"
-}
+private fun maskPin(ussdCode: String, pin: String): String =
+    if (pin.isBlank()) ussdCode else ussdCode.replace("*$pin#", "*PIN#")
