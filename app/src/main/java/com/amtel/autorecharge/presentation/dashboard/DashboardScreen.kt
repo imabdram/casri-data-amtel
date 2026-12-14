@@ -129,14 +129,13 @@ fun DashboardScreen(
 
                 SectionHeader(
                     title = "Today at a glance",
-                    subtitle = "Confirmed recharge activity",
+                    subtitle = "Confirmed recharge activity · ${formatMoney(state.todayTotal)} today",
                     modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
                     MetricCard(
                         title = "Today",
                         value = state.todayRecharges.toString(),
-                        supportingText = formatMoney(state.todayTotal),
                         icon = Icons.Default.CheckCircle,
                         tone = MetricTone.SUCCESS,
                         modifier = Modifier.weight(1f)

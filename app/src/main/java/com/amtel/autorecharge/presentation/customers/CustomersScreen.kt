@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriDangerButton
@@ -125,6 +128,23 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                         onValueChange = viewModel::setSearchQuery,
                         placeholder = "Search by name or phone number"
                     )
+                    Spacer(Modifier.height(CasriSpacing.Tight))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                        item {
+                            FilterChip(
+                                selected = state.planFilter == null,
+                                onClick = { viewModel.setPlanFilter(null) },
+                                label = { Text("All") }
+                            )
+                        }
+                        items(PlanType.entries, key = { it.name }) { plan ->
+                            FilterChip(
+                                selected = state.planFilter == plan,
+                                onClick = { viewModel.setPlanFilter(plan) },
+                                label = { Text(plan.displayName()) }
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(CasriSpacing.Compact))
             }

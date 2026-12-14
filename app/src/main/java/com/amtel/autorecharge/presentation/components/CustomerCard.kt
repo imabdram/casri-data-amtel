@@ -46,8 +46,6 @@ fun CustomerCard(
                 .padding(CasriSpacing.Screen),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CasriAvatar(name = customer.name)
-            Spacer(Modifier.width(CasriSpacing.Compact))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = customer.name,

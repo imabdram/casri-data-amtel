@@ -68,6 +68,9 @@ class SettingsViewModel @Inject constructor(
         settings.themeMode
             .onEach { _state.value = _state.value.copy(themeMode = it) }
             .launchIn(viewModelScope)
+        settings.lastBackupAt
+            .onEach { _state.value = _state.value.copy(lastBackupAt = it) }
+            .launchIn(viewModelScope)
         _state.value = _state.value.copy(
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE
@@ -126,7 +129,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setPin(pin: String) {
-        _state.value = _state.value.copy(pin = pin)
         scheduleWrite("pin") { settings.setAmtelPin(pin) }
     }
 
@@ -179,7 +181,10 @@ class SettingsViewModel @Inject constructor(
 
     fun export(uri: Uri) {
         viewModelScope.launch {
-            backupUseCase.export(uri)
+            val result = backupUseCase.export(uri)
+            if (result.isSuccess) {
+                settings.setLastBackupAt(System.currentTimeMillis())
+            }
         }
     }
 
@@ -227,6 +232,7 @@ class SettingsViewModel @Inject constructor(
         val versionName: String = "",
         val versionCode: Int = 0,
         val lastSavedAt: Long? = null,
+        val lastBackupAt: Long? = null,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null

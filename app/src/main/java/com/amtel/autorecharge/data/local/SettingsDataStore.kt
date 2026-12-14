@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +37,7 @@ class SettingsDataStore @Inject constructor(
         val AMTEL_CONFIRM_SENDERS = stringPreferencesKey("cdar_amtel_confirm_senders")
         val EVC_SENDERS = stringPreferencesKey("cdar_evc_senders")
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
+        val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
     }
 
     val masterSwitch: Flow<Boolean> = dataStore.data
@@ -72,6 +74,9 @@ class SettingsDataStore @Inject constructor(
         .map { mode ->
             ThemeMode.entries.find { it.name == mode[Keys.THEME_MODE] } ?: ThemeMode.SYSTEM
         }
+
+    val lastBackupAt: Flow<Long?> = dataStore.data
+        .map { it[Keys.LAST_BACKUP_AT] }
 
     suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
@@ -115,6 +120,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setLastBackupAt(time: Long) {
+        dataStore.edit { it[Keys.LAST_BACKUP_AT] = time }
     }
 
     private fun parseSenderList(saved: String?, default: List<String>): List<String> {

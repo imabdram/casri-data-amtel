@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -90,6 +91,7 @@ import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.SettingsSection
+import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.theme.CasriSizes
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
@@ -260,6 +262,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     onSelectSim = viewModel::setSubscriptionId
                 )
 
+                PinSection(state = state, viewModel = viewModel)
+
                 PermissionsSection(
                     state = state,
                     onAllow = { launchPermissions(listOf(it)) },
@@ -267,22 +271,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     onRequestAll = ::requestAllMissing
                 )
 
+                BackgroundOperationSection(
+                    state = state,
+                    onOpenOverlaySettings = ::openOverlaySettings,
+                    onOpenBatterySettings = ::openBatterySettings
+                )
+
                 RechargeAutomationSection(state = state, viewModel = viewModel)
 
-                AdvancedSmsSection(state = state, viewModel = viewModel)
-
                 BackupSection(
+                    state = state,
                     onExport = { exportLauncher.launch("casri_data_amtel_backup.json") },
                     onImport = { importLauncher.launch(arrayOf("application/json")) }
                 )
 
                 AppearanceSection(state = state, viewModel = viewModel)
 
-                BackgroundOperationSection(
-                    state = state,
-                    onOpenOverlaySettings = ::openOverlaySettings,
-                    onOpenBatterySettings = ::openBatterySettings
-                )
+                AdvancedSmsSection(state = state, viewModel = viewModel)
 
                 AppInfoSection(
                     state = state,
@@ -555,19 +560,23 @@ private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
 }
 
 @Composable
-private fun RechargeAutomationSection(
+private fun PinSection(
     state: SettingsViewModel.SettingsState,
     viewModel: SettingsViewModel
 ) {
     SettingsSection(
-        title = "Recharge Automation",
-        icon = Icons.Outlined.Tune,
-        subtitle = "PIN and timing for automatic recharges"
+        title = "Amtel PIN",
+        icon = Icons.Outlined.Lock,
+        subtitle = "Used to send silent USSD recharges"
     ) {
+        var pin by remember(state.pin) { mutableStateOf(state.pin) }
         var pinVisible by remember { mutableStateOf(false) }
         OutlinedTextField(
-            value = state.pin,
-            onValueChange = viewModel::setPin,
+            value = pin,
+            onValueChange = {
+                pin = it
+                viewModel.setPin(it)
+            },
             label = { Text("Amtel PIN") },
             singleLine = true,
             visualTransformation = if (pinVisible) {
@@ -591,10 +600,21 @@ private fun RechargeAutomationSection(
             supportingText = { Text("Leave empty to dial USSD without PIN.") },
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
+@Composable
+private fun RechargeAutomationSection(
+    state: SettingsViewModel.SettingsState,
+    viewModel: SettingsViewModel
+) {
+    SettingsSection(
+        title = "Recharge timing",
+        icon = Icons.Outlined.Tune,
+        subtitle = "USSD delay and manual review window"
+    ) {
         Column {
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "USSD delay",
@@ -692,6 +712,7 @@ private fun AdvancedSmsSection(
 
 @Composable
 private fun BackupSection(
+    state: SettingsViewModel.SettingsState,
     onExport: () -> Unit,
     onImport: () -> Unit
 ) {
@@ -708,6 +729,20 @@ private fun BackupSection(
                 )
             }
         }
+        Text(
+            text = if (state.lastBackupAt != null) {
+                "Last backup: ${formatDateTime(state.lastBackupAt)}"
+            } else {
+                "No backup yet — export one to keep your data safe."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (state.lastBackupAt != null) {
+                CasriTheme.colors.success
+            } else {
+                CasriTheme.colors.warning
+            },
+            modifier = Modifier.padding(top = CasriSpacing.Compact)
+        )
         Row(
             modifier = Modifier.padding(top = CasriSpacing.Compact),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
@@ -794,6 +829,15 @@ private fun BackgroundOperationSection(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f)
                 )
+                if (state.overlayPermissionGranted) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = CasriTheme.colors.success,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 ValueBadge(
                     if (state.overlayPermissionGranted) "Allowed" else "Not allowed"
                 )
@@ -820,6 +864,15 @@ private fun BackgroundOperationSection(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f)
                 )
+                if (!state.batteryOptimized) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = CasriTheme.colors.success,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 ValueBadge(if (state.batteryOptimized) "Restricted" else "Unrestricted")
             }
             Text(

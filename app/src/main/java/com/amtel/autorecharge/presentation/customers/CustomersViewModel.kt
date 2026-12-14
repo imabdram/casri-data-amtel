@@ -6,6 +6,7 @@ import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
+import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -39,12 +41,18 @@ class CustomersViewModel @Inject constructor(
     private val _saveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = _saveError
     private val searchQuery = MutableStateFlow("")
+    private val planFilter = MutableStateFlow<PlanType?>(null)
 
     init {
-        val searchedCustomers = searchQuery
-            .debounce(250)
-            .distinctUntilChanged()
-            .flatMapLatest(customerRepository::search)
+        val searchedCustomers = combine(
+            searchQuery.debounce(250).distinctUntilChanged(),
+            planFilter
+        ) { query, plan -> query to plan }
+            .flatMapLatest { (query, plan) ->
+                customerRepository.search(query).map { customers ->
+                    if (plan == null) customers else customers.filter { it.plan == plan }
+                }
+            }
 
         combine(
             searchedCustomers,
@@ -74,6 +82,11 @@ class CustomersViewModel @Inject constructor(
 
     fun clearSearch() {
         setSearchQuery("")
+    }
+
+    fun setPlanFilter(plan: PlanType?) {
+        planFilter.value = plan
+        _state.value = _state.value.copy(planFilter = plan)
     }
 
     fun setTab(index: Int) {
@@ -174,6 +187,7 @@ class CustomersViewModel @Inject constructor(
         val ignoredNumbers: List<IgnoredNumberEntity> = emptyList(),
         val bundles: List<BundleEntity> = emptyList(),
         val searchQuery: String = "",
+        val planFilter: PlanType? = null,
         val selectedTab: Int = 0,
         val customerCount: Int = 0,
         val isLoading: Boolean = true

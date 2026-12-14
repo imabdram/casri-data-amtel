@@ -310,7 +310,7 @@ private fun PlanSection(state: CustomerFormState) {
 @Composable
 private fun PlanGroup(
     group: PlanGroupDef,
-    selected: PlanType,
+    selected: PlanType?,
     onSelect: (PlanType) -> Unit
 ) {
     Column {
@@ -376,7 +376,7 @@ private fun PlanOption(plan: PlanType, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SelectedPlanPreview(plan: PlanType) {
+private fun SelectedPlanPreview(plan: PlanType?) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -388,16 +388,24 @@ private fun SelectedPlanPreview(plan: PlanType) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                text = planName(plan),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "${planZone(plan)} · USSD ${planCode(plan)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (plan == null) {
+                Text(
+                    text = "No plan selected — choose a plan to save.",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Text(
+                    text = planName(plan),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${planZone(plan)} · USSD ${planCode(plan)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -682,7 +690,7 @@ private class CustomerFormState(customer: CustomerEntity?) {
     var addSecondPaymentNumber by mutableStateOf(!customer?.payingNumber2.isNullOrBlank())
     var secondPaymentNumber by mutableStateOf(customer?.payingNumber2.orEmpty())
     var rechargeNumber by mutableStateOf(customer?.rechargeNumber.orEmpty())
-    var plan by mutableStateOf(customer?.plan ?: PlanType.BULAAL)
+    var plan by mutableStateOf<PlanType?>(customer?.plan)
     var rechargeAfterSave by mutableStateOf(false)
     var selectedAmount by mutableStateOf<Double?>(null)
     var step by mutableStateOf(CustomerFormStep.Form)
@@ -734,7 +742,8 @@ private class CustomerFormState(customer: CustomerEntity?) {
     val isMissingRequiredValue: Boolean
         get() = name.isBlank() ||
             PhoneNormalizer.normalize(paymentNumber).isEmpty() ||
-            PhoneNormalizer.normalize(rechargeNumber).isEmpty()
+            PhoneNormalizer.normalize(rechargeNumber).isEmpty() ||
+            plan == null
 
     val canSave: Boolean
         get() = name.isNotBlank() &&
@@ -742,6 +751,7 @@ private class CustomerFormState(customer: CustomerEntity?) {
             phoneFormatError(paymentNumber) == null &&
             PhoneNormalizer.normalize(rechargeNumber).isNotEmpty() &&
             phoneFormatError(rechargeNumber) == null &&
+            plan != null &&
             !duplicatePaymentNumbers &&
             (!addSecondPaymentNumber || phoneFormatError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)
@@ -753,7 +763,7 @@ private class CustomerFormState(customer: CustomerEntity?) {
         payingNumber2 = secondPaymentNumber.trim()
             .takeIf { addSecondPaymentNumber && it.isNotEmpty() },
         rechargeNumber = rechargeNumber.trim(),
-        plan = plan,
+        plan = plan ?: PlanType.BULAAL,
         isEnabled = existing?.isEnabled ?: true,
         createdAt = existing?.createdAt ?: System.currentTimeMillis()
     )
