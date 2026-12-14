@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Increased the payer number font size in Unknown Payments cards for better readability.
+- Removed the avatar beside unknown payment details to give the sender and payment information more room.
 - MYCASH parsing accepts merchant payment messages with the `ganacsade` label and colon-formatted balance text.
 - Payer number validation now accepts `071xxxxxxx` and `71xxxxxxx` for primary and optional secondary payment numbers.
 - Adjusted the Add Customer dialog to reserve Android navigation-bar space and sit slightly higher so its Save action stays clear of the system navbar.

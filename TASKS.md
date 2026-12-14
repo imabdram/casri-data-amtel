@@ -33,6 +33,8 @@
 
 ## In Progress
 
+- [ ] Validate the larger payer number font in Unknown Payments with a debug build.
+- [ ] Remove the avatar from Unknown Payments rows; layout and changelog updated, build pending.
 - [ ] Support the MYCASH merchant message variant with `ganacsade` and `Haraagaagu:waa`; parser and format docs updated, tests not run.
 - [ ] Accept `071` / `71` prefixes for primary and secondary payer numbers; implementation and docs updated, tests not run.
 - [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog reserves navigation/tappable insets and is offset upward by 24dp.

@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -32,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
-import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
@@ -172,9 +169,12 @@ private fun UnknownPaymentCard(
 ) {
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CasriAvatar(name = payment.senderName)
-            Spacer(Modifier.width(CasriSpacing.Compact))
             Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = formatDateTime(payment.timestamp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text(
                     text = payment.senderName,
                     style = MaterialTheme.typography.titleMedium,
@@ -183,12 +183,7 @@ private fun UnknownPaymentCard(
                 )
                 Text(
                     text = payment.payingNumber,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = formatDateTime(payment.timestamp),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -197,24 +192,19 @@ private fun UnknownPaymentCard(
                 style = MaterialTheme.typography.titleLarge
             )
         }
-        CasriBanner(
-            tone = CasriBannerTone.INFO,
-            message = "This payment was not matched to a customer. Add the customer to record it and recharge safely.",
-            modifier = Modifier.padding(top = CasriSpacing.Compact)
-        )
         CasriPrimaryButton(
             text = "Add customer",
             onClick = onAddCustomer,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = CasriSpacing.Compact)
+                .padding(top = CasriSpacing.Tight)
         )
         Row(
             modifier = Modifier.padding(top = CasriSpacing.Micro),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
             TextButton(onClick = onIgnore) { Text("Ignore number") }
+            TextButton(onClick = onDismiss) { Text("Dismiss") }
         }
     }
 }

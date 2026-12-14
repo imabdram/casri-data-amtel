@@ -285,9 +285,6 @@ private fun CustomerFormContent(
             },
             modifier = Modifier.fillMaxWidth().testTag(CustomerFormTags.RECHARGE_NUMBER),
             label = { Text("Amtel recharge number *") },
-            supportingText = {
-                Text(state.rechargeNumberError ?: "The Amtel number that receives the data bundle.")
-            },
             isError = state.rechargeNumberError != null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -320,11 +317,6 @@ private val planGroups = listOf(
 private fun PlanSection(state: CustomerFormState) {
     Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
         Text("Plan *", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "The plan determines which USSD code and bundle configuration will be used.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
 
         planGroups.forEach { group ->
             PlanGroup(group = group, selected = state.plan, onSelect = state::selectPlan)
@@ -456,11 +448,6 @@ private fun RechargeSection(state: CustomerFormState, planBundles: List<BundleEn
             Spacer(Modifier.width(CasriSpacing.Tight))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Recharge after saving", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Off by default. A recharge is only sent after you review and confirm it.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -530,11 +517,6 @@ private fun CustomerFormActionBar(
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
             if (!state.canSave && state.isMissingRequiredValue) {
-                Text(
-                    "Fill in the required fields marked * to save.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
                 OutlinedButton(
