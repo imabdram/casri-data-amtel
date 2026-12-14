@@ -28,4 +28,16 @@ class StartupBenchmark {
     ) {
         startActivityAndWait()
     }
+
+    @Test
+    fun warmStartup() = benchmarkRule.measureRepeated(
+        packageName = "com.casridata.amtel",
+        metrics = listOf(StartupTimingMetric()),
+        compilationMode = CompilationMode.Partial(),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        setupBlock = { pressHome() }
+    ) {
+        startActivityAndWait()
+    }
 }
