@@ -15,12 +15,12 @@ import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSizes
 
 private val AvatarColors = listOf(
-    Color(0xFF00796B),
-    Color(0xFF2F6F8F),
-    Color(0xFF7A5AF8),
-    Color(0xFFB4651A),
-    Color(0xFF1F7A5C),
-    Color(0xFF8E4A6B)
+    Color(0xFFB3263E),
+    Color(0xFFC45162),
+    Color(0xFF8E263B),
+    Color(0xFFD2777F),
+    Color(0xFF713449),
+    Color(0xFFA84858)
 )
 
 /** Circular initials avatar. The color is stable for a given customer name. */

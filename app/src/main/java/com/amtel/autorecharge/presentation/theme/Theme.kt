@@ -38,8 +38,8 @@ val LocalCasriColors = staticCompositionLocalOf {
         warning = CasriWarning,
         onWarning = Color.White,
         warningContainer = CasriWarningContainer,
-        accent = CasriMint,
-        onAccent = CasriTealDeep,
+        accent = CasriRose,
+        onAccent = CasriRedDeep,
         mutedSurface = CasriSurfaceMuted,
         subtleText = CasriTextSecondary
     )
@@ -51,18 +51,18 @@ object CasriTheme {
 }
 
 private val CasriLightColorScheme = lightColorScheme(
-    primary = CasriTeal,
+    primary = CasriRed,
     onPrimary = Color.White,
-    primaryContainer = CasriMint,
-    onPrimaryContainer = CasriTealDeep,
-    secondary = CasriTurquoise,
-    onSecondary = CasriTealDeep,
-    secondaryContainer = CasriTealSoft,
-    onSecondaryContainer = CasriTealDeep,
-    tertiary = CasriTealDeep,
+    primaryContainer = CasriRose,
+    onPrimaryContainer = CasriRedDeep,
+    secondary = CasriCoral,
+    onSecondary = CasriRedDeep,
+    secondaryContainer = CasriRoseSoft,
+    onSecondaryContainer = CasriRedDeep,
+    tertiary = CasriRedDeep,
     onTertiary = Color.White,
-    tertiaryContainer = CasriMint,
-    onTertiaryContainer = CasriTealDeep,
+    tertiaryContainer = CasriRose,
+    onTertiaryContainer = CasriRedDeep,
     background = CasriBackground,
     onBackground = CasriTextPrimary,
     surface = CasriSurface,
@@ -83,15 +83,15 @@ private val CasriLightColorScheme = lightColorScheme(
 
 private val CasriDarkColorScheme = darkColorScheme(
     primary = CasriDarkPrimary,
-    onPrimary = CasriTealDeep,
+    onPrimary = CasriRedDeep,
     primaryContainer = CasriDarkPrimaryContainer,
     onPrimaryContainer = CasriDarkOnPrimaryContainer,
-    secondary = CasriMint,
-    onSecondary = CasriTealDeep,
+    secondary = CasriRose,
+    onSecondary = CasriRedDeep,
     secondaryContainer = CasriDarkPrimaryContainer,
     onSecondaryContainer = CasriDarkOnPrimaryContainer,
-    tertiary = CasriMint,
-    onTertiary = CasriTealDeep,
+    tertiary = CasriRose,
+    onTertiary = CasriRedDeep,
     tertiaryContainer = CasriDarkPrimaryContainer,
     onTertiaryContainer = CasriDarkOnPrimaryContainer,
     background = CasriDarkBackground,
@@ -126,8 +126,8 @@ fun CasriDataAmtelTheme(
             warning = CasriDarkWarning,
             onWarning = Color(0xFF2E1D05),
             warningContainer = CasriDarkWarningContainer,
-            accent = CasriMint,
-            onAccent = CasriTealDeep,
+            accent = CasriRose,
+            onAccent = CasriRedDeep,
             mutedSurface = CasriDarkSurfaceMuted,
             subtleText = CasriDarkTextSecondary
         )
@@ -139,8 +139,8 @@ fun CasriDataAmtelTheme(
             warning = CasriWarning,
             onWarning = Color.White,
             warningContainer = CasriWarningContainer,
-            accent = CasriMint,
-            onAccent = CasriTealDeep,
+            accent = CasriRose,
+            onAccent = CasriRedDeep,
             mutedSurface = CasriSurfaceMuted,
             subtleText = CasriTextSecondary
         )

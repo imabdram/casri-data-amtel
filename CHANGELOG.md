@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Changed the app's visual brand from teal to a warm crimson/red palette across light and dark themes, customer avatars, launcher icon, and recharge overlay styling. Success and warning colors remain semantically distinct.
 - Fixed the Add Customer dialog sizing by applying keyboard and navigation-bar insets to the dialog content, allowing the form area to shrink while the Save/Cancel bar stays above the keyboard.
 - Update-check results now state the installed app version and latest GitHub release version explicitly. Release scripts now inspect the built APK metadata and stop if its version name/code does not match the pre-build version bump.
 - Enforced customer number formats when adding or editing: payer numbers must start with 090, 061, or 063 (10 digits) or 90, 61, or 63 (9 digits without the leading zero); Amtel recharge numbers must start with 071 (10 digits) or 71 (9 digits). The same payer rule applies to the optional second payer number and is checked again before saving.
