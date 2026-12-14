@@ -54,6 +54,7 @@
 
 ## Done & Verified
 
+- [x] Release 1.0.11 (versionCode 12): signed release APK built and verified, source committed/pushed to `main`, and APK published to GitHub Releases.
 - [x] Add Customer form uses a centered card (max width 560dp), with navigation/tappable insets on both fixed action bars and IME resizing; debug build succeeds. Samsung A17 visual verification remains pending.
 - [x] `./dev-tools/scripts/build.ps1 -Force` — debug build succeeded after the crimson/rose palette and overlay resource update.
 - [x] Update-check feedback reports both the installed version and latest GitHub release version; release scripts verify the APK's embedded version name/code matches the version bump before publishing or installing.
