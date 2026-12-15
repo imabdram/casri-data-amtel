@@ -3,6 +3,12 @@
 # Unreleased
 
 - Fixed app startup when the Dashboard initializes its connectivity status monitor by declaring the required network-state permission.
+- Added offline-first, customer-only synchronization through the existing authenticated mobile API. Room v7 adds stable customer UUIDs, versions, tombstones, an atomic outbox, cursor tracking, and migration backfill for existing customers; sign-out keeps local data and account switching requires confirmation before clearing all local business records. Switching is blocked while recharge work is queued, being sent, or awaiting confirmation; device settings and bundle configuration are retained.
+- Fixed Dashboard refresh and migration-provider Kotlin compilation, restored device readiness flags during registration without sending SIM subscription IDs, and added the exported Room v7 schema.
+- Added account sync status, pending-event count, last-success time, and Sync now. Dashboard, Customers, and Transactions now share incremental pull-to-refresh without resetting their local filters/search or invoking USSD.
+- Sync retries are idempotent and persisted, stale remote events cannot overwrite newer local state, and failed Room apply transactions do not advance the cursor. Device/auth failures surface as Needs attention.
+- Customer JSON backups now preserve sync UUID/version/tombstone metadata; restore keeps identities stable and avoids duplicate customer rows or outbox events.
+- Hardened `/api/mobile/sync` to reject unknown request/event/payload fields and enforce customer payload validation, upload limits, account isolation, and registered-device ownership; added server contract tests.
 - Customer details now read the latest customer row from the observed list, so the Receiving payments switch and related actions stay in sync after a toggle.
 - Added Today/All filters and clearer payment details to Unknown Payments, and displayed customers' Amtel recharge numbers on customer cards.
 - Amtel airtime sale notifications now stay in the sales/reconciliation flow instead of being treated as unknown customer payments; these balance-less notices do not overwrite the saved EVC balance.
@@ -12,7 +18,7 @@
 - Removed SMS sender-ID configuration from Settings while retaining stored defaults and parser routing. Non-empty Amtel PINs now require at least four digits before they can be saved.
 - Replaced email setup/verification links with administrator-set initial passwords and mandatory first-sign-in password changes. Neon Managed Better Auth owns password hashing/storage; app database rows only flag accounts that still need to change their initial password. Public sign-up is disabled on the development auth branch.
 - Added a development-only Neon online foundation: versioned account/device/sync schema, Managed Better Auth integration, protected admin/operator APIs, username-or-email sign-in, verified-email setup flow, and a two-device enrollment limit. Production Neon remains untouched; email delivery and Vercel deployment still require service configuration.
-- Added Android account login/navigation with encrypted session storage, per-phone payment SMS SIM selection, and an internet/account status card beside Next Ready. Customer outbox/pull sync and pending status are not yet implemented; the existing local Room and recharge paths remain in use.
+- Added Android account login/navigation with encrypted session storage, customer outbox/pull sync, account/device safeguards, and sync status. Device registration does not upload SIM subscription IDs or SIM readiness settings.
 - Duplicate payment and Amtel numbers now show an inline warning while entering the number in the Add Customer form.
 - Increased the payer number font size in Unknown Payments cards for better readability.
 - Removed the avatar beside unknown payment details to give the sender and payment information more room.

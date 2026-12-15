@@ -69,3 +69,11 @@ Deliver online capabilities in this order: (1) Neon Postgres/Managed Better Auth
 
 Every public release intended as an in-place update must use the same release signing key as the installed version. Android rejects an APK signed with a different certificate for the same application ID (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). USB install scripts use `adb install -r`, preserve local data, and do not uninstall to bypass the mismatch. Uninstalling may erase the local database and settings; the available JSON backup contains customers and ignored numbers only. Document this before asking an operator to uninstall. See `IMPLEMENTED_LOGIC.md` and `dev-tools/README.md`.
 
+## Decision 21: Offline-first customer synchronization
+
+Room remains the source of truth. Every customer mutation writes a versioned outbox event in the same Room transaction; the v6-to-v7 migration gives existing customers stable UUIDs and queues one initial upsert each. Server events are account-scoped and device-authenticated; sync payloads contain only the customer allowlist, and sync never invokes recharge or USSD logic. Device enrollment retains the existing four ready/not-ready capability flags for Amtel sending and payment-SMS roles; it does not transmit SIM subscription IDs.
+
+When a remote event is older than the local row, it is ignored. If a local event is still pending and a newer remote version arrives, the local data is preserved and rebased to `max(localVersion, remoteVersion) + 1`, then queued again; this explicitly favors unsynced local edits over silent data loss. Remote events and their cursor are applied in one Room transaction. Deletes are tombstones.
+
+Signing out retains local data. Switching to a different account requires confirmation; confirmation clears the previous account's customers, transactions, unknown payments, ignored numbers, external recharge records, Amtel sales events, and sync outbox before activating the new account, while keeping device settings and bundle configuration local. Switching is blocked until queued/sending USSD work and transactions awaiting confirmation have finished. Backups preserve stable customer sync UUIDs and versions; restoring a previously unseen customer creates one current-state outbox event, while repeated restores skip existing rows and do not add more events.
+

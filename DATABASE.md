@@ -1,6 +1,6 @@
 # Database
 
-Room database version **6**, schema exported to `app/schemas`.
+Room database version **7**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -28,6 +28,32 @@ The `(plan, amount)` pair is unique. Defaults are inserted only when this table 
 | plan | PlanType | BULAAL, BULAAL_LITE, TANAAD_ZONE_1, TANAAD_ZONE_2 |
 | isEnabled | Boolean | Default true; false ignores incoming payments |
 | createdAt | Long | Epoch millis |
+| syncId | String | Stable unique UUID shared by devices |
+| entityVersion | Int | Per-customer synchronization version |
+| updatedAt | Long | Last local or remote update time, epoch millis |
+| deletedAt | Long? | Tombstone time; non-null rows are hidden from customer matching and lists |
+
+Customer create/update/delete and the matching outbox event commit in one Room transaction. Deletes remain as tombstones so they can be uploaded and cannot reappear from older events.
+
+## `customer_sync_outbox`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| eventId | String | Stable UUID used for idempotent upload retries; primary key |
+| entityId | String | Customer `syncId` |
+| operation | String | `upsert` or `delete` |
+| entityVersion | Int | Version represented by this event |
+| payload | String? | Allowlisted customer fields for upserts; null for deletes |
+| status | String | `PENDING` or `RETRY` |
+| attempts | Int | Number of retry attempts |
+| nextAttemptAt | Long | Earliest automatic retry time, epoch millis |
+| createdAt | Long | Local event creation time, epoch millis |
+
+The payload never includes PINs, raw SMS, SIM subscription IDs, authentication secrets, or device-specific settings.
+
+## `customer_sync_state`
+
+One row (`id = 1`) stores the current data owner's account ID, registered device ID, server cursor, and last successful sync time. Signing out leaves this row and all local data intact. Confirming an account switch clears the old account's customers, tombstones, outbox, transactions, unknown payments, ignored numbers, external recharge records, and Amtel sales events before saving the new account reference. Device settings and bundle configuration remain local. Switching is blocked while a recharge is queued, being sent, or awaiting confirmation.
 
 ## `transactions`
 
@@ -108,7 +134,9 @@ Unmatched 913 confirmations are recorded here. A later matching payment within t
 
 Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
 
-Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+
+The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. New sync requests contain customer records only; transactions, payments, raw SMS, and USSD queue state are not synchronized.
 
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
 

@@ -1,12 +1,12 @@
 # casri data amtel — README
 
-Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used only for optional features such as manually checking GitHub Releases; future data synchronization will also require internet when implemented.
+Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used for optional features such as manually checking GitHub Releases and synchronizing customer records across authorized devices.
 
 For the complete description of behavior implemented in code—including payment decisions, duplicate handling, manual review, queue recovery, reversals, backup limits, permissions, and release signing—see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md). It complements [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), [SMS_FORMATS.md](SMS_FORMATS.md), and [USSD_FLOW.md](USSD_FLOW.md).
 
 ## Prerequisites
 
-Online account, admin, and sync work is planned and not implemented yet. The requested order is Neon database/auth, protected admin website in `admin-web/` deployed to Vercel, then Android sign-in, per-device two-SIM setup, offline-first sync, and Dashboard connectivity status. See the [online implementation order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md) and [Vercel admin deployment guide](docs/WEBSITE_DEPLOYMENT.md). The provided Neon database credential must be rotated before use; do not store secrets in this repository.
+Online account sign-in and customer synchronization are implemented alongside the protected admin website in `admin-web/`. Customer sync is optional and incremental; Room remains the local source of truth, and SMS/recharge flows remain available offline. See the [online implementation order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md) and [Vercel admin deployment guide](docs/WEBSITE_DEPLOYMENT.md). The provided Neon database credential must be rotated before use; do not store secrets in this repository.
 
 - Android SDK at `C:\Users\dhom\AppData\Local\Android\Sdk` (or set `ANDROID_HOME`)
 - Java 17+ (JAVA_HOME or `java` on PATH)
