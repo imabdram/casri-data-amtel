@@ -1,0 +1,89 @@
+export const MAX_SYNC_UPLOAD_EVENTS = 100;
+export const MAX_SYNC_RETURN_EVENTS = 500;
+
+const requestFields = new Set(["deviceId", "cursor", "events"]);
+const eventFields = new Set([
+  "eventId",
+  "entityId",
+  "entityType",
+  "operation",
+  "entityVersion",
+  "payload",
+]);
+const customerFields = new Set([
+  "name",
+  "payingNumber",
+  "payingNumber2",
+  "rechargeNumber",
+  "plan",
+  "isEnabled",
+  "createdAt",
+]);
+const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export class MobileSyncDeviceError extends Error {
+  constructor() {
+    super("The registered device is unavailable.");
+    this.name = "MobileSyncDeviceError";
+  }
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isCustomerPayload(value) {
+  if (!isRecord(value) || Object.keys(value).some((key) => !customerFields.has(key))) return false;
+  return typeof value.name === "string" && value.name.length > 0 && value.name.length <= 100
+    && typeof value.payingNumber === "string" && value.payingNumber.length > 0 && value.payingNumber.length <= 32
+    && (value.payingNumber2 === null || value.payingNumber2 === undefined
+      || (typeof value.payingNumber2 === "string" && value.payingNumber2.length > 0 && value.payingNumber2.length <= 32))
+    && typeof value.rechargeNumber === "string" && value.rechargeNumber.length > 0 && value.rechargeNumber.length <= 32
+    && typeof value.plan === "string" && plans.has(value.plan)
+    && typeof value.isEnabled === "boolean"
+    && Number.isSafeInteger(value.createdAt) && value.createdAt >= 0;
+}
+
+function isSyncEvent(event) {
+  if (!isRecord(event) || Object.keys(event).some((key) => !eventFields.has(key))) return false;
+  return typeof event.eventId === "string" && uuidPattern.test(event.eventId)
+    && typeof event.entityId === "string" && uuidPattern.test(event.entityId)
+    && event.entityType === "customer"
+    && (event.operation === "upsert" || event.operation === "delete")
+    && Number.isSafeInteger(event.entityVersion) && event.entityVersion >= 1
+    && (event.operation === "upsert"
+      ? isCustomerPayload(event.payload)
+      : event.payload === null);
+}
+
+export function validateSyncRequest(value) {
+  if (!isRecord(value) || Object.keys(value).some((key) => !requestFields.has(key))) {
+    return { ok: false, error: "Invalid sync request." };
+  }
+  if (typeof value.deviceId !== "string" || !uuidPattern.test(value.deviceId)
+    || !Number.isSafeInteger(value.cursor) || value.cursor < 0
+    || !Array.isArray(value.events) || value.events.length > MAX_SYNC_UPLOAD_EVENTS
+    || !value.events.every(isSyncEvent)) {
+    return { ok: false, error: "The sync batch contains an unsupported or invalid event." };
+  }
+  return { ok: true, data: value };
+}
+
+export async function processCustomerSync(accountId, request, store) {
+  return store.transaction(async (tx) => {
+    const device = await tx.findActiveDevice(accountId, request.deviceId);
+    if (!device) throw new MobileSyncDeviceError();
+
+    for (const event of request.events) {
+      await tx.insertEventIfAbsent(accountId, device.id, event);
+    }
+
+    const events = await tx.listEventsAfter(accountId, request.cursor, MAX_SYNC_RETURN_EVENTS);
+    const cursor = events.length
+      ? Math.max(...events.map((event) => Number(event.sequence)))
+      : request.cursor;
+    await tx.touchDevice(device.id, accountId, cursor);
+    return { events, cursor };
+  });
+}

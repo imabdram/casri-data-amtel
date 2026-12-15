@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:mobile-sync": "node --test test/mobile-sync-contract.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:bootstrap-admin": "node scripts/bootstrap-admin.mjs"
   },
