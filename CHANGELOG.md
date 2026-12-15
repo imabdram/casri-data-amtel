@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Fixed app startup when the Dashboard initializes its connectivity status monitor by declaring the required network-state permission.
 - Customer details now read the latest customer row from the observed list, so the Receiving payments switch and related actions stay in sync after a toggle.
 - Added Today/All filters and clearer payment details to Unknown Payments, and displayed customers' Amtel recharge numbers on customer cards.
 - Amtel airtime sale notifications now stay in the sales/reconciliation flow instead of being treated as unknown customer payments; these balance-less notices do not overwrite the saved EVC balance.

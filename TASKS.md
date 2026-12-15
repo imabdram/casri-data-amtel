@@ -34,6 +34,7 @@
 - [x] Hold recent manual-recharge matches for manual review instead of automatically queueing another USSD recharge.
 - [x] Added customer Amtel numbers to cards, transaction-ID clipboard copy and confirmed-bundle expiry details, removed sender-ID controls from Settings, and validated non-empty PINs.
 - [x] Customer details now use the live observed customer row so the Receiving payments switch animates to persisted state and subsequent actions use current data.
+- [x] Declared network-state access required by the Dashboard's connectivity status monitor to avoid launch-time permission failure.
 - [x] Fixed nullable transaction-reference handling in `AmtelConfirmParser` so all confirmation types require a valid reference.
 - [x] Audited app documentation against implemented logic; documented signing-certificate mismatch behavior, release pipeline ordering, and uninstall data-loss implications.
 

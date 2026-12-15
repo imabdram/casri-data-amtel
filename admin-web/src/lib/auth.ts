@@ -44,7 +44,7 @@ export function decodeAuthCookies(encoded?: string | null): AuthCookieMap {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return Object.fromEntries(
       Object.entries(parsed).filter(([name, value]) =>
-        /^[A-Za-z0-9_\-]+$/.test(name) && typeof value === "string" && value.length < 4096,
+        /^[A-Za-z0-9_.\-]+$/.test(name) && typeof value === "string" && value.length < 4096,
       ),
     ) as AuthCookieMap;
   } catch {

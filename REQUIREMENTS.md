@@ -69,6 +69,7 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 - `CALL_PHONE`
 - `READ_PHONE_STATE`
 - `POST_NOTIFICATIONS`
+- `ACCESS_NETWORK_STATE` (read connectivity status for the optional account status card; core workflows remain offline)
 - `RECEIVE_BOOT_COMPLETED`
 - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`
 - `SYSTEM_ALERT_WINDOW`
