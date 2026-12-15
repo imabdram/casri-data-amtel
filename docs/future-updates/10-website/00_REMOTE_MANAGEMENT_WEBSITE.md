@@ -22,7 +22,7 @@ The app's normal workflow must remain fully usable offline. Website management a
 
 ## Planned website functions
 
-- Sign in with the same verified email/password account used by the app, through the shared managed identity service; never authenticate directly against Neon.
+- Sign in with the same username-or-email/password account used by the app, through the shared managed identity service; never authenticate directly against Neon.
 - Add, edit, enable, disable, and search customers.
 - View transactions, failed transactions, unknown payments, and transaction details.
 - Request a retry/recharge for an eligible failed transaction, subject to the safety decision below.
@@ -72,9 +72,9 @@ Test command replay, expiry, revoked accounts/devices, offline delivery, duplica
 
 ## Authentication and security
 
-- Reuse one managed identity service for app and website email/password sign-in; do not create separate accounts or store passwords in Neon.
-- Verify email ownership, support password reset, rate-limit sign-in attempts, and offer MFA for account owners; require MFA before enabling remote recharge controls if the chosen provider supports it.
-- Require secure sessions, password recovery, rate limits, and revocation of lost devices/sessions.
+- Reuse one managed identity service for app and website password sign-in; do not create separate accounts or duplicate password storage in app-owned tables. Better Auth stores its own password hashes in Neon Auth.
+- Do not require email verification or send setup/reset email. Admins set initial passwords; users must change them at first sign-in. Password resets are admin-set initial passwords with the same forced-change step.
+- Require secure sessions, rate limits, and revocation of lost devices/sessions. Add MFA as later hardening before remote recharge controls.
 - Enforce authorization and account/tenant isolation in the backend for every customer, transaction, and command operation.
 - Use role permissions for viewing financial records, editing customers, and requesting recharges; log sensitive actions with actor and time.
 - Protect transport with HTTPS, store secrets only on the backend, and never embed Neon credentials in web assets or the Android APK.

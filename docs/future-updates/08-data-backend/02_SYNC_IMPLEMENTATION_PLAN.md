@@ -12,10 +12,11 @@ These are the remaining decisions to answer before the sync design is ready to b
 4. **Offline sending rule:** If Phone 2 is offline with a previously synced eligible transaction, should sending be disabled until it can claim online, or should the app allow offline send with a defined duplicate-risk policy? Default recommendation: require an online claim for account-shared transactions.
 5. **Conflict policy:** What should happen when both phones edit the same customer offline, or when one deletes a customer while another has a pending edit? Define mergeable fields, conflict review, and stale-edit behavior.
 6. **Initial data migration:** How should an existing installation's local customers and history be attached to the first signed-in operator account, deduplicated, and uploaded? Define behavior for data that already exists on both phones.
-7. **Sync trigger and hosting choice:** Confirm where the authenticated API runs (Vercel server routes or Neon Functions), and whether first release uses manual/connectivity-triggered sync only or enables Realtime/automatic background sync immediately.
-8. **Capability freshness/routing:** How long is a device's reported Amtel/payment-role readiness trusted? Define stale/offline state, route fallback, and what happens if the SIM is removed after the last capability update.
-9. **Cloud data lifecycle:** Confirm retention, account deletion/export, backup/restore, and tombstone cleanup periods for synced operational and payment records.
-10. **Production rollout:** Decide whether sync is opt-in per operator/devices during initial release and how to pause/disable sync safely if a backend issue occurs.
+7. **Authentication compatibility:** Neon Managed Better Auth is selected, but its current managed plugin list does not include the Better Auth Username plugin. Decide email login, a Vercel server-side username-to-email resolver, or self-hosted Better Auth before implementing username/password login.
+8. **Sync trigger:** First release uses manual **Sync now** plus connectivity-triggered retry; decide later whether to add Realtime or periodic background sync.
+9. **Capability freshness/routing:** How long is a device's reported Amtel/payment-role readiness trusted? Define stale/offline state, route fallback, and what happens if the SIM is removed after the last capability update.
+10. **Cloud data lifecycle:** Confirm retention, account deletion/export, backup/restore, and tombstone cleanup periods for synced operational and payment records.
+11. **Production rollout:** Decide whether sync is opt-in per operator/devices during initial release and how to pause/disable sync safely if a backend issue occurs.
 
 Already settled: one operator per account; at most two authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
 

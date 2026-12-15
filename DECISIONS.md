@@ -61,6 +61,10 @@ The primary bottom navigation is Dashboard, Customers, Transactions, and Setting
 
 The Settings screen may check the latest GitHub Release only after the user taps **Check for updates** and an internet connection is available. The app opens the selected APK asset in the system browser for download; it does not silently download or install updates, and it does not check in the background. An unavailable internet connection must not affect core offline operation.
 
+## Decision 20: Online delivery order and initial admin access
+
+Deliver online capabilities in this order: (1) Neon Postgres/Managed Better Auth database layer, (2) protected admin website in `admin-web/` deployed on Vercel, (3) Android sign-in, per-device two-SIM roles, offline-first sync, and Online/Offline/Pending Dashboard status. Administrators set an initial password for each account; the user must change it on first sign-in. Email verification and email-based password setup/reset are not used. Better Auth stores and hashes passwords in its own Neon Auth database tables; application tables store only the force-change flag. Username and email both work through the server-side resolver. The core SMS, Room, and USSD workflows must remain usable offline.
+
 ## Decision 19: Release signing continuity and local-data safety
 
 Every public release intended as an in-place update must use the same release signing key as the installed version. Android rejects an APK signed with a different certificate for the same application ID (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). USB install scripts use `adb install -r`, preserve local data, and do not uninstall to bypass the mismatch. Uninstalling may erase the local database and settings; the available JSON backup contains customers and ignored numbers only. Document this before asking an operator to uninstall. See `IMPLEMENTED_LOGIC.md` and `dev-tools/README.md`.

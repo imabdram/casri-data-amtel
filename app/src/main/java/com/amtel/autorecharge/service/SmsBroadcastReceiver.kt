@@ -44,6 +44,15 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                     else -> return@launch
                 }
 
+                if (provider != "AMTEL_CONFIRM") {
+                    val selectedPaymentSim = settings.paymentSmsSubscriptionId.first()
+                    val receivedOnSim = intent.getIntExtra("subscription", -1)
+                    when {
+                        selectedPaymentSim == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> return@launch
+                        selectedPaymentSim >= 0 && receivedOnSim != selectedPaymentSim -> return@launch
+                    }
+                }
+
                 val parsed = parserRegistry.parseByProvider(provider, sender, fullBody)
                     ?: parserRegistry.parse(sender, fullBody)
                     ?: return@launch

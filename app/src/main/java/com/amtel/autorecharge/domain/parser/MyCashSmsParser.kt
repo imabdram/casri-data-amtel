@@ -13,6 +13,8 @@ class MyCashSmsParser : SmsParser {
     }
 
     override fun parse(sender: String, body: String): ParsedSms? {
+        if (body.contains("You received Airtime from", ignoreCase = true)) return null
+
         val amount = extractAmount(body) ?: return null
         val payingNumber = extractPayingNumber(body) ?: return null
         val normalizedNumber = PhoneNormalizer.normalize(payingNumber)

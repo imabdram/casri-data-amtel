@@ -7,4 +7,5 @@ sealed class Screen(val route: String, val label: String, val icon: String) {
     data object Settings : Screen("settings", "Settings", "Settings")
     data object Customers : Screen("customers", "Customers", "Customers")
     data object UnknownPayments : Screen("unknown_payments", "Unknown", "UnknownPayments")
+    data object Account : Screen("account", "Account", "Account")
 }

@@ -28,16 +28,21 @@
 - [x] Release keystore (alias `casri`) configured and `v1.0.0` GitHub release with the signed APK published
 - [x] Backup import deduped so it never creates duplicate customers; added `BackupRepositoryImplTest` (3 cases)
 - [x] Unknown Payments "Ignore" now requires confirmation
+- [x] Added Today/All timestamp filtering and clearer customer/payment/time/amount details to Unknown Payments.
+- [x] Excluded Amtel airtime-sale notices from payment parsing and routed trusted sale notices through Amtel sales reconciliation.
+- [x] Added MYCASH merchant/subscriber parser coverage, including optional `ganacsade` and `Haraagaagu:waa`.
+- [x] Hold recent manual-recharge matches for manual review instead of automatically queueing another USSD recharge.
+- [x] Added customer Amtel numbers to cards, transaction-ID clipboard copy and confirmed-bundle expiry details, removed sender-ID controls from Settings, and validated non-empty PINs.
+- [x] Customer details now use the live observed customer row so the Receiving payments switch animates to persisted state and subsequent actions use current data.
 - [x] Fixed nullable transaction-reference handling in `AmtelConfirmParser` so all confirmation types require a valid reference.
 - [x] Audited app documentation against implemented logic; documented signing-certificate mismatch behavior, release pipeline ordering, and uninstall data-loss implications.
 
 ## In Progress
 
 - [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
-- [ ] Validate the larger payer number font in Unknown Payments with a debug build.
-- [ ] Remove the avatar from Unknown Payments rows; layout and changelog updated, build pending.
-- [ ] Support the MYCASH merchant message variant with `ganacsade` and `Haraagaagu:waa`; parser and format docs updated, tests not run.
-- [ ] Accept `071` / `71` prefixes for primary and secondary payer numbers; implementation and docs updated, tests not run.
+- [x] Validate the larger payer number font and avatar-free Unknown Payments layout with a debug build.
+- [x] Support both MYCASH merchant and subscriber variants, including merchant label and colon-formatted balance; parser tests added.
+- [x] Accept `071` / `71` prefixes for primary and secondary payer numbers; tests pass.
 - [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog reserves navigation/tappable insets and is offset upward by 24dp.
 - [ ] Set Automatic Recharge's first-run default to on while preserving saved user choices; implementation builds, behavior-level verification is pending.
 - [x] Add Room migration test(s), including the v4-to-v5 index migration
@@ -76,6 +81,20 @@
 - [x] `./gradlew assembleRelease` — R8/shrink-resources build succeeds and is signed with the release keystore (alias `casri`)
 - [x] Historical `./gradlew :app:connectedDebugAndroidTest` run — 13 tests passed on SM-M135FU (Android 14); this predates the current explicit-plan and strict-number validation changes. The latest connected run is recorded under Pending above.
 - [x] Manual Samsung SM-M135FU check of the customer form with the keyboard open and the recharge confirmation step (simulated data only, nothing sent)
+
+## Online program (development groundwork in progress)
+
+- [x] Phase 1 development foundation: verified the Neon project/region, rotated credentials, enabled Managed Better Auth on a separate development branch, and applied versioned app schema migrations 0001 and 0002. Production branch was left unchanged.
+- [x] Phase 2 local implementation foundation: created the protected Next.js `admin-web/` app, username/email login resolver, admin-set initial passwords with forced first-login changes, protected account APIs, and customer sync API.
+- [x] Phase 2 Git connection: created the `sales-qardho/admin-web` Vercel project, set its Git root directory to `admin-web/`, and connected `imabdram/casri-data-amtel` (`main`) for push-triggered deployments.
+- [x] Phase 2 Preview: deployed the forced first-login password change flow to https://admin-nohx1tduz-sales-qardho.vercel.app using Neon development credentials only; Vercel build is Ready and `/api/health` returned `ok`.
+- [ ] Phase 2 Production: review/apply production migrations and configure production database/auth variables, then deploy. No production deployment or admin bootstrap has happened.
+- [ ] Phase 3 Android completion: account login/navigation, encrypted session storage, device enrollment, provider-payment SIM role selector, connectivity/account status card, and service URL build configuration are implemented. Offline-first customer outbox, pull/apply, cursor, and Pending status remain to be implemented before sync is complete.
+- [x] Neon CLI authenticated; confirmed the `casri-data-amtel` project in Frankfurt, created a separate development branch from the empty production branch, and enabled Neon Managed Better Auth on development only. Production remains unchanged.
+- [x] Add and apply reviewed application schema migrations `0001_online_core.sql`, `0002_auth_rate_limits.sql`, and `0003_password_change_required.sql` to the development branch.
+- [ ] Deploy `admin-web/` after production schema and environment configuration. No admin account has been created yet.
+- [x] Replaced email setup links with admin-set initial passwords and forced first-login password changes; public sign-up is disabled on the development auth branch.
+- [x] Username/email login compatibility resolved with server-side account lookup; password authentication stays in Neon Managed Better Auth. No email verification or reset messages are required.
 
 ## Development tooling
 

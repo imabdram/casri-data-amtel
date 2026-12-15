@@ -7,6 +7,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.online.ConnectivityMonitor
+import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
@@ -27,7 +29,9 @@ class DashboardViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val amtelSalesEventRepository: AmtelSalesEventRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
-    private val settings: SettingsDataStore
+    private val settings: SettingsDataStore,
+    connectivityMonitor: ConnectivityMonitor,
+    sessionStore: OnlineSessionStore
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -80,6 +84,13 @@ class DashboardViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         refreshReadiness()
+
+        connectivityMonitor.online
+            .onEach { online -> _state.value = _state.value.copy(internetAvailable = online) }
+            .launchIn(viewModelScope)
+        sessionStore.signedIn
+            .onEach { signedIn -> _state.value = _state.value.copy(accountSignedIn = signedIn) }
+            .launchIn(viewModelScope)
     }
 
     fun setMasterSwitch(enabled: Boolean) {
@@ -122,6 +133,8 @@ class DashboardViewModel @Inject constructor(
         val unknownPaymentsCount: Int = 0,
         val actionNeededCount: Int = 0,
         val smsPermissionGranted: Boolean = true,
+        val internetAvailable: Boolean = false,
+        val accountSignedIn: Boolean = false,
         val simSelected: Boolean = false,
         val queueLength: Int = 0,
         val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null

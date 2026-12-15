@@ -188,23 +188,25 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     }
 
     detailsCustomer?.let { customer ->
+        // Read the live row so the switch animates and reflects DB state.
+        val currentCustomer = state.customers.firstOrNull { it.id == customer.id } ?: customer
         CustomerDetailsSheet(
-            customer = customer,
-            summary = state.summaries[customer.id],
+            customer = currentCustomer,
+            summary = state.summaries[currentCustomer.id],
             onDismiss = { detailsCustomer = null },
-            onToggleEnabled = { viewModel.toggleEnabled(customer) },
+            onToggleEnabled = { viewModel.toggleEnabled(currentCustomer) },
             onEdit = {
                 detailsCustomer = null
-                editingCustomer = customer
+                editingCustomer = currentCustomer
                 showForm = true
             },
             onRecharge = {
                 detailsCustomer = null
-                rechargeTarget = customer
+                rechargeTarget = currentCustomer
             },
             onDelete = {
                 detailsCustomer = null
-                deleteCandidate = customer
+                deleteCandidate = currentCustomer
             }
         )
     }

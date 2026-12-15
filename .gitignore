@@ -1,5 +1,8 @@
 *.iml
+.env*
+!.env.example
 .gradle/
+.kotlin/
 local.properties
 .idea/
 .DS_Store
@@ -9,3 +12,5 @@ captures/
 .cxx/
 app/build/
 app/release/
+
+.vercel

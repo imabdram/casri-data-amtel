@@ -1,18 +1,19 @@
 # Future database plan
 
-Status: **Planning only — the current app stores operational data in Room; no Neon backend is implemented**
+Status: **Development schema implemented through migrations 0001–0003; Android customer synchronization is still pending. Production remains untouched.**
 
 ## Open questions before schema implementation
 
 1. Approve the exact cloud field allowlist and map it to current Room entities; exclude PINs, raw SMS, and raw SIM subscription identifiers.
 2. Finalize sync event versioning, cursor semantics, conflict rules, tombstone retention, and transaction correction semantics.
-3. Choose Neon-managed vs self-managed Better Auth and confirm the backend/API hosting location.
-4. Confirm whether Neon Realtime is enabled for the first release or added after manual/cursor sync is correct.
-5. Decide how existing Room records are assigned to the first operator account and deduplicated across two phones.
-6. Finalize deletion/export, retention, backup/restore, encryption, and data-region requirements before production schema approval.
-7. Confirm which bundle/settings fields are account-wide versus phone-local.
+3. Username/email login is resolved through the server-side username-to-email resolver.
+4. Configure the trusted production origin and production environment settings. Email verification and email password recovery are not used.
+5. Confirm whether Neon Realtime is enabled for a later release or added after manual/cursor sync is correct.
+6. Decide how existing Room records are assigned to the first operator account and deduplicated across two phones.
+7. Finalize deletion/export, retention, backup/restore, encryption, and data-region requirements before production schema approval.
+8. Confirm which bundle/settings fields are account-wide versus phone-local.
 
-Settled choices: one operator per account, up to two authorized phones, Room remains the offline operating database, devices use a private authenticated API, and ordinary sync cannot initiate USSD.
+Settled choices: Neon Postgres with Neon Managed Better Auth; Vercel server-side routes host the admin app/API; one operator per account, up to two authorized phones, Room remains the offline operating database, devices use a private authenticated API, and ordinary sync cannot initiate USSD. Before applying migrations, confirm that the Neon project/branch selected in the console matches the intended target. The database credential shared in chat must be rotated; no credential belongs in this repository.
 
 ## Goals
 
@@ -149,12 +150,10 @@ Examples:
 
 ### Email address
 
-- Email is mandatory during account registration.
-- Email is used for password recovery and account verification.
-- Email is NOT the primary login username.
-- Do not require users to enter their email every time they log in.
-- Provide a password recovery process using a verified email address.
-- Never expose recovery tokens or verification codes in logs.
+- Store an email as a contact/login alias, but do not require ownership verification.
+- Users may sign in with either username or email; username resolution stays server-side.
+- Do not send verification, setup, or reset email.
+- If a user forgets a password, an admin sets a new initial password and the account must change it at the next sign-in.
 
 ### Login experience
 
@@ -299,7 +298,7 @@ Ordinary customer or configuration synchronization must never trigger USSD.
 2. Approve the account and authentication design.
 3. Design the API and PostgreSQL schema.
 4. Implement numeric username and numeric-only password support.
-5. Implement mandatory verified recovery email.
+5. Implement admin-set initial passwords and mandatory first-login password change; password hashes remain managed by Better Auth.
 6. Add stable UUIDs, local outbox and synchronization cursors.
 7. Implement the backend event feed and real-time delivery.
 8. Connect the management website.

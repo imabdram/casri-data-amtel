@@ -1,0 +1,16 @@
+/.git
+/.gradle
+/.kotlin
+/.idea
+/app
+/benchmark
+/buildSrc
+/dev-tools
+/docs
+/gradle
+/database
+/captures
+/.externalNativeBuild
+/.cxx
+/local.properties
+*.iml

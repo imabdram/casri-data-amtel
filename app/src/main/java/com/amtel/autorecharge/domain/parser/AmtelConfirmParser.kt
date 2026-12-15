@@ -14,27 +14,34 @@ class AmtelConfirmParser : SmsParser {
 
     override fun parse(sender: String, body: String): ParsedSms? {
         val isReversal = body.contains("Reversal of transaction", ignoreCase = true)
-        val ref = (if (isReversal) extractReversalRef(body) else extractRef(body))
+        val isReceivedAirtime = body.contains("You received Airtime from", ignoreCase = true)
+        val ref = (if (isReversal) extractReversalRef(body) else extractRef(body, isReceivedAirtime))
             ?: return null
         val amount = extractAmount(body) ?: return null
         val rechargeNumber = if (isReversal) extractRechargeNumber(body) ?: "" else extractRechargeNumber(body) ?: return null
-        val newEvcBalance = if (isReversal) extractNewBalance(body) ?: 0.0 else extractNewBalance(body) ?: return null
+        val newEvcBalance = extractNewBalance(body)
+        if (!isReversal && !isReceivedAirtime && newEvcBalance == null) return null
         val eventTimestamp = SmsEventTimeParser.parse(body)
 
         return ParsedSms.AmtelConfirmation(
             ref = ref,
             amount = amount,
             rechargeNumber = PhoneNormalizer.normalize(rechargeNumber),
-            newEvcBalance = newEvcBalance,
+            newEvcBalance = newEvcBalance ?: 0.0,
             isReversal = isReversal,
             reversedRef = if (isReversal) extractReversedRef(body) else null,
+            updatesEvcBalance = !isReversal && newEvcBalance != null,
             rawSms = body,
             timestamp = System.currentTimeMillis(),
             providerEventTimestamp = eventTimestamp
         )
     }
 
-    private fun extractRef(body: String): String? {
+    private fun extractRef(body: String, isReceivedAirtime: Boolean): String? {
+        if (isReceivedAirtime) {
+            return Regex("""TransactionID\s+is\s+([0-9]+)""", RegexOption.IGNORE_CASE)
+                .find(body)?.groupValues?.get(1)
+        }
         val regex = Regex("""^\s*([0-9]+)\s+confirmed""")
         return regex.find(body)?.groupValues?.get(1)
     }
@@ -50,12 +57,15 @@ class AmtelConfirmParser : SmsParser {
     }
 
     private fun extractAmount(body: String): Double? {
-        val regex = Regex("""(?:sell\s+\$\+?|and\s+\$\+?)([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val regex = Regex(
+            """(?:sell\s+\$\+?|and\s+\$\+?|Amount\s+is\s+\$\+?)([0-9]+(?:\.[0-9]+)?)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
     private fun extractRechargeNumber(body: String): String? {
-        val regex = Regex("""airtime\s+to\s+([0-9]+)""")
+        val regex = Regex("""airtime\s+(?:to|from)\s+([+]?[0-9]+)""", RegexOption.IGNORE_CASE)
         return regex.find(body)?.groupValues?.get(1)
     }
 

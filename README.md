@@ -6,6 +6,8 @@ For the complete description of behavior implemented in code—including payment
 
 ## Prerequisites
 
+Online account, admin, and sync work is planned and not implemented yet. The requested order is Neon database/auth, protected admin website in `admin-web/` deployed to Vercel, then Android sign-in, per-device two-SIM setup, offline-first sync, and Dashboard connectivity status. See the [online implementation order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md) and [Vercel admin deployment guide](docs/WEBSITE_DEPLOYMENT.md). The provided Neon database credential must be rotated before use; do not store secrets in this repository.
+
 - Android SDK at `C:\Users\dhom\AppData\Local\Android\Sdk` (or set `ANDROID_HOME`)
 - Java 17+ (JAVA_HOME or `java` on PATH)
 - Gradle 8.7 (wrapper provided; see workaround below if download fails)

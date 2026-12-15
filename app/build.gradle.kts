@@ -8,6 +8,10 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+val onlineApiBaseUrl = providers.gradleProperty("ONLINE_API_BASE_URL")
+    .orElse(providers.environmentVariable("ONLINE_API_BASE_URL"))
+    .getOrElse("")
+
 android {
     namespace = "com.amtel.autorecharge"
     compileSdk = 35
@@ -18,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = rootProject.extra["versionCode"] as Int
         versionName = rootProject.extra["versionName"] as String
+        buildConfigField("String", "ONLINE_API_BASE_URL", "\"$onlineApiBaseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

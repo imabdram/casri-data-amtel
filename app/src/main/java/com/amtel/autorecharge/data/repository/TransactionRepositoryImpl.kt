@@ -81,6 +81,14 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.findPendingByRechargeAndAmount(rechargeNumber, amount)
     }
 
+    override suspend fun findRecentManualRecharge(
+        customerId: Long,
+        payingNumber: String,
+        since: Long
+    ): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.findRecentManualRecharge(customerId, payingNumber, since)
+    }
+
     override suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double> =
         withContext(Dispatchers.IO) {
             val stats = transactionDao.getTodayStats(startOfDay)

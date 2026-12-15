@@ -2,6 +2,16 @@
 
 # Unreleased
 
+- Customer details now read the latest customer row from the observed list, so the Receiving payments switch and related actions stay in sync after a toggle.
+- Added Today/All filters and clearer payment details to Unknown Payments, and displayed customers' Amtel recharge numbers on customer cards.
+- Amtel airtime sale notifications now stay in the sales/reconciliation flow instead of being treated as unknown customer payments; these balance-less notices do not overwrite the saved EVC balance.
+- MYCASH merchant and subscriber variants parse their payer names, normalized numbers, amounts, and balance punctuation correctly.
+- Recent manual recharges now put matching incoming payments into manual review instead of automatically queuing another USSD recharge.
+- Transaction details now offer a clipboard Copy action for the transaction ID and show Bulaal/Bulaal Lite expiry countdowns or "No expiry date" for Tanaad.
+- Removed SMS sender-ID configuration from Settings while retaining stored defaults and parser routing. Non-empty Amtel PINs now require at least four digits before they can be saved.
+- Replaced email setup/verification links with administrator-set initial passwords and mandatory first-sign-in password changes. Neon Managed Better Auth owns password hashing/storage; app database rows only flag accounts that still need to change their initial password. Public sign-up is disabled on the development auth branch.
+- Added a development-only Neon online foundation: versioned account/device/sync schema, Managed Better Auth integration, protected admin/operator APIs, username-or-email sign-in, verified-email setup flow, and a two-device enrollment limit. Production Neon remains untouched; email delivery and Vercel deployment still require service configuration.
+- Added Android account login/navigation with encrypted session storage, per-phone payment SMS SIM selection, and an internet/account status card beside Next Ready. Customer outbox/pull sync and pending status are not yet implemented; the existing local Room and recharge paths remain in use.
 - Duplicate payment and Amtel numbers now show an inline warning while entering the number in the Add Customer form.
 - Increased the payer number font size in Unknown Payments cards for better readability.
 - Removed the avatar beside unknown payment details to give the sender and payment information more room.

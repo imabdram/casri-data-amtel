@@ -1,6 +1,6 @@
-# Admin and User Websites: Vercel Deployment
+# Admin Website: Vercel Deployment
 
-This guide describes how to host two separate websites from the same Git repository: one for administrators and one for users. Each site is a separate Vercel project, while both projects connect to this repository.
+The first online web deliverable is the protected administrator website in `admin-web/`, deployed from this repository to Vercel. An operator-facing website is a later phase and is not part of the initial deployment.
 
 ## Suggested repository layout
 
@@ -10,32 +10,31 @@ Keep the Android app and both websites in the existing repository:
 casri-data-amtel/
   app/                 # Android application
   admin-web/            # Admin website
-  user-web/             # User website
 ```
 
 Each website should have its own `package.json`, framework configuration, and build scripts in its folder. The exact build settings depend on the framework selected for each site.
 
 ## Create the Vercel projects
 
+**Current status (2026-12-15):** The `admin-web` Vercel project is created under the `sales-qardho` team, rooted at `admin-web/`, and connected to `imabdram/casri-data-amtel` on GitHub with `main` as the production branch. The latest protected Preview is `https://admin-nohx1tduz-sales-qardho.vercel.app`, deployed with Neon development settings; its health endpoint returned `ok`. It supports admin-set initial passwords and forces users to change them at first sign-in. Production has not been deployed. Configure production environment values and apply/review production schema migrations before promoting.
+
 1. Push the repository to GitHub, GitLab, or Bitbucket and make sure the website folders are committed.
 2. In Vercel, choose **Add New → Project** and import the repository.
 3. Create the admin project and set **Root Directory** to `admin-web`.
-4. Create another Vercel project from the same repository and set **Root Directory** to `user-web`.
-5. For each project, confirm the detected framework, install command, build command, and output directory. Vercel usually detects these from the framework and project configuration; use the settings expected by the app in that folder.
-6. Deploy each project. Vercel will build each project from its configured root directory.
+4. Confirm the detected framework, install command, build command, and output directory expected by `admin-web/`.
+5. Set the environment values described in `admin-web/README.md`, then deploy a Preview and verify authorization before Production.
 
 ## Deployments from Git
 
 Connect each Vercel project to the same Git repository and choose the production branch, commonly `main`. Commits pushed to that branch trigger production deployments. Other branches and pull requests can create preview deployments, depending on each project's Git settings.
 
-Because both Vercel projects use the same repository, a change anywhere in the repository may cause both projects to be considered for a deployment. If desired, configure **Ignored Build Step** for each project so it skips a build when that site's folder has no relevant changes. Verify the behavior with a preview deployment before relying on it.
+Configure **Ignored Build Step** if Android-only changes should skip the admin site build; verify with a preview deployment.
 
 ## Domains
 
 Assign a domain to each Vercel project, for example:
 
-- Admin: `admin.example.com`
-- User site: `app.example.com` or `example.com`
+- Admin: a dedicated admin subdomain such as `admin.example.com`
 
 Add the domain under the corresponding Vercel project's **Settings → Domains**, then follow Vercel's DNS instructions at the domain provider. The two projects can use different domains or subdomains.
 
@@ -48,4 +47,6 @@ Add the domain under the corresponding Vercel project's **Settings → Domains**
 
 ## Key point
 
-One repository is enough. Use two Vercel projects with different root directories so each site has its own deployment settings, URL, and environment variables. The Android app can remain in the repository without being deployed to Vercel.
+Neon is the shared PostgreSQL and Managed Better Auth backend. Android and web clients call the protected Next.js API; neither client receives database credentials. Room remains the phone's local operating database. Keep development credentials in Vercel Preview and production credentials in Production only. Configure a trusted site origin before admin/operator setup. Admins set initial passwords; Better Auth hashes and stores them in Neon Auth. Users must change the initial password at first sign-in. No email sender is required. Android customer outbox/pull sync remains pending.
+
+One Vercel project rooted at `admin-web/` is the first web deployment. The Android app remains in the repository and is not deployed to Vercel.

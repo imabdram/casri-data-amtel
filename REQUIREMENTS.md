@@ -27,6 +27,10 @@
 23. Export/import customers and ignored numbers only; backups do not include transactions, settings, or PIN.
 24. When adding or editing a customer, accept payer numbers only as 090xxxxxxx / 061xxxxxxx / 063xxxxxxx / 071xxxxxxx (10 digits with the leading 0) or 90xxxxxxx / 61xxxxxxx / 63xxxxxxx / 71xxxxxxx (9 digits without it); accept Amtel recharge numbers only as 071xxxxxxx (10 digits) or 71xxxxxxx (9 digits). Apply the payer rule to an optional second payer number as well.
 25. The Add Customer form is shared by Customers and Unknown Payments. New customers have no preselected plan; require an explicit choice from the Zone 2 / Zone 1 grouped list. Unknown-payment creation pre-fills the sender name and payer number.
+26. A recent manual recharge for a customer or payer number places a subsequent matching payment in `MANUAL_REVIEW`; it must not automatically enqueue another USSD recharge.
+27. Unknown Payments can filter by Today or All using the payment timestamp. Customer cards show the Amtel recharge number. Confirmed Bulaal bundles show their bundle-duration countdown; Tanaad bundles show no expiry date.
+28. Amtel PIN is optional, but a non-empty PIN must contain at least four digits and invalid values are not saved.
+29. Settings do not expose SMS sender-ID configuration; stored sender defaults and parser routing remain unchanged.
 
 ## Built-in bundle amounts
 
@@ -49,6 +53,15 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 6. Versioned releases (`versionCode` / `versionName` in `versions.gradle.kts`).
 7. Room schema export and explicit migrations.
 8. ProGuard/R8 enabled for release builds.
+
+## Planned Online Requirements (not implemented)
+
+1. Deliver online capabilities in this order: Neon Postgres/Managed Better Auth database foundation; protected administrator website deployed on Vercel; Android sign-in, per-device two-SIM roles, offline-first sync, and Dashboard Online/Offline/Pending status.
+2. Room remains the local operating source; loss of internet cannot block SMS processing, local records, or USSD recharge workflows.
+3. Initialize the admin privately with an owner-chosen initial password. Admin-created operators receive an admin-chosen initial password and must change it on first sign-in. Keep public registration disabled; do not send setup/reset email. Neon Managed Better Auth owns password hashing and storage; app tables store only the first-login-change flag.
+4. Each account may authorize at most two phones. Payment SMS SIM and Amtel sending SIM roles are configured independently on each phone and are never copied from another device.
+5. Sync is account-scoped, idempotent, resumable, and never starts USSD. PINs, raw SMS bodies, and physical SIM subscription identifiers stay local.
+6. Allow login using either username or email, resolving usernames to email only in the server route. Force a password change before an invited account can use admin or mobile APIs.
 
 ## Permissions
 

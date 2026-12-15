@@ -29,6 +29,7 @@ class SettingsDataStore @Inject constructor(
         val MASTER_SWITCH = booleanPreferencesKey("cdar_master_switch")
         val AMTEL_PIN = stringPreferencesKey("cdar_amtel_pin")
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
+        val PAYMENT_SMS_SUBSCRIPTION_ID = intPreferencesKey("cdar_payment_sms_subscription_id")
         val LATEST_EVC_BALANCE = doublePreferencesKey("cdar_latest_evc_balance")
         val USSD_DELAY_MS = intPreferencesKey("cdar_ussd_delay_ms")
         val EXTERNAL_REVIEW_WINDOW_MS = intPreferencesKey("cdar_external_review_window_ms")
@@ -49,6 +50,9 @@ class SettingsDataStore @Inject constructor(
 
     val amtelSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.AMTEL_SUBSCRIPTION_ID] ?: -1 }
+
+    val paymentSmsSubscriptionId: Flow<Int> = dataStore.data
+        .map { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] ?: PAYMENT_SMS_ANY_SIM }
 
     val latestEvcBalance: Flow<Double?> = dataStore.data
         .map { it[Keys.LATEST_EVC_BALANCE] }
@@ -92,6 +96,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setAmtelSubscriptionId(id: Int) {
         dataStore.edit { it[Keys.AMTEL_SUBSCRIPTION_ID] = id }
+    }
+
+    suspend fun setPaymentSmsSubscriptionId(id: Int) {
+        dataStore.edit { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] = id }
     }
 
     suspend fun setLatestEvcBalance(balance: Double) {
@@ -144,6 +152,8 @@ class SettingsDataStore @Inject constructor(
     }
 
     companion object {
+        const val PAYMENT_SMS_NOT_ON_DEVICE = -1
+        const val PAYMENT_SMS_ANY_SIM = -2
         const val DEFAULT_EXTERNAL_REVIEW_WINDOW_MS = 30 * 60 * 1000
         const val MIN_EXTERNAL_REVIEW_WINDOW_MS = 5 * 60 * 1000
         const val MAX_EXTERNAL_REVIEW_WINDOW_MS = 60 * 60 * 1000

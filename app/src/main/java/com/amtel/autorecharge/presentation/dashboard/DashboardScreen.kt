@@ -58,7 +58,8 @@ fun DashboardScreen(
     onOpenUnknownPayments: () -> Unit,
     onOpenCustomers: () -> Unit,
     onOpenTransactions: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -101,6 +102,8 @@ fun DashboardScreen(
                     onToggle = viewModel::setMasterSwitch,
                     onOpenSettings = onOpenSettings
                 )
+
+                OnlineStatusCard(state = state, onOpenAccount = onOpenAccount)
 
                 BalanceHero(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
@@ -173,6 +176,40 @@ fun DashboardScreen(
                 )
                 RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
             }
+        }
+    }
+}
+
+@Composable
+private fun OnlineStatusCard(
+    state: DashboardViewModel.DashboardState,
+    onOpenAccount: () -> Unit
+) {
+    val statusColor = if (state.internetAvailable) CasriTheme.colors.success
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(9.dp).background(statusColor, CircleShape)
+            )
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (state.internetAvailable) "Online" else "Offline",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = statusColor
+                )
+                Text(
+                    text = when {
+                        !state.internetAvailable -> "Local payments and recharges remain available."
+                        !state.accountSignedIn -> "Sign in to connect this phone to your account."
+                        else -> "This phone is connected to your operator account."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            CasriTextAction(text = if (state.accountSignedIn) "Account" else "Sign in", onClick = onOpenAccount)
         }
     }
 }

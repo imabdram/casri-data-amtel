@@ -52,6 +52,7 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - `ganacsade` is a merchant label and is omitted from the parsed payer name; the merchant name follows it.
 - The balance parser accepts both `Haraagaagu waa USD...` and `Haraagaagu:waa USD...` punctuation.
 - The amount, payer number, date/time, and balance feed the existing MYCASH duplicate key.
+- Both merchant and subscriber numbers are normalized to the local phone-number form before customer matching.
 
 ## EVC (`192` / `EVCPlus`)
 
@@ -77,6 +78,15 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - `rechargeNumber` = value after `airtime to `.
 - `newEvcBalance` = value after `New EVC balance is $`.
 - Action: update `latestEvcBalance` in DataStore and mark matching `SENT`/`SENDING` transaction as `CONFIRMED`.
+
+### Airtime sale notification
+```
+You received Airtime from 252710000040 - mfsuser on 15/12/2026 09:59:52, TransactionID is 04366700000030524827; Amount is $+5.00 ...
+```
+- This is an Amtel sale notification, not a mobile-money payment.
+- When received from a trusted Amtel confirmation sender, it is parsed as a sale event and uses the existing confirmation/sales reconciliation path; it does not enter Unknown Payments.
+- It has no EVC balance value, so it must not overwrite the stored balance.
+- Payment parsers explicitly reject this notification wording.
 
 ### Reversal
 ```

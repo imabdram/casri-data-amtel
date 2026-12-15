@@ -18,6 +18,7 @@ import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
+import com.amtel.autorecharge.domain.ussd.AmtelPinRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,10 +43,18 @@ class SettingsViewModel @Inject constructor(
 
     init {
         settings.amtelPin
-            .onEach { _state.value = _state.value.copy(pin = it) }
+            .onEach {
+                _state.value = _state.value.copy(
+                    pin = it,
+                    pinError = AmtelPinRules.validationError(it)
+                )
+            }
             .launchIn(viewModelScope)
         settings.amtelSubscriptionId
             .onEach { _state.value = _state.value.copy(subscriptionId = it) }
+            .launchIn(viewModelScope)
+        settings.paymentSmsSubscriptionId
+            .onEach { _state.value = _state.value.copy(paymentSmsSubscriptionId = it) }
             .launchIn(viewModelScope)
         settings.ussdDelayMs
             .onEach { _state.value = _state.value.copy(ussdDelayMs = it) }
@@ -132,11 +141,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setPin(pin: String) {
+        val error = AmtelPinRules.validationError(pin)
+        pendingWrites["pin"]?.cancel()
+        _state.value = _state.value.copy(pinError = error)
+        if (error != null) return
         scheduleWrite("pin") { settings.setAmtelPin(pin) }
     }
 
     fun setSubscriptionId(id: Int) {
         viewModelScope.launch { settings.setAmtelSubscriptionId(id) }
+    }
+
+    fun setPaymentSmsSubscriptionId(id: Int) {
+        viewModelScope.launch { settings.setPaymentSmsSubscriptionId(id) }
     }
 
     fun setUssdDelay(delay: Int) {
@@ -228,6 +245,7 @@ class SettingsViewModel @Inject constructor(
     data class SettingsState(
         val pin: String = "",
         val subscriptionId: Int = -1,
+        val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
         val ussdDelayMs: Int = 6000,
         val externalReviewWindowMs: Int = SettingsDataStore.DEFAULT_EXTERNAL_REVIEW_WINDOW_MS,
         val sahalSenders: String = "",
@@ -246,7 +264,8 @@ class SettingsViewModel @Inject constructor(
         val overlayEnabled: Boolean = true,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,
-        val availableUpdate: AppUpdate? = null
+        val availableUpdate: AppUpdate? = null,
+        val pinError: String? = null
     )
 
     data class SimInfo(val id: Int, val label: String)

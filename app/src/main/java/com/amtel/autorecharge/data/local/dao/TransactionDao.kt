@@ -112,6 +112,23 @@ interface TransactionDao {
 
     @Query(
         """
+        SELECT * FROM transactions
+        WHERE provider = 'MANUAL'
+          AND timestamp >= :since
+          AND status IN ('QUEUED', 'SENDING', 'SENT', 'CONFIRMED', 'FAILED')
+          AND (customerId = :customerId OR payingNumber = :payingNumber)
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findRecentManualRecharge(
+        customerId: Long,
+        payingNumber: String,
+        since: Long
+    ): TransactionEntity?
+
+    @Query(
+        """
         SELECT * FROM transactions 
         WHERE timestamp >= :startOfDay 
         ORDER BY timestamp DESC

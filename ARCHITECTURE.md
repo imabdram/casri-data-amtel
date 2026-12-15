@@ -46,6 +46,10 @@ ViewModels combine Room flows and DataStore settings into screen state. Customer
 - Notifications and foreground execution: notification permission where required and special-use foreground service declaration.
 - Boot: `RECEIVE_BOOT_COMPLETED`; restart is conditional on the master switch.
 - Updates: HTTPS to GitHub is used only after user action; it opens an APK in the system browser and does not silently install it.
+
+## Planned online architecture (not implemented)
+
+Online work follows this order: Neon Postgres with Neon Managed Better Auth; protected `admin-web/` with server-side API routes deployed to Vercel; then Android account login, per-device payment/Amtel SIM role setup, offline-first synchronization, and Online/Offline/Pending status beside Next Ready on the Dashboard. Room remains the local operating database; internet loss must not block SMS processing or USSD. The managed auth Username plugin compatibility gap is an implementation gate. Do not embed database or auth secrets in Android/browser artifacts. See [online delivery order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md).
 - Backup: Android Storage Access Framework; JSON contains customer and ignored-number records only.
 
 ## Source of truth

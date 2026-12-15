@@ -1,19 +1,20 @@
 # Future Neon/PostgreSQL synchronization
 
-Status: **Planning only — not implemented**
+Status: **Development schema and authenticated sync API implemented; Android offline outbox/pull and production setup are pending.**
 
 ## Open questions before backend implementation
 
-1. Choose Neon-managed Better Auth or self-managed Better Auth after the username/password, admin, recovery, and Android-token prototype.
-2. Choose where authenticated API endpoints run (Vercel server routes or Neon Functions) and define deployment/operations ownership.
-3. Approve exact schema fields, data retention, encryption, account export/deletion, and backup/restore procedures.
-4. Define atomic device registration/revocation and the maximum-two-device race behavior.
-5. Finalize upload/pull API shapes, cursor advancement, idempotency, event ordering, and schema version compatibility.
-6. Define transaction conflict/send-claim semantics so two phones cannot send the same shared eligible transaction.
-7. Decide initial-sync behavior for existing Room data and data already present on both phones.
-8. Confirm whether Realtime is first-release scope or a later wake-up optimization.
+1. Username/password UX is resolved with a Vercel server-side username-to-email resolver.
+2. Verify the intended Neon project/branch, rotate the database credential shared in chat, and provision separate development/staging data before production.
+3. Configure the trusted Vercel origins and production environment values. Email verification and setup/reset emails are not part of this project.
+4. Approve exact schema fields, data retention, encryption, account export/deletion, and backup/restore procedures.
+5. Define atomic device registration/revocation and the maximum-two-device race behavior.
+6. Finalize upload/pull API shapes, cursor advancement, idempotency, event ordering, and schema version compatibility.
+7. Define transaction conflict/send-claim semantics so two phones cannot send the same shared eligible transaction.
+8. Decide initial-sync behavior for existing Room data and data already present on both phones.
+9. Confirm whether Realtime is first-release scope or a later wake-up optimization.
 
-Settled choices: Neon is private behind an authenticated API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized.
+Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server routes provide the authenticated application API; Neon stays behind that API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized. Do not reuse a database credential exposed in chat.
 
 The goal for a later version is to let each person or operator keep their app data associated with their own account, while preserving the app’s offline behavior. Neon would host PostgreSQL storage behind an authenticated sync API; the Android app would not connect directly to the database.
 

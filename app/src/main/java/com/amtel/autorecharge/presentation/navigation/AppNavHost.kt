@@ -16,6 +16,7 @@ import com.amtel.autorecharge.presentation.dashboard.DashboardScreen
 import com.amtel.autorecharge.presentation.settings.SettingsScreen
 import com.amtel.autorecharge.presentation.transactions.TransactionsScreen
 import com.amtel.autorecharge.presentation.unknown.UnknownPaymentsScreen
+import com.amtel.autorecharge.presentation.account.AccountScreen
 
 @Composable
 fun AppNavHost(
@@ -37,7 +38,8 @@ fun AppNavHost(
                     onOpenUnknownPayments = { navController.navigate(Screen.UnknownPayments.route) },
                     onOpenCustomers = { navController.navigate(Screen.Customers.route) },
                     onOpenTransactions = { navController.navigate(Screen.Transactions.route) },
-                    onOpenSettings = { navController.navigate(Screen.Settings.route) }
+                    onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                    onOpenAccount = { navController.navigate(Screen.Account.route) }
                 )
             }
             composable(Screen.Transactions.route) {
@@ -47,13 +49,16 @@ fun AppNavHost(
                 AutomationScreen(viewModel = hiltViewModel())
             }
             composable(Screen.Settings.route) {
-                SettingsScreen(viewModel = hiltViewModel())
+                SettingsScreen(viewModel = hiltViewModel(), onOpenAccount = { navController.navigate(Screen.Account.route) })
             }
             composable(Screen.Customers.route) {
                 CustomersScreen(viewModel = hiltViewModel())
             }
             composable(Screen.UnknownPayments.route) {
                 UnknownPaymentsScreen(viewModel = hiltViewModel())
+            }
+            composable(Screen.Account.route) {
+                AccountScreen(viewModel = hiltViewModel(), onBack = { navController.popBackStack() })
             }
         }
     }

@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -157,7 +156,7 @@ private val permissionItems = buildList {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = remember(context) { context as? Activity }
@@ -231,6 +230,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     }
 
     var simMenuExpanded by remember { mutableStateOf(false) }
+    var paymentSimMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -255,11 +255,26 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     .padding(bottom = CasriSpacing.Hero),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
+                SettingsSection(title = "Online account", icon = Icons.Outlined.Lock) {
+                    CasriCard(onClick = onOpenAccount) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Outlined.Lock, contentDescription = null)
+                            Text("Sign in and sync customers", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
                 SimCardSection(
                     state = state,
                     menuExpanded = simMenuExpanded,
                     onMenuExpandedChange = { simMenuExpanded = it },
                     onSelectSim = viewModel::setSubscriptionId
+                )
+
+                PaymentSmsSimSection(
+                    state = state,
+                    menuExpanded = paymentSimMenuExpanded,
+                    onMenuExpandedChange = { paymentSimMenuExpanded = it },
+                    onSelectSim = viewModel::setPaymentSmsSubscriptionId
                 )
 
                 PinSection(state = state, viewModel = viewModel)
@@ -287,8 +302,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
 
                 AppearanceSection(state = state, viewModel = viewModel)
-
-                AdvancedSmsSection(state = state, viewModel = viewModel)
 
                 AppInfoSection(
                     state = state,
@@ -373,6 +386,70 @@ private fun SimCardSection(
             style = MaterialTheme.typography.bodySmall,
             color = if (selectedSim != null) CasriTheme.colors.success
             else CasriTheme.colors.warning,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
+        )
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun PaymentSmsSimSection(
+    state: SettingsViewModel.SettingsState,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
+    onSelectSim: (Int) -> Unit
+) {
+    val selected = state.simList.find { it.id == state.paymentSmsSubscriptionId }
+    val selectionLabel = when (state.paymentSmsSubscriptionId) {
+        SettingsDataStore.PAYMENT_SMS_ANY_SIM -> "Any SIM (current behavior)"
+        SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this device"
+        else -> selected?.label ?: "Select payment SMS SIM"
+    }
+    SettingsSection(
+        title = "Payment SMS SIM",
+        icon = Icons.AutoMirrored.Outlined.Message,
+        subtitle = "Choose the SIM that receives Sahal, MyCash, and EVC messages",
+        initiallyExpanded = true
+    ) {
+        ExposedDropdownMenuBox(
+            expanded = menuExpanded,
+            onExpandedChange = onMenuExpandedChange,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = selectionLabel,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Payment SMS receive role") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuExpanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor()
+            )
+            ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { onMenuExpandedChange(false) }) {
+                DropdownMenuItem(
+                    text = { Text("Any SIM (current behavior)") },
+                    onClick = { onSelectSim(SettingsDataStore.PAYMENT_SMS_ANY_SIM); onMenuExpandedChange(false) }
+                )
+                state.simList.forEach { sim ->
+                    DropdownMenuItem(
+                        text = { Text(sim.label) },
+                        onClick = { onSelectSim(sim.id); onMenuExpandedChange(false) }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Not on this device") },
+                    onClick = { onSelectSim(SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE); onMenuExpandedChange(false) }
+                )
+            }
+        }
+        Text(
+            text = when {
+                state.paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Payment SMS matching is disabled on this phone."
+                state.paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_ANY_SIM -> "Payment messages from either SIM are accepted."
+                selected != null -> "Payment messages are accepted from ${selected.label}."
+                else -> "The selected SIM is not currently available."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
     }
@@ -582,6 +659,7 @@ private fun PinSection(
             },
             label = { Text("Amtel PIN") },
             singleLine = true,
+            isError = state.pinError != null,
             visualTransformation = if (pinVisible) {
                 VisualTransformation.None
             } else {
@@ -600,7 +678,9 @@ private fun PinSection(
                     )
                 }
             },
-            supportingText = { Text("Leave empty to dial USSD without PIN.") },
+            supportingText = {
+                Text(state.pinError ?: "Leave empty to dial USSD without PIN.")
+            },
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -673,44 +753,6 @@ private fun RechargeAutomationSection(
                 SliderEdge("60 min")
             }
         }
-    }
-}
-
-@Composable
-private fun AdvancedSmsSection(
-    state: SettingsViewModel.SettingsState,
-    viewModel: SettingsViewModel
-) {
-    SettingsSection(
-        title = "Advanced SMS Configuration",
-        icon = Icons.Outlined.Sms,
-        subtitle = "Manage supported SMS sender IDs and message detection rules.",
-        initiallyExpanded = false
-    ) {
-        SenderField(
-            label = "SAHAL senders",
-            description = "Sender IDs for Sahal payment messages (default 898).",
-            value = state.sahalSenders,
-            onValueChange = viewModel::setSahalSenders
-        )
-        SenderField(
-            label = "MYCASH senders",
-            description = "Sender IDs for MyCash payment messages (default MYCASH).",
-            value = state.mycashSenders,
-            onValueChange = viewModel::setMycashSenders
-        )
-        SenderField(
-            label = "Amtel confirmation senders",
-            description = "Sender IDs for Amtel recharge confirmations (default 913).",
-            value = state.amtelConfirmSenders,
-            onValueChange = viewModel::setAmtelConfirmSenders
-        )
-        SenderField(
-            label = "EVC senders",
-            description = "Sender IDs for EVC payment messages (default 192, EVCPlus, EVC PLUS).",
-            value = state.evcSenders,
-            onValueChange = viewModel::setEvcSenders
-        )
     }
 }
 
@@ -1016,36 +1058,6 @@ private fun SectionIcon(icon: ImageVector) {
             modifier = Modifier.size(CasriSizes.IconSmall)
         )
     }
-}
-
-@Composable
-private fun SenderField(
-    label: String,
-    description: String,
-    value: String,
-    onValueChange: (String) -> Unit
-) {
-    val error = senderIdsError(value)
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        isError = error != null,
-        supportingText = { Text(error ?: description) },
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-private fun senderIdsError(value: String): String? {
-    if (value.isBlank()) return "Enter at least one sender ID."
-    val tokens = value.split(",").map { it.trim() }
-    if (tokens.any { it.isEmpty() }) return "Remove empty entries between commas."
-    val invalid = tokens.firstOrNull { token ->
-        token.any { !it.isLetterOrDigit() && it != '-' && it != '_' }
-    }
-    if (invalid != null) return "\"$invalid\" contains unsupported characters."
-    return null
 }
 
 @Composable

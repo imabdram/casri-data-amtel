@@ -14,17 +14,19 @@ class CustomerNumberRulesTest {
         assertNull(CustomerNumberRules.paymentNumberError("611234567"))
         assertNull(CustomerNumberRules.paymentNumberError("0631234567"))
         assertNull(CustomerNumberRules.paymentNumberError("631234567"))
+        assertNull(CustomerNumberRules.paymentNumberError("0711234567"))
+        assertNull(CustomerNumberRules.paymentNumberError("711234567"))
         assertNull(CustomerNumberRules.paymentNumberError("061 123 4567"))
     }
 
     @Test
     fun `rejects unsupported payer prefixes and lengths`() {
         assertEquals(
-            "Payment number must be 090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, or 063xxxxxxx / 63xxxxxxx.",
-            CustomerNumberRules.paymentNumberError("0711234567")
+            "Payment number must be 090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, 063xxxxxxx / 63xxxxxxx, or 071xxxxxxx / 71xxxxxxx.",
+            CustomerNumberRules.paymentNumberError("0811234567")
         )
         assertEquals(
-            "Payment number must be 090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, or 063xxxxxxx / 63xxxxxxx.",
+            "Payment number must be 090xxxxxxx / 90xxxxxxx, 061xxxxxxx / 61xxxxxxx, 063xxxxxxx / 63xxxxxxx, or 071xxxxxxx / 71xxxxxxx.",
             CustomerNumberRules.paymentNumberError("90123456")
         )
     }

@@ -35,10 +35,13 @@ import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriSegment
+import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import java.util.Calendar
 
 @Composable
 fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
@@ -66,34 +69,12 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                 }
             )
 
-            if (state.payments.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CasriEmptyState(
-                        icon = Icons.Default.Warning,
-                        title = "No unknown payments",
-                        description = "Payments that cannot be matched to a customer appear here."
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = CasriSpacing.Section,
-                        end = CasriSpacing.Section,
-                        bottom = CasriSpacing.Large
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
-                ) {
-                    items(state.payments, key = { it.id }) { payment ->
-                        UnknownPaymentCard(
-                            payment = payment,
-                            onAddCustomer = { selectedPayment = payment },
-                            onDismiss = { viewModel.dismiss(payment) },
-                            onIgnore = { ignoreCandidate = payment }
-                        )
-                    }
-                }
-            }
+            UnknownPaymentsList(
+                payments = state.payments,
+                onAddCustomer = { selectedPayment = it },
+                onDismiss = viewModel::dismiss,
+                onIgnore = { ignoreCandidate = it }
+            )
         }
     }
 
@@ -163,6 +144,81 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
 }
 
 @Composable
+internal fun UnknownPaymentsList(
+    payments: List<UnknownPaymentEntity>,
+    onAddCustomer: (UnknownPaymentEntity) -> Unit,
+    onDismiss: (UnknownPaymentEntity) -> Unit,
+    onIgnore: (UnknownPaymentEntity) -> Unit
+) {
+    var selectedFilter by remember { mutableStateOf(UnknownPaymentFilter.TODAY) }
+    val visiblePayments = remember(payments, selectedFilter) {
+        when (selectedFilter) {
+            UnknownPaymentFilter.TODAY -> {
+                val startOfDay = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                payments.filter { it.timestamp >= startOfDay }
+            }
+            UnknownPaymentFilter.ALL -> payments
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        CasriSegmentedControl(
+            options = listOf(
+                CasriSegment(UnknownPaymentFilter.TODAY, "Today"),
+                CasriSegment(UnknownPaymentFilter.ALL, "All")
+            ),
+            selected = selectedFilter,
+            onSelect = { selectedFilter = it },
+            modifier = Modifier.padding(horizontal = CasriSpacing.Section)
+        )
+
+        if (visiblePayments.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CasriEmptyState(
+                    icon = Icons.Default.Warning,
+                    title = if (payments.isEmpty()) "No unknown payments" else "No payments today",
+                    description = if (payments.isEmpty()) {
+                        "Payments that cannot be matched to a customer appear here."
+                    } else {
+                        "Switch to All to see older unknown payments."
+                    }
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CasriSpacing.Section,
+                    end = CasriSpacing.Section,
+                    top = CasriSpacing.Compact,
+                    bottom = CasriSpacing.Large
+                ),
+                verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+            ) {
+                items(visiblePayments, key = { it.id }) { payment ->
+                    UnknownPaymentCard(
+                        payment = payment,
+                        onAddCustomer = { onAddCustomer(payment) },
+                        onDismiss = { onDismiss(payment) },
+                        onIgnore = { onIgnore(payment) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class UnknownPaymentFilter {
+    TODAY,
+    ALL
+}
+
+@Composable
 private fun UnknownPaymentCard(
     payment: UnknownPaymentEntity,
     onAddCustomer: () -> Unit,
@@ -173,27 +229,29 @@ private fun UnknownPaymentCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = formatDateTime(payment.timestamp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
                     text = payment.senderName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = payment.payingNumber,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             Text(
                 text = formatMoney(payment.amount),
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary
             )
         }
+        Text(
+            text = "Received ${formatDateTime(payment.timestamp)}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
+        )
         CasriPrimaryButton(
             text = "Add customer",
             onClick = onAddCustomer,

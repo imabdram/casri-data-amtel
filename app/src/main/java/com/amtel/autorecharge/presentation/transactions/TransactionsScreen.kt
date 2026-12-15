@@ -29,10 +29,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +47,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.presentation.components.CasriBanner
@@ -63,9 +68,12 @@ import com.amtel.autorecharge.presentation.components.StatusBadge
 import com.amtel.autorecharge.presentation.components.TransactionRow
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.displayWithCode
+import com.amtel.autorecharge.presentation.format.bundleExpiryDurationMs
 import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.presentation.format.formatRemainingBundleTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -211,6 +219,11 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
     state.selectedTransaction?.let { transaction ->
         TransactionDetailsSheet(
             transaction = transaction,
+            bundleLabel = state.bundles.firstOrNull {
+                it.plan == transaction.plan && it.amount == transaction.amount
+            }?.label ?: BundleDefaults.all.firstOrNull {
+                it.plan == transaction.plan && it.amount == transaction.amount
+            }?.label,
             onDismiss = viewModel::clearSelection,
             onRetry = {
                 confirmAction = ConfirmRecharge(
@@ -308,12 +321,24 @@ private fun TransactionEntity.toListItem(): TransactionListItem = TransactionLis
 @Composable
 private fun TransactionDetailsSheet(
     transaction: TransactionEntity,
+    bundleLabel: String?,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onApprove: () -> Unit,
     onSendBundle: () -> Unit,
     onDismissTransaction: () -> Unit
 ) {
+    val clipboardManager = LocalClipboardManager.current
+    var now by remember(transaction.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(transaction.id, transaction.status) {
+        if (transaction.status == TransactionStatus.CONFIRMED) {
+            while (true) {
+                delay(60_000)
+                now = System.currentTimeMillis()
+            }
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -326,8 +351,21 @@ private fun TransactionDetailsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(transaction.customerName, style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Transaction ID: ${transaction.id}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {
+                            clipboardManager.setText(AnnotatedString(transaction.id.toString()))
+                        }) {
+                            Text("Copy")
+                        }
+                    }
                     Text(
-                        "#${transaction.id} · ${formatDateTime(transaction.timestamp)}",
+                        formatDateTime(transaction.timestamp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -345,7 +383,8 @@ private fun TransactionDetailsSheet(
                 CasriBanner(
                     tone = CasriBannerTone.WARNING,
                     title = "Needs review",
-                    message = "This payment matched a recent external recharge. Approving queues a new recharge."
+                    message = transaction.errorMessage
+                        ?: "This payment may duplicate a recent recharge. Approving queues a new recharge."
                 )
             }
             if (transaction.status == TransactionStatus.FAILED ||
@@ -363,6 +402,21 @@ private fun TransactionDetailsSheet(
                 DetailLine("Amtel recharge number", transaction.rechargeNumber)
                 DetailLine("Payment number", transaction.payingNumber)
                 DetailLine("Plan", transaction.plan.displayWithCode())
+                if (transaction.status == TransactionStatus.CONFIRMED) {
+                    if (transaction.plan == PlanType.TANAAD_ZONE_1 ||
+                        transaction.plan == PlanType.TANAAD_ZONE_2
+                    ) {
+                        DetailLine("Bundle expiry", "No expiry date")
+                    } else {
+                        val durationMs = bundleExpiryDurationMs(transaction.plan, bundleLabel)
+                        if (durationMs != null) {
+                            DetailLine(
+                                "Time remaining",
+                                formatRemainingBundleTime(transaction.timestamp + durationMs, now)
+                            )
+                        }
+                    }
+                }
                 DetailLine("USSD code", transaction.ussdCode)
                 DetailLine("Provider", transaction.provider.uppercase())
                 transaction.amtelConfirmationRef?.let { DetailLine("Confirmation reference", it) }

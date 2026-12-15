@@ -114,6 +114,11 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             customer.rechargeNumber,
             payment.amount
         )
+        val manualRecharge = transactionRepository.findRecentManualRecharge(
+            customerId = customer.id,
+            payingNumber = payment.payingNumber,
+            since = payment.timestamp - reviewWindowMs
+        )
         val eventMatchedExternalRecharge = latestExactExternalRecharge?.let { external ->
             val paymentEvent = payment.providerEventTimestamp
             val externalEvent = external.providerEventTimestamp
@@ -128,8 +133,11 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                 kotlin.math.abs(recentNumberExternalRecharge.amount - payment.amount) > AMOUNT_EPSILON
         val possibleExternalRecharge = recentExactExternalRecharge
             ?: latestExactExternalRecharge?.takeIf { eventMatchedExternalRecharge }
-        val requiresManualReview = possibleExternalRecharge != null || externalAmountMismatch
+        val requiresManualReview =
+            manualRecharge != null || possibleExternalRecharge != null || externalAmountMismatch
         val reviewReason = when {
+            manualRecharge != null ->
+                "A manual recharge was recently queued for this customer or payment number; review before sending again"
             externalAmountMismatch -> "External recharge detected with a different amount; review required"
             possibleExternalRecharge != null -> "Possible duplicate: external recharge ${possibleExternalRecharge.confirmationRef} was recorded recently"
             else -> null
@@ -175,7 +183,11 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             )
         } else if (requiresManualReview) {
             notificationHelper.showPaymentNotification(
-                if (externalAmountMismatch) "External recharge amount mismatch" else "Possible duplicate recharge",
+                when {
+                    manualRecharge != null -> "Recent manual recharge needs review"
+                    externalAmountMismatch -> "External recharge amount mismatch"
+                    else -> "Possible duplicate recharge"
+                },
                 "${customer.name} needs manual review before sending",
                 "transactions"
             )
@@ -189,7 +201,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     private suspend fun handleConfirmation(confirmation: ParsedSms.AmtelConfirmation) {
-        if (!confirmation.isReversal) {
+        if (!confirmation.isReversal && confirmation.updatesEvcBalance) {
             settings.setLatestEvcBalance(confirmation.newEvcBalance)
         }
         amtelSalesEventRepository.record(

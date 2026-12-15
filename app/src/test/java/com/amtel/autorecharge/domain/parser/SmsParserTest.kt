@@ -69,6 +69,45 @@ class SmsParserTest {
     }
 
     @Test
+    fun `parse MYCASH merchant variant with optional label and colon balance`() {
+        val body = "-MYCASH- USD 0.20 Ayaad ka heshay ganacsade DHADHAN IYO DHEEF +252717999469 Tariikhda: On 14 Dec 2026 at 11:14AM Haraagaagu:waa USD7.34."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("DHADHAN IYO DHEEF", result?.senderName)
+        assertEquals("717999469", result?.payingNumber)
+        assertEquals(0.20, result?.amount ?: 0.0, 0.001)
+        assertEquals(7.34, result?.balance ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `parse MYCASH subscriber variant`() {
+        val body = "-MYCASH- waxaad USD 0.50 ka heshay Khadar Axmed Yaasiin +252710001151 Tariikhda: On 14 Dec 2026 at 10:53AM Haraagaagu waa USD7.14."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("Khadar Axmed Yaasiin", result?.senderName)
+        assertEquals("710001151", result?.payingNumber)
+        assertEquals(0.50, result?.amount ?: 0.0, 0.001)
+        assertEquals(7.14, result?.balance ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `Amtel airtime sale notification is not parsed as a MYCASH payment`() {
+        val body = "You received Airtime from 252710000040 - mfsuser on 15/12/2026 09:59:52, TransactionID is 04366700000030524827; Amount is \$+5.00"
+
+        assertEquals(null, registry.parseByProvider("MYCASH", "MYCASH", body))
+
+        val sale = registry.parseByProvider("AMTEL_CONFIRM", "913", body)
+            as? ParsedSms.AmtelConfirmation
+        assertNotNull(sale)
+        assertEquals("04366700000030524827", sale?.ref)
+        assertEquals("710000040", sale?.rechargeNumber)
+        assertEquals(5.0, sale?.amount ?: 0.0, 0.001)
+        assertEquals(false, sale?.updatesEvcBalance)
+    }
+
+    @Test
     fun `parse Amtel 913 confirmation`() {
         val body = "04363400000030417874 confirmed. You sell \$+0.50 of airtime to 716736063 on 12-12-2026 at 16:54:55 New EVC balance is \$+11.35."
         val result = registry.parse("913", body) as? ParsedSms.AmtelConfirmation
