@@ -6,7 +6,11 @@ For the complete description of behavior implemented in code—including payment
 
 ## Prerequisites
 
-Online account sign-in and customer synchronization are implemented alongside the protected admin website in `admin-web/`. Customer sync is optional and incremental; Room remains the local source of truth, and SMS/recharge flows remain available offline. See the [online implementation order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md) and [Vercel admin deployment guide](docs/WEBSITE_DEPLOYMENT.md). The provided Neon database credential must be rotated before use; do not store secrets in this repository.
+Online account sign-in and customer synchronization are implemented alongside the protected admin website in `admin-web/`. Customer sync is optional and incremental; Room remains the local source of truth, and SMS/recharge flows remain available offline. See the [online implementation order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md) and [Vercel admin deployment guide](docs/WEBSITE_DEPLOYMENT.md). Backend credentials must remain server-side and must never be stored in this repository or an APK.
+
+### Mobile API URL
+
+Set `ONLINE_API_BASE_URL` as a Gradle property or environment variable when building the app, for example `-PONLINE_API_BASE_URL=https://your-public-api.example`. The value must be an HTTPS API origin/path publicly reachable from mobile devices; Vercel deployment-protection bypass secrets are not a substitute for public reachability. If the value is blank, the app clearly reports that online sync is unavailable. Do not put Vercel bypass secrets, Neon/database credentials, or authentication secrets in Gradle properties, `BuildConfig`, or the APK.
 
 - Android SDK at `C:\Users\dhom\AppData\Local\Android\Sdk` (or set `ANDROID_HOME`)
 - Java 17+ (JAVA_HOME or `java` on PATH)

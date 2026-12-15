@@ -80,4 +80,26 @@ class UssdFormatterTest {
         )
         assertEquals("*970*717277574*8*1234#", code)
     }
+
+    @Test
+    fun `maskForDisplay hides stored pin without masking no-pin codes`() {
+        assertEquals(
+            "*918*717277574*2*5*PIN#",
+            UssdFormatter.maskForDisplay(
+                PlanType.BULAAL,
+                "717277574",
+                2.5,
+                "*918*717277574*2*5*9876#"
+            )
+        )
+        assertEquals(
+            "*918*717277574*1#",
+            UssdFormatter.maskForDisplay(
+                PlanType.BULAAL,
+                "717277574",
+                1.0,
+                "*918*717277574*1#"
+            )
+        )
+    }
 }

@@ -1,18 +1,18 @@
 # Remote management website
 
-Status: **Future planning — no website or remote-control service is implemented**
+Status: **Future planning — the protected admin website and account/device APIs are implemented; the operator-facing customer website and remote recharge controls are not implemented**
 
 ## Open questions before operator website implementation
 
 1. Choose the web/API hosting split and auth deployment after the Better Auth prototype.
 2. Define the first operator website release scope: read-only customers/transactions only, or customer edits as well.
 3. Decide website field masking and which roles/actions can view payment and phone details.
-4. Finalize how website edits conflict with offline Android edits/deletions.
+4. **(Settled 2026-12-15)** Website customer edits use the same latest-edit-wins policy as Android: compare `updatedAt`, then `entityVersion` or server sequence; website edits must send both fields. Deletes use tombstones.
 5. Define the device selection and user experience for any future recharge request when zero, one, or two devices are eligible.
 6. Decide whether the initial online website release includes any recharge request capability; default plan is no, until a separately approved safety phase.
 7. Confirm operational status semantics, notification channel, audit retention, and user-facing behavior when phones are offline or background-restricted.
 
-Settled choices: the site uses the authenticated backend and never connects directly to Neon; operator account data is isolated; realtime is only a hint; a website recharge request cannot execute USSD and requires phone-side validation and confirmation.
+Settled choices: the site uses the authenticated backend and never connects directly to Neon; operator account data is isolated; realtime is only a hint; a website recharge request cannot execute USSD and requires phone-side validation and confirmation. Customer edits conflict-handle with latest-edit-wins using `updatedAt`/version, and authorized devices can be listed and revoked without exposing SIM subscription IDs.
 
 ## Goal
 
@@ -54,7 +54,7 @@ For prompt delivery, use a realtime channel or push notification only as a wake-
 - Keep a durable event cursor and reconnect from the last acknowledged point so brief disconnections do not lose updates.
 - Define app status as **Online**, **Offline**, or **Syncing**, and display last successful contact time. Distinguish phone connectivity from backend reachability.
 - Show pending counts and the status of each website action. A server accepting a request means queued, not executed.
-- Preserve offline edits in a local outbox and define per-record conflict handling when both website and app edit the same customer.
+- Preserve offline edits in a local outbox. When both website and app edit the same customer, the newer `updatedAt` wins (tie-break by `entityVersion`/server sequence); deletes use tombstones.
 
 ## Website-only remote recharge requests
 
@@ -85,7 +85,7 @@ Test command replay, expiry, revoked accounts/devices, offline delivery, duplica
 1. Define account ownership, roles, approved website/backend identity, realtime expectations, and the local confirmation policy for website recharge requests.
 2. Define API/data contracts, durable event and command schemas, idempotency, expiry, and account-isolation tests.
 3. Build backend/authentication and website read-only customer/transaction views.
-4. Add customer editing and reliable Room propagation with conflict handling and visible connection state.
+4. Add customer editing and reliable Room propagation using latest-edit-wins (`updatedAt`/version), tombstones, conflict tests, and visible connection state.
 5. Add command queue and phone acknowledgement/status reporting; initially keep recharge requests behind local confirmation if approved.
 6. Measure delivery latency and reliability under connected, backgrounded, battery-restricted, offline, and reconnecting phone conditions.
 

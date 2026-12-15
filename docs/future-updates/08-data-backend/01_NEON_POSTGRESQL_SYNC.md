@@ -1,6 +1,6 @@
 # Future Neon/PostgreSQL synchronization
 
-Status: **Development schema and authenticated sync API implemented; Android offline outbox/pull and production setup are pending.**
+Status: **Development schema, authenticated customer sync API, and Android customer-only outbox/pull/background sync are implemented; other entities, safety hardening, and production setup are pending.**
 
 ## Open questions before backend implementation
 
@@ -14,7 +14,14 @@ Status: **Development schema and authenticated sync API implemented; Android off
 8. Decide initial-sync behavior for existing Room data and data already present on both phones.
 9. Confirm whether Realtime is first-release scope or a later wake-up optimization.
 
-Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server routes provide the authenticated application API; Neon stays behind that API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized. Do not reuse a database credential exposed in chat.
+Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server routes provide the authenticated application API; Neon stays behind that API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized. Customer conflicts use latest-edit-wins via `updatedAt` with version/sequence tie-break; website edits must use the same fields; deletes remain tombstones. The Amtel PIN is masked/encrypted locally, raw SMS is cleared locally after 30 days, and background customer sync uses WorkManager without invoking USSD. Do not reuse a database credential exposed in chat.
+
+## Current implementation snapshot (2026-12-15)
+
+- Development Neon branch has migrations `0001`–`0003`; Managed Better Auth is enabled.
+- The customer sync API validates a strict allowlist, enforces account/device scope, stores idempotent events, and returns ordered events with a cursor. The Android app has stable customer UUIDs, an atomic Room outbox, cursor application, tombstones, device restriction handling, and WorkManager background sync.
+- Current cloud sync covers customers only. Transactions/payment facts, unknown payments, external recharges, ignored numbers, website customer editing, realtime hints, and production environment/DB setup remain pending.
+- The Amtel role state distinguishes “not on this device” from no SIM selection; an unselected or explicitly absent role blocks USSD, as does an off master switch. USSD callback timeout/recovery and PIN/raw-SMS local privacy hardening are agreed in Decision 23 and pending implementation.
 
 The goal for a later version is to let each person or operator keep their app data associated with their own account, while preserving the app’s offline behavior. Neon would host PostgreSQL storage behind an authenticated sync API; the Android app would not connect directly to the database.
 
@@ -27,10 +34,10 @@ Android Room database (offline source of truth)
 Local outbox and sync cursor
         |
         v
-Authenticated sync API (future backend)
+Authenticated sync API (customer sync implemented)
         |
         v
-Neon PostgreSQL (future server storage)
+Neon PostgreSQL (development branch; production pending)
 ```
 
 ## Data ownership
@@ -52,7 +59,7 @@ Candidate synchronized data includes customers, transactions, external recharges
 2. Define tenant isolation and authorization checks on every API operation.
 3. Add a local outbox so changes made without internet are queued safely.
 4. Use idempotent events and cursor-based pull so retries do not duplicate records.
-5. Define conflict handling for customer edits and append-only handling for transaction history.
+5. Customer edit conflict handling is settled as latest-edit-wins using `updatedAt` plus version/sequence tie-break; append-only transaction-history conflict rules remain to be finalized.
 6. Define encryption, retention, deletion/export, and recovery policies.
 7. Keep ordinary data-sync events separate from recharge commands. Ordinary sync must never initiate or approve USSD. A future recharge request may be accepted only through the authenticated project website/backend command path described in [Remote management website](../10-website/00_REMOTE_MANAGEMENT_WEBSITE.md); reject all other sources and require local phone confirmation.
 8. Add migration and sync tests using simulated data only.

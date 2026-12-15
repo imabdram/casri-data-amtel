@@ -37,4 +37,7 @@ interface UnknownPaymentDao {
 
     @Query("DELETE FROM unknown_payments")
     suspend fun deleteAll()
+
+    @Query("UPDATE unknown_payments SET rawSms = '' WHERE receivedAt < :cutoff AND rawSms != ''")
+    suspend fun clearRawSmsBefore(cutoff: Long): Int
 }

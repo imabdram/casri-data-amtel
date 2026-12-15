@@ -1,6 +1,6 @@
 # Database
 
-Room database version **7**, schema exported to `app/schemas`.
+Room database version **9**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -103,6 +103,15 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | senderName | String | Last seen sender name |
 | ignoredAt | Long | Epoch millis |
 
+## `payment_fingerprint_claims`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| fingerprint | String | Primary key; nonblank normalized payment fingerprint claimed by a transaction or unknown payment |
+| createdAt | Long | Epoch millis when the fingerprint was claimed |
+
+The primary key makes fingerprint uniqueness database-enforced across both `transactions` and `unknown_payments`. Inserts claim the fingerprint with `INSERT OR IGNORE` in the same Room transaction and release the claim if the row insert is rejected. Blank fingerprints are never claimed, so manual transactions can coexist. Version 9 creates this table and backfills claims from existing nonblank fingerprints in `transactions` and then `unknown_payments`, using `INSERT OR IGNORE` so historical duplicate rows remain untouched and each fingerprint gets at most one claim.
+
 ## `external_recharges`
 
 | Column | Type | Notes |
@@ -134,11 +143,23 @@ Unmatched 913 confirmations are recorded here. A later matching payment within t
 
 Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
 
-Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
 The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. New sync requests contain customer records only; transactions, payments, raw SMS, and USSD queue state are not synchronized.
 
+## Device-role settings (DataStore)
+
+The explicit “Amtel SIM is not on this device” role is stored in Settings DataStore, not Room, so it requires no Room schema migration. It is separate from the `-1` “no Amtel SIM selected” state. Either state disables recharge execution; choosing an Amtel SIM clears the explicit unavailable flag. Device registration sends only the resulting readiness boolean, never the Android SIM subscription ID.
+
+Background customer sync is scheduled by WorkManager and continues to use `customer_sync_outbox` and `customer_sync_state`; it adds no synced entity or Room table. Only customer events are sent.
+
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
+
+## Local retention and secret handling (agreed 2026-12-15; raw-SMS cleanup implemented)
+
+- Raw SMS bodies in `transactions` and `unknown_payments` are cleared after 30 days while the structured payment/transaction rows remain. `RawSmsCleanupScheduler` enqueues a unique one-time `RawSmsCleanupWorker` run at app start and unique periodic work every 24 hours; the worker clears both tables in one Room transaction and leaves rows and structured fields untouched.
+- The Amtel PIN is stored encrypted at rest and must never be rendered in transaction details or notifications; stored USSD codes are masked for display.
+- The Amtel “not on this device” state is a separate DataStore role from unselected; no new Room schema is required for it.
 
 ## Type Converters
 

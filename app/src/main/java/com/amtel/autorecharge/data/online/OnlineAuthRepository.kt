@@ -3,6 +3,7 @@ package com.amtel.autorecharge.data.online
 import android.os.Build
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.local.AmtelSimReadiness
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -17,7 +18,8 @@ class OnlineAuthRepository @Inject constructor(
     private val sessionStore: OnlineSessionStore,
     private val settings: SettingsDataStore
 ) {
-    val isConfigured: Boolean get() = BuildConfig.ONLINE_API_BASE_URL.isNotBlank()
+    val isConfigured: Boolean get() =
+        OnlineApiConfiguration.missingUrlMessage(BuildConfig.ONLINE_API_BASE_URL) == null
 
     suspend fun signIn(identifier: String, password: String): Result<OnlineSession> = withContext(Dispatchers.IO) {
         runCatching {
@@ -58,7 +60,10 @@ class OnlineAuthRepository @Inject constructor(
     }
 
     private suspend fun registerDevice(session: OnlineSession): OnlineSession {
-        val amtelSendReady = settings.amtelSubscriptionId.first() >= 0
+        val amtelSendReady = AmtelSimReadiness.isReady(
+            settings.amtelSubscriptionId.first(),
+            settings.amtelSimNotOnDevice.first()
+        )
         val paymentSmsReady =
             settings.paymentSmsSubscriptionId.first() != SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE
         val device = post(
@@ -79,6 +84,7 @@ class OnlineAuthRepository @Inject constructor(
     fun signOut() = sessionStore.clear()
 
     private fun post(path: String, body: JSONObject, sessionCookies: String? = null): JSONObject {
+        check(isConfigured) { OnlineApiConfiguration.MISSING_URL_MESSAGE }
         val baseUrl = BuildConfig.ONLINE_API_BASE_URL.trimEnd('/')
         val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

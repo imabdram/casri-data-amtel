@@ -22,7 +22,8 @@ Deploy the private administrator site in `admin-web/` on Vercel. The admin creat
 - Sign in/out and force the first password change.
 - View account counts, status, and active devices.
 - Create operator accounts with username, contact email, display name, and confirmed initial password.
-- Enforce unique usernames/emails, 12-character minimum initial/new password, server-side authorization, CSRF/origin checks, and rate limits.
+- List an operator's registered devices and revoke one to free a two-device slot; never expose SIM subscription IDs.
+- Enforce unique usernames/emails, 10-character minimum initial/new password, server-side authorization, CSRF/origin checks, and rate limits.
 - Show whether the operator still needs to change the initial password.
 - Do not expose database credentials, auth cookies, or passwords to browser code or logs.
 
@@ -38,4 +39,4 @@ Deploy the private administrator site in `admin-web/` on Vercel. The admin creat
 1. Apply reviewed schema migrations to Production and set production-only environment variables in Vercel.
 2. Run the private first-admin bootstrap with a hidden local password prompt.
 3. Verify forced password change and admin authorization on Preview.
-4. Implement Android Room outbox/pull sync before calling the online system production-ready.
+4. Verify Android customer sync, latest-edit-wins conflicts, device revocation, and WorkManager background sync on real devices before calling the online system production-ready.

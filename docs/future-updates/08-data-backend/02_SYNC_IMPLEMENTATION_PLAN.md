@@ -1,6 +1,6 @@
 # App database synchronization implementation plan
 
-Status: **Planning only — Room is local-only; Neon synchronization is not implemented**
+Status: **Customer-only synchronization is implemented (Room v7 outbox/cursor, authenticated API, WorkManager background sync); other entity types, latest-edit-wins hardening, website editing, and production rollout remain pending**
 
 ## Open questions before implementation
 
@@ -10,7 +10,7 @@ These are the remaining decisions to answer before the sync design is ready to b
 2. **Cross-phone send behavior:** When Phone 1 receives a payment and Phone 2 has Amtel sending ready, should Phone 2 only show an eligible item for the operator to open and confirm, or may an explicitly enabled automation policy send it automatically? Default in this plan is local operator confirmation; ordinary sync itself never sends USSD.
 3. **Concurrent send claim:** What exact server-side claim/lease protocol prevents both phones from sending the same transaction, including claim expiry and recovery if a phone loses connectivity after claiming but before reporting the result?
 4. **Offline sending rule:** If Phone 2 is offline with a previously synced eligible transaction, should sending be disabled until it can claim online, or should the app allow offline send with a defined duplicate-risk policy? Default recommendation: require an online claim for account-shared transactions.
-5. **Conflict policy:** What should happen when both phones edit the same customer offline, or when one deletes a customer while another has a pending edit? Define mergeable fields, conflict review, and stale-edit behavior.
+5. **Conflict policy (settled 2026-12-15):** Customer conflicts use latest-edit-wins via `updatedAt`, with `entityVersion` or server sequence as tie-break; website edits must use the same fields. Deletes remain tombstones. Tests must cover two phones, offline reconnects, delete-vs-edit, and website edits. Conflict policy for future transaction/payment entities remains open.
 6. **Initial data migration:** How should an existing installation's local customers and history be attached to the first signed-in operator account, deduplicated, and uploaded? Define behavior for data that already exists on both phones.
 7. **Authentication compatibility:** Neon Managed Better Auth is selected, but its current managed plugin list does not include the Better Auth Username plugin. Decide email login, a Vercel server-side username-to-email resolver, or self-hosted Better Auth before implementing username/password login.
 8. **Sync trigger:** First release uses manual **Sync now** plus connectivity-triggered retry; decide later whether to add Realtime or periodic background sync.
@@ -19,6 +19,8 @@ These are the remaining decisions to answer before the sync design is ready to b
 11. **Production rollout:** Decide whether sync is opt-in per operator/devices during initial release and how to pause/disable sync safely if a backend issue occurs.
 
 Already settled: one operator per account; at most two authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
+
+Implementation snapshot (2026-12-15): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Customer conflicts currently use the earlier local-wins rule; Decision 23 changes this to latest-edit-wins using `updatedAt` plus version/sequence tie-break. Raw SMS bodies are not synced and are planned to be cleared locally after 30 days. The Amtel PIN is never displayed or synced and is planned to be encrypted at rest.
 
 ## Outcome
 

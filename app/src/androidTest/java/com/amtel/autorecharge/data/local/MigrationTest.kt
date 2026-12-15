@@ -5,7 +5,6 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.amtel.autorecharge.di.DatabaseModule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -77,7 +76,7 @@ class MigrationTest {
             TEST_DB,
             7,
             true,
-            DatabaseModule.MIGRATION_6_7
+            AppDatabase.MIGRATION_6_7
         )
         migrated.query("SELECT syncId, entityVersion, updatedAt FROM customers").use { customer ->
             assertTrue(customer.moveToFirst())
@@ -94,6 +93,84 @@ class MigrationTest {
             assertTrue(outbox.getString(3).contains("Synthetic"))
             assertTrue(outbox.getString(0).isNotBlank())
             assertEquals(1, outbox.count)
+        }
+        migrated.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion7To8AndAddsCustomerAndTransactionRecoveryFields() {
+        helper.createDatabase(TEST_DB, 7).close()
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            8,
+            true,
+            AppDatabase.MIGRATION_7_8
+        )
+        migrated.query("SELECT serverSequence FROM customers LIMIT 0").close()
+        migrated.query("SELECT sentAt FROM transactions LIMIT 0").close()
+        migrated.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion8To9AndBackfillsFingerprintClaimsWithoutChangingRows() {
+        helper.createDatabase(TEST_DB, 8).apply {
+            execSQL(
+                """
+                INSERT INTO transactions
+                    (uniqueKey, provider, customerName, payingNumber, rechargeNumber, amount, plan,
+                     ussdCode, status, rawSms, timestamp, receivedAt, fingerprint)
+                VALUES
+                    ('tx-1', 'MYCASH', 'Test', '710000001', '710000002', 0.5, 'BULAAL',
+                     '*918*710000002*0.5#', 'QUEUED', '', 1000, 1000, 'fp-dup'),
+                    ('tx-2', 'MYCASH', 'Test', '710000003', '710000004', 0.5, 'BULAAL',
+                     '*918*710000004*0.5#', 'QUEUED', '', 2000, 2000, 'fp-dup'),
+                    ('tx-3', 'MYCASH', 'Test', '710000005', '710000006', 0.5, 'BULAAL',
+                     '*918*710000006*0.5#', 'QUEUED', '', 3000, 3000, 'fp-tx'),
+                    ('tx-4', 'MANUAL', 'Test', '710000007', '710000008', 0.5, 'BULAAL',
+                     '*918*710000008*0.5#', 'QUEUED', '', 4000, 4000, '')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO unknown_payments
+                    (uniqueKey, provider, senderName, payingNumber, amount, rawSms, timestamp,
+                     receivedAt, fingerprint)
+                VALUES
+                    ('unknown-1', 'MYCASH', 'Sender', '710000009', 0.5, '', 1000, 1000, 'fp-dup'),
+                    ('unknown-2', 'MYCASH', 'Sender', '710000010', 0.5, '', 2000, 2000, 'fp-unknown'),
+                    ('unknown-3', 'MYCASH', 'Sender', '710000011', 0.5, '', 3000, 3000, '')
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            9,
+            true,
+            AppDatabase.MIGRATION_8_9
+        )
+        migrated.query("SELECT COUNT(*) FROM transactions").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(4, cursor.getInt(0))
+        }
+        migrated.query("SELECT COUNT(*) FROM unknown_payments").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(3, cursor.getInt(0))
+        }
+        migrated.query(
+            "SELECT fingerprint, createdAt FROM payment_fingerprint_claims ORDER BY fingerprint"
+        ).use { cursor ->
+            assertEquals(3, cursor.count)
+            assertTrue(cursor.moveToFirst())
+            assertEquals("fp-dup", cursor.getString(0))
+            assertEquals(1000L, cursor.getLong(1))
+            assertTrue(cursor.moveToNext())
+            assertEquals("fp-tx", cursor.getString(0))
+            assertTrue(cursor.moveToNext())
+            assertEquals("fp-unknown", cursor.getString(0))
         }
         migrated.close()
     }

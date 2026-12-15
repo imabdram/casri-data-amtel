@@ -1,9 +1,12 @@
 package com.amtel.autorecharge.domain.usecase
 
+import androidx.room.withTransaction
+import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
+import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.RechargeRequest
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 class ProcessIncomingSmsUseCase @Inject constructor(
+    private val database: AppDatabase,
     private val customerRepository: CustomerRepository,
     private val transactionRepository: TransactionRepository,
     private val externalRechargeRepository: ExternalRechargeRepository,
@@ -57,7 +61,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         if (ignoredNumberRepository.getByNumber(payment.payingNumber) != null) return
 
         if (!masterOn) {
-            unknownPaymentRepository.insert(
+            insertUnknownIfNew(
                 UnknownPaymentEntity(
                     uniqueKey = payment.uniqueKey,
                     provider = payment.provider,
@@ -76,7 +80,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
 
         val customer = customerRepository.findByNumber(payment.payingNumber)
         if (customer == null) {
-            val id = unknownPaymentRepository.insert(
+            val id = insertUnknownIfNew(
                 UnknownPaymentEntity(
                     uniqueKey = payment.uniqueKey,
                     provider = payment.provider,
@@ -166,7 +170,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             fingerprint = payment.fingerprint
         )
 
-        val id = transactionRepository.insert(transaction)
+        val id = insertTransactionIfNew(transaction)
         if (id == -1L) return
 
         if (isValidAmount && !requiresManualReview) {
@@ -200,10 +204,63 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         }
     }
 
+    private suspend fun insertUnknownIfNew(payment: UnknownPaymentEntity): Long =
+        database.withTransaction {
+            if (isDuplicate(payment.uniqueKey, payment.fingerprint)) {
+                -1L
+            } else if (database.ignoredNumberDao().getByNumber(payment.payingNumber) != null) {
+                -1L
+            } else if (!claimFingerprint(payment.fingerprint, payment.timestamp)) {
+                -1L
+            } else {
+                val id = database.unknownPaymentDao().insert(payment)
+                if (id == -1L) releaseFingerprintClaim(payment.fingerprint)
+                id
+            }
+        }
+
+    private suspend fun insertTransactionIfNew(transaction: TransactionEntity): Long =
+        database.withTransaction {
+            if (isDuplicate(transaction.uniqueKey, transaction.fingerprint)) {
+                -1L
+            } else if (database.ignoredNumberDao().getByNumber(transaction.payingNumber) != null) {
+                -1L
+            } else if (!claimFingerprint(transaction.fingerprint, transaction.timestamp)) {
+                -1L
+            } else {
+                val id = database.transactionDao().insert(transaction)
+                if (id == -1L) releaseFingerprintClaim(transaction.fingerprint)
+                id
+            }
+        }
+
+    private suspend fun claimFingerprint(fingerprint: String, createdAt: Long): Boolean {
+        if (fingerprint.isBlank()) return true
+        return database.paymentFingerprintClaimDao().insert(
+            PaymentFingerprintClaimEntity(fingerprint = fingerprint, createdAt = createdAt)
+        ) != -1L
+    }
+
+    private suspend fun releaseFingerprintClaim(fingerprint: String) {
+        if (fingerprint.isBlank()) return
+        database.paymentFingerprintClaimDao().delete(fingerprint)
+    }
+
+    private suspend fun isDuplicate(uniqueKey: String, fingerprint: String): Boolean {
+        val transactionDao = database.transactionDao()
+        val unknownPaymentDao = database.unknownPaymentDao()
+        return transactionDao.getByUniqueKey(uniqueKey) != null ||
+            unknownPaymentDao.getByUniqueKey(uniqueKey) != null ||
+            (fingerprint.isNotBlank() &&
+                (transactionDao.getByFingerprint(fingerprint) != null ||
+                    unknownPaymentDao.getByFingerprint(fingerprint) != null))
+    }
+
     private suspend fun handleConfirmation(confirmation: ParsedSms.AmtelConfirmation) {
         if (!confirmation.isReversal && confirmation.updatesEvcBalance) {
             settings.setLatestEvcBalance(confirmation.newEvcBalance)
         }
+
         amtelSalesEventRepository.record(
             AmtelSalesEventEntity(
                 eventRef = confirmation.ref,

@@ -32,5 +32,7 @@ data class CustomerEntity(
     val entityVersion: Int = 1,
     @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val serverSequence: Long = 0
 )

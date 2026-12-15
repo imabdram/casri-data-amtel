@@ -22,6 +22,16 @@ The observed device install failure was `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: th
 - Verify package/version metadata and test the update-check flow from an older signed installation.
 - Record the tested commit, version, APK checksum, test results, and known limitations in release notes or a release record.
 
+### Safety and privacy gates (agreed 2026-12-15)
+
+- Verify the Amtel PIN never appears in transaction details, notifications, logs, or backups, and that the stored PIN is encrypted.
+- Verify USSD is blocked when no valid Amtel SIM is selected, when “Amtel SIM is not on this device” is set, or when the master switch is off; never fall back to the default SIM.
+- Simulate a missing USSD callback and process death during `SENDING`/`SENT`; verify timeout rejection, restart recovery, and confirmation-timeout recovery.
+- Verify duplicate SMS/payment protection is atomic and that timestamp-less fingerprints do not merge distinct payments.
+- Verify latest-edit-wins customer sync across two phones and the website, including offline reconnects, equal-timestamp tie-breaks, delete-vs-edit, and tombstones.
+- Verify Room `6 → 7` migration, `MIGRATION_6_7` in `ALL_MIGRATIONS`, backup restore, foreground-service startup on Android 12+, denied-permission onboarding, and 30-day raw-SMS cleanup.
+- Run `testDebugUnitTest`, debug build, connected instrumentation tests, and `npm run test:mobile-sync`; add CI only after secret handling is approved.
+
 ## Incident and rollback response
 
 - Define who can pause or remove a problematic release and how users are notified.

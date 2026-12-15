@@ -1,18 +1,25 @@
 # Multi-device sync and fast synchronization
 
-Status: **Future planning — no synchronization is implemented**
+Status: **Customer-only synchronization is implemented; multi-entity sync, cross-phone recharge routing, conflict hardening, and production rollout remain pending**
 
 ## Open questions before implementation
 
 1. Confirm the exact cloud field allowlist and retention/deletion rules.
 2. Decide whether a synced eligible transaction requires explicit local confirmation on the sending phone or whether any separately enabled automation mode may act on it. Default is explicit local confirmation.
 3. Specify an online send-claim/lease protocol, expiry, and recovery after claim without outcome; decide whether sending shared transactions is blocked while offline. Default is require an online claim.
-4. Define concurrent customer edit and delete-versus-edit conflict behavior.
+4. **(Settled 2026-12-15)** Concurrent customer edits use latest-edit-wins by `updatedAt`, with `entityVersion` or server sequence as tie-break; website edits use the same fields. Deletes use tombstones; tests cover two phones, offline reconnects, delete-vs-edit, and website edits. Conflict behavior for future transaction/payment entities remains open.
 5. Define how much trust to place in stale/offline device capability status and how to route when both phones can send.
 6. Decide which delivery mechanisms launch first (manual, connectivity-triggered, WorkManager background, Realtime hints) and the acceptable battery/network cost.
 7. Set rollout/rollback criteria and sync error monitoring thresholds.
 
-Settled choices: one operator per account; up to two authorized phones; Room-first offline work; tombstones for deletes; PINs/raw SMS and actual SIM subscription IDs stay local; role-level SIM capability status syncs; ordinary sync itself never sends USSD.
+Settled choices: one operator per account; up to two authorized phones; Room-first offline work; tombstones for deletes; PINs/raw SMS and actual SIM subscription IDs stay local; role-level SIM capability status syncs; ordinary sync itself never sends USSD. Customer conflicts use latest-edit-wins via `updatedAt` plus version/sequence tie-break; the Amtel PIN is masked/encrypted locally, raw SMS is cleared after 30 days, and background customer sync uses WorkManager.
+
+## Current status (2026-12-15)
+
+- Customer-only login, device enrollment/revocation, Room outbox/cursor sync, manual/pull-to-refresh sync, and WorkManager background sync are implemented.
+- The admin website has operator/device management and account APIs; operator-facing customer views/editing and website recharge requests remain future work.
+- The explicit Amtel “not on this device” role and WorkManager background sync are implemented; full verification and production rollout remain pending.
+- USSD callback timeout/recovery, PIN display/encryption fixes, latest-edit-wins payload changes, and 30-day raw-SMS cleanup are agreed in Decision 23 and pending implementation.
 
 ## Goal
 
@@ -36,7 +43,7 @@ Measure latency separately for upload, server processing, and pull/visibility. T
 - Give every event a stable ID and make server writes idempotent so retries cannot duplicate data.
 - Use bounded batches, retry with backoff, and resume from the last acknowledged cursor after interruption.
 - Coalesce rapid edits to replaceable profile/configuration fields, while preserving append-only transaction history.
-- Define conflict behavior per entity; expose unresolved conflicts for operator review instead of silently losing changes.
+- Customer edits use latest-edit-wins (`updatedAt`, then version/server sequence); deletes are tombstones. Future transaction/payment entities still need explicit conflict rules.
 - Keep ordinary server sync events independent of USSD execution; customer or transaction updates must never enqueue recharges. Only a separately authenticated request from the project website/backend may enter the phone's recharge-request queue, subject to [website command safeguards](../10-website/00_REMOTE_MANAGEMENT_WEBSITE.md); reject commands from every other source.
 - Provide manual sync and optional connectivity-triggered sync; all local workflows must continue offline.
 - The initial account model is one account per operator, with multiple authorized devices for that operator. A deletion uploaded by one phone must be represented by an account-scoped tombstone; every other authorized phone removes that record from normal views when it pulls the event. An offline phone can retain its local copy until reconnecting, and the UI must distinguish a pending local deletion from a server-acknowledged deletion.

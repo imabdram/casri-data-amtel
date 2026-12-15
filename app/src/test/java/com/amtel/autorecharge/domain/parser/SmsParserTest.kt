@@ -93,6 +93,14 @@ class SmsParserTest {
     }
 
     @Test
+    fun `outgoing MYCASH transfer is ignored`() {
+        val body = "-MYCASH- USD 75.00 ayaad uwareejisay Cabdishakuur Axmed Aadan (+252717732796) Tariikhda: On 12 Dec 2026 at 07:26PM Haraagaagu waa USD10.84."
+
+        assertEquals(null, registry.parse("MYCASH", body))
+        assertEquals(null, registry.parseByProvider("MYCASH", "MYCASH", body))
+    }
+
+    @Test
     fun `Amtel airtime sale notification is not parsed as a MYCASH payment`() {
         val body = "You received Airtime from 252710000040 - mfsuser on 15/12/2026 09:59:52, TransactionID is 04366700000030524827; Amount is \$+5.00"
 
@@ -129,6 +137,16 @@ class SmsParserTest {
         assertEquals("907102026", result?.payingNumber)
         assertEquals(0.1, result?.amount ?: 0.0, 0.001)
         assertEquals(5.05, result?.balance ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `timestamp-less payments remain distinct when their contents match`() {
+        val body = "[EVCPlus] \$0.1 ayaad ka Heshay FARDOWSA CABDIRAXMAAN MIRE (252907102026) via Sahal mfs, Haraagaagu waa \$5.05."
+        val first = registry.parse("EVCPlus", body) as ParsedSms.Payment
+        val second = registry.parse("EVCPlus", body) as ParsedSms.Payment
+
+        assertTrue(first.uniqueKey != second.uniqueKey)
+        assertTrue(first.fingerprint != second.fingerprint)
     }
 
     @Test

@@ -29,4 +29,20 @@ object UssdFormatter {
         val base = "*$prefix*$rechargeNumber*$formattedAmount"
         return if (pin.isNotBlank()) "$base*$pin#" else "$base#"
     }
+
+    fun maskForDisplay(
+        plan: PlanType,
+        rechargeNumber: String,
+        amount: Double,
+        storedUssdCode: String
+    ): String {
+        val noPinCode = buildUssd(plan, rechargeNumber, amount, "")
+        val pinPrefix = noPinCode.removeSuffix("#") + "*"
+        return when {
+            storedUssdCode == noPinCode -> noPinCode
+            storedUssdCode.startsWith(pinPrefix) && storedUssdCode.endsWith("#") ->
+                "${pinPrefix}PIN#"
+            else -> "USSD code hidden"
+        }
+    }
 }

@@ -32,18 +32,24 @@ internal class CustomerSyncRoomApplier(
     private suspend fun applyRemoteEvent(event: PulledCustomerEvent) {
         val current = customerDao.getBySyncId(event.entityId)
         val hasPendingLocalChanges = outboxDao.countForEntity(event.entityId) > 0
-        if (current != null && hasPendingLocalChanges) {
-            if (event.entityVersion > current.entityVersion) {
-                val rebased = current.copy(
-                    entityVersion = maxOf(event.entityVersion, current.entityVersion) + 1,
-                    updatedAt = System.currentTimeMillis()
-                )
-                customerDao.update(rebased)
-                enqueueLocal(rebased, if (rebased.deletedAt == null) "upsert" else "delete")
+        if (current != null) {
+            val remoteWins = remoteEventWins(current, event)
+            if (hasPendingLocalChanges && !remoteWins) {
+                if (event.entityVersion > current.entityVersion) {
+                    outboxDao.deleteForEntity(event.entityId)
+                    val rebased = current.copy(
+                        entityVersion = event.entityVersion + 1
+                    )
+                    customerDao.update(rebased)
+                    enqueueLocal(rebased, if (rebased.deletedAt == null) "upsert" else "delete")
+                }
+                return
             }
-            return
+            if (!remoteWins) return
+            if (hasPendingLocalChanges) {
+                outboxDao.deleteForEntity(event.entityId)
+            }
         }
-        if (current != null && event.entityVersion < current.entityVersion) return
         when (event.operation) {
             "upsert" -> {
                 val payload = checkNotNull(event.payload) { "Customer upsert payload is missing." }
@@ -58,24 +64,33 @@ internal class CustomerSyncRoomApplier(
                     createdAt = payload.getLong("createdAt"),
                     syncId = event.entityId,
                     entityVersion = event.entityVersion,
-                    updatedAt = System.currentTimeMillis(),
-                    deletedAt = null
+                    updatedAt = event.updatedAt,
+                    deletedAt = null,
+                    serverSequence = event.sequence
                 )
                 if (current == null) customerDao.insert(customer) else customerDao.update(customer)
             }
             "delete" -> {
                 val existing = current ?: return
-                val deletedAt = System.currentTimeMillis()
                 customerDao.update(
                     existing.copy(
                         entityVersion = event.entityVersion,
-                        updatedAt = deletedAt,
-                        deletedAt = deletedAt
+                        updatedAt = event.updatedAt,
+                        deletedAt = event.updatedAt,
+                        serverSequence = event.sequence
                     )
                 )
             }
             else -> error("Unsupported customer sync operation.")
         }
+    }
+
+    private fun remoteEventWins(current: CustomerEntity, event: PulledCustomerEvent): Boolean {
+        if (event.updatedAt != current.updatedAt) return event.updatedAt > current.updatedAt
+        if (event.entityVersion != current.entityVersion) {
+            return event.entityVersion > current.entityVersion
+        }
+        return event.sequence > current.serverSequence
     }
 
     private suspend fun enqueueLocal(customer: CustomerEntity, operation: String) {
@@ -87,6 +102,7 @@ internal class CustomerSyncRoomApplier(
             .put("plan", customer.plan.name)
             .put("isEnabled", customer.isEnabled)
             .put("createdAt", customer.createdAt)
+            .put("updatedAt", customer.updatedAt)
             .toString()
         outboxDao.insertIfAbsent(
             CustomerSyncOutboxEntity(

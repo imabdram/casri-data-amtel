@@ -20,12 +20,17 @@ class SahalSmsParser : SmsParser {
         val balance = extractBalance(body)
         val tix = extractTix(body)
         val smsTimestamp = extractTimestamp(body)
-        val uniqueKey = if (tix != null) {
+        val baseUniqueKey = if (tix != null) {
             "SAHAL_TIX_$tix"
         } else {
             "SAHAL_${normalizedNumber}_${amount}_${balance}_${smsTimestamp}"
         }
         val eventTimestamp = SmsEventTimeParser.parse(body)
+        val uniqueKey = SmsFingerprint.uniqueKeyForPayment(
+            baseUniqueKey,
+            eventTimestamp,
+            hasStableReference = tix != null
+        )
 
         return ParsedSms.Payment(
             provider = "SAHAL",

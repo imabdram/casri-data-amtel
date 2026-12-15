@@ -18,6 +18,18 @@ This plan distinguishes a confirmed software defect from a missing polish item o
 
 These findings are not proof that every listed screen currently contains a functional bug. Confirm each issue against the current build before implementation.
 
+## Agreed safety and reliability backlog (2026-12-15)
+
+- P0: mask the Amtel PIN in transaction details and encrypt it at rest.
+- P0: block USSD unless a valid Amtel SIM is selected, the explicit “Amtel SIM is not on this device” role is not set, and the master switch is on; never fall back to the default SIM.
+- P0: add a USSD callback timeout and durable recovery of SENDING/SENT work and confirmation timeouts; keep SMS reception always available.
+- P0: make duplicate-payment protection atomic and harden the fingerprint when an SMS has no timestamp.
+- P1: switch customer conflicts to latest-edit-wins using `updatedAt` plus version/server-sequence tie-break; include website edits and tombstone behavior.
+- P1: clear raw SMS after 30 days from transactions and unknown payments while keeping the records.
+- P1: include `MIGRATION_6_7` in ALL_MIGRATIONS, use Room transactions for multi-step writes, harden Android 12+ foreground-service starts, and fix permission-onboarding completion.
+- P2: separately split oversized screens, move UI strings to `strings.xml`, and add unit/instrumentation tests and CI.
+- Fixed 2026-12-15: MYCASH outgoing-transfer SMS (`uwareejisay`) is ignored; only incoming `ka heshay` messages are payments.
+
 ## Bug intake and severity
 
 For every report, record: app version/build, device and Android version, exact steps, expected result, actual result, repeatability, sanitized logs, and whether local data or a recharge could be affected. Do not include SMS bodies, PINs, full phone numbers, tokens, or unnecessary financial details.

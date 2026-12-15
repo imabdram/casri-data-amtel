@@ -94,6 +94,13 @@ private fun PermissionStartupRequest() {
             permissionLauncher.launch(permissions[permissionIndex])
             return@LaunchedEffect
         }
+        val criticalPermissionsGranted = permissions.all { permission ->
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                permission
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        if (!criticalPermissionsGranted) return@LaunchedEffect
         if (!batteryPromptStarted) {
             batteryPromptStarted = true
             preferences.edit().putBoolean("completed", true).apply()

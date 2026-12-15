@@ -40,9 +40,13 @@ ViewModels combine Room flows and DataStore settings into screen state. Customer
 
 ### Customer sync
 
-Room remains authoritative and works offline. Customer create/update/delete operations write the customer row and a versioned outbox event atomically. The authenticated sync repository uploads at most 100 events per request, then applies pulled events and advances the account/device cursor in one Room transaction. Retries reuse persisted event IDs; deletes are tombstones, and unsynced local edits are rebased rather than discarded. Sync is customer-only and is never connected to the recharge or USSD queue.
+Room remains authoritative and works offline. Customer create/update/delete operations write the customer row and a versioned outbox event atomically. The authenticated sync repository uploads at most 100 events per request, then applies pulled events and advances the account/device cursor in one Room transaction. Retries reuse persisted event IDs; deletes are tombstones. Current code rebases unsynced local edits; Decision 23 changes this to latest-edit-wins using `updatedAt` plus version/sequence tie-break and is pending implementation. Sync is customer-only and is never connected to the recharge or USSD queue.
+
+Decision 23 safety fixes (pending implementation): never display a raw PIN; encrypt the Amtel PIN at rest; clear raw SMS bodies after 30 days; block USSD unless a valid Amtel SIM is selected and the master switch is on; add USSD callback timeout and durable recovery; make duplicate-payment protection atomic; and use `MIGRATION_6_7` in the shared migration list.
 
 Dashboard, Customers, and Transactions use the same incremental sync repository for pull-to-refresh. Search, filters, and stable list keys remain owned by their screens. Signing out preserves local data; switching accounts requires confirmation before clearing the previous account's customers, transactions, payment review data, and outbox. Account switching waits until queued/sending USSD work and transactions awaiting confirmation have finished, and does not change SIM or bundle settings.
+
+`CustomerSyncWorkScheduler` enqueues unique one-time work when an authenticated device has pending customer events and unique periodic work every 15 minutes. Both require a connected network; WorkManager retains constrained work across process death and retries transient failures. The worker calls the same `CustomerSyncRepository` and Room outbox/cursor path as foreground sync. It has no USSD/recharge dependency.
 
 ## Platform integrations
 
@@ -55,7 +59,9 @@ Dashboard, Customers, and Transactions use the same incremental sync repository 
 
 ## Online architecture
 
-The existing Neon Postgres/Neon Managed Better Auth backend and protected `admin-web/` APIs provide authentication, device registration, and account-scoped customer event exchange. Android sessions remain encrypted locally. The current mobile sync scope includes customer rows only; transaction/payment sync, realtime updates, website customer editing, and USSD-from-sync remain out of scope. Never embed database/auth secrets in Android/browser artifacts, or upload PINs, raw SMS, SIM subscription IDs, or device-specific settings. See [online delivery order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md).
+The existing Neon Postgres/Neon Managed Better Auth backend and protected `admin-web/` APIs provide authentication, device registration, and account-scoped customer event exchange. Admins can inspect an operator's registered devices and revoke one to free an active-device slot. A revoked device receives a sync `device_unavailable` response and the app reports Needs attention until the operator signs in again. The device readiness flags describe roles only; subscription IDs are never included in the admin API or mobile payloads.
+
+Android builds receive only `ONLINE_API_BASE_URL` through a Gradle property or environment variable. The URL must be publicly reachable from mobile devices; a blank value is surfaced as a configuration message. Never place Vercel protection bypass values, database credentials, or authentication secrets in APK build configuration. The current mobile sync scope includes customer rows only; transaction/payment sync, realtime updates, website customer editing, and USSD-from-sync remain out of scope. PINs, raw SMS, SIM subscription IDs, and device-specific settings are never uploaded. See [online delivery order](docs/future-updates/00_ONLINE_SYNC_WEBSITE_ORDER.md).
 - Backup: Android Storage Access Framework; JSON preserves customer sync IDs, versions, timestamps, tombstones, and ignored numbers. Restoring unseen customers creates one current-state outbox event; duplicate imports are skipped.
 
 ## Source of truth

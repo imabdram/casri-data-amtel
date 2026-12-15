@@ -1,6 +1,6 @@
 # Future database plan
 
-Status: **Development schema implemented through migrations 0001–0003; Android customer synchronization is still pending. Production remains untouched.**
+Status: **Development schema is implemented through migrations 0001–0003; customer-only Android sync is implemented. Other entity sync, safety hardening, and production setup remain pending.**
 
 ## Open questions before schema implementation
 
@@ -13,7 +13,7 @@ Status: **Development schema implemented through migrations 0001–0003; Android
 7. Finalize deletion/export, retention, backup/restore, encryption, and data-region requirements before production schema approval.
 8. Confirm which bundle/settings fields are account-wide versus phone-local.
 
-Settled choices: Neon Postgres with Neon Managed Better Auth; Vercel server-side routes host the admin app/API; one operator per account, up to two authorized phones, Room remains the offline operating database, devices use a private authenticated API, and ordinary sync cannot initiate USSD. Before applying migrations, confirm that the Neon project/branch selected in the console matches the intended target. The database credential shared in chat must be rotated; no credential belongs in this repository.
+Settled choices: Neon Postgres with Neon Managed Better Auth; Vercel server-side routes host the admin app/API; one operator per account, up to two authorized phones, Room remains the offline operating database, devices use a private authenticated API, and ordinary sync cannot initiate USSD. Customer conflicts use latest-edit-wins via `updatedAt` plus `entityVersion`/server-sequence tie-break; website edits use the same fields; deletes remain tombstones. The Amtel PIN is masked in UI/encrypted at rest, raw SMS bodies are cleared locally after 30 days, and background customer sync uses WorkManager. Before applying migrations, confirm that the Neon project/branch selected in the console matches the intended target. The database credential shared in chat must be rotated; no credential belongs in this repository.
 
 ## Goals
 
@@ -66,6 +66,7 @@ Final fields and retention must be reviewed against the actual Room entities and
 - A delete on one device is an account-scoped change: after it is uploaded, every other authorized device must apply the tombstone on its next incremental sync and remove the customer from normal lists. If a device is offline, it may continue to show its local copy until it reconnects; the UI must show pending sync status and must not silently treat the delete as server-confirmed.
 - Keep account credentials with the selected authentication provider. Never put Neon connection strings or privileged keys in the APK or website JavaScript.
 - Keep PINs, authentication tokens, and raw SMS local/excluded by default.
+- Apply local retention: raw SMS bodies in transactions/unknown payments are cleared after 30 days while structured payment/transaction facts remain; encrypt the Amtel PIN and never render it in transaction details.
 
 ## Indexes and query paths
 
@@ -89,14 +90,14 @@ Design for a provisional target of common small updates appearing on connected d
 
 ## Conflict and history rules
 
-- Customer/configuration edits need a documented version/conflict policy and a review path for concurrent changes.
+- Customer edits use latest-edit-wins: compare `updatedAt`, then `entityVersion` or server sequence; website edits use the same fields. Deletes use tombstones. Future transaction/payment conflict policy remains open.
 - Transactions and recharge outcomes are append-oriented facts; corrections should be additional auditable events rather than destructive history rewrites.
 - All retries must be idempotent. A duplicate event or command ID cannot create another record or recharge.
 - Website commands need expiry, cancellation state, target-device rules, and explicit acknowledgement/outcome state.
 
 ## Migration and rollout
 
-1. Inventory Room v5 entities, exports/backups, privacy requirements, and current IDs.
+1. Inventory current Room entities (v7 customer sync metadata/outbox), exports/backups, privacy requirements, and current IDs.
 2. Approve account/authentication, data ownership, field inclusion, deletion, retention, and command policies.
 3. Define the API contract and PostgreSQL schema; create isolated test accounts and tenant-boundary tests.
 4. Add stable UUIDs and any local outbox/cursor fields via explicit Room migrations; update `DATABASE.md` and migration tests.
@@ -110,7 +111,7 @@ Do not implement schema changes until a feature task is approved. Each Room sche
 
 # Future Database & Authentication Plan
 
-**Status:** Planning only. The current Android app uses Room as its local operational database. No Neon backend is implemented.
+**Status:** Partially implemented. The Android app uses Room as its local operational database; Neon customer sync and the admin website are implemented on development infrastructure. Other entities and production setup remain future work.
 
 ## 1. Main goals
 

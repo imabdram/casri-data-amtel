@@ -35,8 +35,8 @@ export async function POST(request: NextRequest) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const initialPassword = typeof body?.initialPassword === "string" ? body.initialPassword : "";
-  if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length > 100 || initialPassword.length < 12 || initialPassword.length > 128) {
-    return NextResponse.json({ error: "Enter a valid username, email, and initial password of at least 12 characters." }, { status: 400 });
+  if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length > 100 || initialPassword.length < 10 || initialPassword.length > 128) {
+    return NextResponse.json({ error: "Enter a valid username, email, and initial password of at least 10 characters." }, { status: 400 });
   }
 
   const sql = requireDatabase();

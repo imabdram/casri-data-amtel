@@ -53,14 +53,15 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 6. Versioned releases (`versionCode` / `versionName` in `versions.gradle.kts`).
 7. Room schema export and explicit migrations.
 8. ProGuard/R8 enabled for release builds.
+9. Safety/privacy: the Amtel PIN is never displayed in transaction details, notifications, or logs and is encrypted at rest; raw SMS bodies older than 30 days are cleared locally while structured records remain; USSD requires a valid selected Amtel SIM and master switch on, and has timeout/recovery behavior.
 
-## Planned Online Requirements (not implemented)
+## Online Requirements (partially implemented)
 
 1. Deliver online capabilities in this order: Neon Postgres/Managed Better Auth database foundation; protected administrator website deployed on Vercel; Android sign-in, per-device two-SIM roles, offline-first sync, and Dashboard Online/Offline/Pending status.
 2. Room remains the local operating source; loss of internet cannot block SMS processing, local records, or USSD recharge workflows.
 3. Initialize the admin privately with an owner-chosen initial password. Admin-created operators receive an admin-chosen initial password and must change it on first sign-in. Keep public registration disabled; do not send setup/reset email. Neon Managed Better Auth owns password hashing and storage; app tables store only the first-login-change flag.
-4. Each account may authorize at most two phones. Payment SMS SIM and Amtel sending SIM roles are configured independently on each phone and are never copied from another device.
-5. Sync is account-scoped, idempotent, resumable, and never starts USSD. PINs, raw SMS bodies, and physical SIM subscription identifiers stay local.
+4. Each account may authorize at most two phones. Payment SMS SIM and Amtel sending SIM roles are configured independently on each phone and are never copied from another device. An unselected Amtel SIM or the explicit “Amtel SIM is not on this device” role blocks local USSD; the queue never falls back to the default SIM, and the master switch can stop pending dispatch.
+5. Sync is account-scoped, idempotent, resumable, and never starts USSD. Current cloud scope is customer records only. Customer conflicts use latest-edit-wins via `updatedAt` plus version/server-sequence tie-break; website edits must use the same fields; deletes use tombstones. PINs, raw SMS bodies, and physical SIM subscription identifiers stay local; the PIN is encrypted at rest and raw SMS is cleared after 30 days.
 6. Allow login using either username or email, resolving usernames to email only in the server route. Force a password change before an invited account can use admin or mobile APIs.
 
 ## Permissions

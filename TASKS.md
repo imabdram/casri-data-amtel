@@ -67,6 +67,7 @@
 
 ## Done & Verified
 
+- [x] MYCASH parser ignores outgoing `uwareejisay` confirmations and only accepts incoming `ka heshay` payments; parser tests updated.
 - [x] `gradlew.bat assembleRelease` — release build succeeds after restoring the required Add Customer form header arguments.
 - [x] Release 1.0.11 (versionCode 12): signed release APK built and verified, source committed/pushed to `main`, and APK published to GitHub Releases.
 - [x] Add Customer form uses a centered card (max width 560dp), with navigation/tappable insets on both fixed action bars and IME resizing; debug build succeeds. Samsung A17 visual verification remains pending.
@@ -98,6 +99,23 @@
 - [ ] Deploy `admin-web/` after production schema and environment configuration. No admin account has been created yet.
 - [x] Replaced email setup links with admin-set initial passwords and forced first-login password changes; public sign-up is disabled on the development auth branch.
 - [x] Username/email login compatibility resolved with server-side account lookup; password authentication stays in Neon Managed Better Auth. No email verification or reset messages are required.
+- [x] Added the explicit Amtel SIM-unavailable DataStore role, separate from no selection; recharge dispatch and automation readiness now gate on both conditions. Added readiness tests; they were not run because this task explicitly forbids builds.
+- [x] Added protected admin operator-device listing/revocation and mobile Needs attention handling for revoked devices. The server contract suite passes (7/7), including revoked-device rejection.
+- [x] Added connected-network WorkManager customer sync, unique immediate/periodic requests, repository/outbox/cursor reuse, and transient retry behavior without USSD. Added a worker delegation test; it was not run.
+- [x] Added clear handling/tests for blank `ONLINE_API_BASE_URL` and documented public mobile reachability and server-only secrets. No builds or deployments were run.
+
+## Safety, privacy, and sync fixes (agreed 2026-12-15)
+
+- [ ] Mask the Amtel PIN in transaction details and encrypt the stored PIN in SettingsDataStore.
+- [ ] Gate USSD on a valid selected Amtel SIM, the explicit “not on this device” role, and the master switch; remove the default-SIM fallback when no Amtel SIM is selected.
+- [ ] Add a USSD callback timeout and durable recovery for SENDING/SENT work and confirmation timeouts; keep SMS reception always available.
+- [ ] Make duplicate-payment detection atomic and harden the fingerprint when an SMS has no timestamp.
+- [ ] Switch customer sync conflicts to latest-edit-wins using `updatedAt` (version/server sequence tie-break), include `updatedAt` in the sync payload, and make website edits use the same fields.
+- [x] Clear raw SMS bodies from transactions and unknown payments after 30 days while keeping the transaction/payment records. Runs on app start and periodically every 24 hours through unique WorkManager requests.
+- [ ] Include `MIGRATION_6_7` in `AppDatabase.ALL_MIGRATIONS` and wrap multi-step local writes in Room transactions.
+- [ ] Harden foreground-service start for Android 12+ background restrictions and fix permission onboarding so denied permissions do not mark setup complete.
+- [ ] Later refactor: split oversized settings/customer screens, move hardcoded UI strings to `strings.xml`, and add unit/instrumentation tests plus CI.
+- [ ] Verify MYCASH outgoing-transfer fix with the parser test suite (`SmsParserTest`).
 
 ## Development tooling
 

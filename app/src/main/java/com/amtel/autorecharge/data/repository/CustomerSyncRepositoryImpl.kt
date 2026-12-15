@@ -6,9 +6,13 @@ import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncStateEntity
 import com.amtel.autorecharge.data.online.ConnectivityMonitor
 import com.amtel.autorecharge.data.online.CustomerSyncClient
+import com.amtel.autorecharge.data.online.CustomerSyncAttentionMessages
+import com.amtel.autorecharge.data.online.CustomerSyncConfigurationException
 import com.amtel.autorecharge.data.online.CustomerSyncHttpException
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.data.online.CustomerSyncWorkScheduler
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncAttempt
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import dagger.Binds
@@ -34,7 +38,8 @@ import kotlin.random.Random
 class CustomerSyncRepositoryImpl @Inject constructor(
     private val database: AppDatabase,
     private val sessionStore: OnlineSessionStore,
-    private val connectivityMonitor: ConnectivityMonitor
+    private val connectivityMonitor: ConnectivityMonitor,
+    private val workScheduler: CustomerSyncWorkScheduler
 ) : CustomerSyncRepository {
     private val outboxDao = database.customerSyncOutboxDao()
     private val stateDao = database.customerSyncStateDao()
@@ -120,11 +125,19 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 syncAutomatically()
             }
         }
+        scope.launch {
+            combine(outboxDao.observeCount(), sessionStore.session) { pending, session ->
+                pending to session
+            }.collect { (pending, session) ->
+                if (session != null && !session.passwordChangeRequired && session.deviceId.isNotBlank()) {
+                    if (pending > 0 || stateDao.get() == null) workScheduler.enqueueSync()
+                }
+            }
+        }
     }
 
-    override suspend fun syncNow() {
+    override suspend fun syncNow(): CustomerSyncAttempt =
         withContext(Dispatchers.IO) { performSync(ignoreBackoff = true) }
-    }
 
     override suspend fun pendingCount(): Int = outboxDao.count()
 
@@ -158,16 +171,21 @@ class CustomerSyncRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun syncAutomatically() = performSync(ignoreBackoff = false)
+    private suspend fun syncAutomatically() {
+        performSync(ignoreBackoff = false)
+    }
 
-    private suspend fun performSync(ignoreBackoff: Boolean) {
-        if (!syncLock.tryLock()) return
+    private suspend fun performSync(ignoreBackoff: Boolean): CustomerSyncAttempt {
+        if (!syncLock.tryLock()) return CustomerSyncAttempt.ALREADY_RUNNING
         try {
-            val session = sessionStore.get() ?: return
-            if (!connectivityMonitor.online.value || session.passwordChangeRequired || session.deviceId.isBlank()) return
+            val session = sessionStore.get() ?: return CustomerSyncAttempt.NOT_READY
+            if (!connectivityMonitor.online.value) return CustomerSyncAttempt.RETRY
+            if (session.passwordChangeRequired || session.deviceId.isBlank()) return CustomerSyncAttempt.NOT_READY
             val syncState = stateDao.get()
-            if (syncState == null || syncState.accountId != session.accountId || syncState.deviceId != session.deviceId) return
-            if (_attentionMessage.value != null) return
+            if (syncState == null || syncState.accountId != session.accountId || syncState.deviceId != session.deviceId) {
+                return CustomerSyncAttempt.NOT_READY
+            }
+            if (_attentionMessage.value != null) return CustomerSyncAttempt.NEEDS_ATTENTION
             _isRunning.value = true
             val backoffNow = if (ignoreBackoff) Long.MAX_VALUE else System.currentTimeMillis()
             var cursor = syncState.cursor
@@ -182,14 +200,18 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                     )
                 } catch (failure: CustomerSyncHttpException) {
                     if (failure.statusCode in setOf(400, 401, 403, 409)) {
-                        _attentionMessage.value = "Sync needs attention. Sign in again or register this phone, then retry."
+                        _attentionMessage.value = CustomerSyncAttentionMessages.forCode(failure.errorCode)
+                        return CustomerSyncAttempt.NEEDS_ATTENTION
                     } else {
                         scheduleRetry(batch)
                     }
-                    return
+                    return CustomerSyncAttempt.RETRY
+                } catch (failure: CustomerSyncConfigurationException) {
+                    _attentionMessage.value = failure.message
+                    return CustomerSyncAttempt.NEEDS_ATTENTION
                 } catch (_: Exception) {
                     scheduleRetry(batch)
-                    return
+                    return CustomerSyncAttempt.RETRY
                 }
                 val oldCursor = cursor
                 try {
@@ -200,7 +222,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                     )
                 } catch (_: Exception) {
                     scheduleRetry(batch)
-                    return
+                    return CustomerSyncAttempt.RETRY
                 }
                 cursor = response.cursor
                 val moreRemoteEvents = response.events.size == MAX_RETURNED_EVENTS && cursor > oldCursor
@@ -211,6 +233,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 break
             }
             scheduleNextPendingRetry()
+            return CustomerSyncAttempt.SUCCESS
         } finally {
             _isRunning.value = false
             syncLock.unlock()

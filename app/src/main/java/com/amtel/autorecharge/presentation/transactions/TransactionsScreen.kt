@@ -68,6 +68,7 @@ import com.amtel.autorecharge.presentation.components.StatusBadge
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.components.TransactionRow
 import com.amtel.autorecharge.presentation.format.displayName
+import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import com.amtel.autorecharge.presentation.format.displayWithCode
 import com.amtel.autorecharge.presentation.format.bundleExpiryDurationMs
 import com.amtel.autorecharge.presentation.format.formatDateTime
@@ -421,7 +422,15 @@ private fun TransactionDetailsSheet(
                         }
                     }
                 }
-                DetailLine("USSD code", transaction.ussdCode)
+                DetailLine(
+                    "USSD code",
+                    UssdFormatter.maskForDisplay(
+                        transaction.plan,
+                        transaction.rechargeNumber,
+                        transaction.amount,
+                        transaction.ussdCode
+                    )
+                )
                 DetailLine("Provider", transaction.provider.uppercase())
                 transaction.amtelConfirmationRef?.let { DetailLine("Confirmation reference", it) }
                 DetailLine("Recorded", formatDateTime(transaction.receivedAt))

@@ -11,8 +11,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
   const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
-  if (currentPassword.length < 1 || currentPassword.length > 128 || newPassword.length < 12 || newPassword.length > 128 || currentPassword === newPassword) {
-    return NextResponse.json({ error: "Choose a different password with at least 12 characters." }, { status: 400 });
+  if (currentPassword.length < 1 || currentPassword.length > 128 || newPassword.length < 10 || newPassword.length > 128 || currentPassword === newPassword) {
+    return NextResponse.json({ error: "Choose a different password with at least 10 characters." }, { status: 400 });
   }
   try {
     const authResult = await neonAuthRequest("change-password", {

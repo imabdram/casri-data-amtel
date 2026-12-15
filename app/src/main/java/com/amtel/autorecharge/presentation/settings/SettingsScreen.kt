@@ -256,6 +256,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
                 SettingsSection(title = "Online account", icon = Icons.Outlined.Lock) {
+                    if (!state.onlineApiConfigured) {
+                        CasriBanner(
+                            message = "Customer sync is unavailable in this app build. Configure a publicly reachable ONLINE_API_BASE_URL and rebuild.",
+                            tone = CasriBannerTone.WARNING
+                        )
+                    }
                     CasriCard(onClick = onOpenAccount) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Outlined.Lock, contentDescription = null)
@@ -267,7 +273,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     state = state,
                     menuExpanded = simMenuExpanded,
                     onMenuExpandedChange = { simMenuExpanded = it },
-                    onSelectSim = viewModel::setSubscriptionId
+                    onSelectSim = viewModel::setSubscriptionId,
+                    onNotOnDeviceChange = viewModel::setAmtelSimNotOnDevice
                 )
 
                 PaymentSmsSimSection(
@@ -319,7 +326,8 @@ private fun SimCardSection(
     state: SettingsViewModel.SettingsState,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
-    onSelectSim: (Int) -> Unit
+    onSelectSim: (Int) -> Unit,
+    onNotOnDeviceChange: (Boolean) -> Unit
 ) {
     val selectedSim = state.simList.find { it.id == state.subscriptionId }
     CasriCard {
@@ -344,7 +352,10 @@ private fun SimCardSection(
                 .padding(top = CasriSpacing.Compact)
         ) {
             OutlinedTextField(
-                value = selectedSim?.label ?: "Select Amtel SIM",
+                value = when {
+                    state.amtelSimNotOnDevice -> "Amtel SIM is not on this device"
+                    else -> selectedSim?.label ?: "Select Amtel SIM"
+                },
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Amtel SIM") },
@@ -378,16 +389,35 @@ private fun SimCardSection(
         }
 
         Text(
-            text = if (selectedSim != null) {
-                "Selected: ${selectedSim.label}"
-            } else {
-                "No SIM selected yet."
+            text = when {
+                state.amtelSimNotOnDevice -> "Amtel sending is disabled because its SIM is not on this device."
+                selectedSim != null -> "Selected: ${selectedSim.label}"
+                else -> "No SIM selected yet. Select an Amtel SIM before sending recharges."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (selectedSim != null) CasriTheme.colors.success
+            color = if (selectedSim != null && !state.amtelSimNotOnDevice) CasriTheme.colors.success
             else CasriTheme.colors.warning,
             modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Compact),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Amtel SIM is not on this device", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "This is different from having no SIM selected. Recharges stay disabled until an Amtel SIM is assigned.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = state.amtelSimNotOnDevice,
+                onCheckedChange = onNotOnDeviceChange
+            )
+        }
     }
 }
 

@@ -28,6 +28,7 @@ function event(overrides = {}) {
       plan: "BULAAL",
       isEnabled: true,
       createdAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
     },
     ...overrides,
   };
@@ -45,7 +46,7 @@ class MemorySyncStore {
   async transaction(work) {
     return work({
       findActiveDevice: async (accountId, id) =>
-        this.devices.get(id)?.accountId === accountId ? { id } : null,
+        this.devices.get(id)?.accountId === accountId && !this.devices.get(id)?.revokedAt ? { id } : null,
       insertEventIfAbsent: async (accountId, deviceId, incoming) => {
         if (this.events.some((saved) => saved.accountId === accountId && saved.eventId === incoming.eventId)) return;
         this.events.push({
@@ -80,6 +81,12 @@ test("rejects secrets and unknown fields in event and customer payloads", () => 
   assert.equal(payloadSecret.ok, false);
 });
 
+test("requires updatedAt in customer sync payloads", () => {
+  const { updatedAt, ...legacyPayload } = event().payload;
+  assert.equal(validateSyncRequest(request(deviceA, [event({ payload: legacyPayload })])).ok, false);
+  assert.equal(validateSyncRequest(request(deviceA, [event()])).ok, true);
+});
+
 test("rejects upload batches larger than 100 events", () => {
   assert.equal(validateSyncRequest(request(deviceA, Array.from({ length: 101 }, () => event()))).ok, false);
 });
@@ -102,6 +109,16 @@ test("rejects a device registered to another account", async () => {
 
   await assert.rejects(
     processCustomerSync(accountB, validated(request(deviceA)), store),
+    MobileSyncDeviceError
+  );
+});
+
+test("revoked devices cannot sync", async () => {
+  const store = new MemorySyncStore();
+  store.devices.set(deviceA, { accountId: accountA, revokedAt: "2026-12-15T00:00:00.000Z" });
+
+  await assert.rejects(
+    processCustomerSync(accountA, validated(request(deviceA)), store),
     MobileSyncDeviceError
   );
 });

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
 @HiltViewModel
@@ -21,8 +22,12 @@ class AutomationViewModel @Inject constructor(
     val state: StateFlow<AutomationState> = _state
 
     init {
-        settings.amtelSubscriptionId
-            .onEach { _state.value = _state.value.copy(subscriptionId = it) }
+        combine(settings.amtelSubscriptionId, settings.amtelSimNotOnDevice) { subscriptionId, notOnDevice ->
+            subscriptionId to notOnDevice
+        }
+            .onEach { (subscriptionId, notOnDevice) ->
+                _state.value = _state.value.copy(subscriptionId = subscriptionId, amtelSimNotOnDevice = notOnDevice)
+            }
             .launchIn(viewModelScope)
 
         transactionRepository.observeLastSuccessfulRecharge()
@@ -38,6 +43,7 @@ class AutomationViewModel @Inject constructor(
 
     data class AutomationState(
         val subscriptionId: Int = -1,
+        val amtelSimNotOnDevice: Boolean = false,
         val smsListenerActive: Boolean = true,
         val ussdStatus: String = "Idle",
         val lastSuccessfulRecharge: com.amtel.autorecharge.domain.repository.TransactionRepository.LastSuccessfulRecharge? = null,

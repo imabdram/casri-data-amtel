@@ -1,10 +1,14 @@
 package com.amtel.autorecharge.service
 
 import android.app.Service
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.notification.NotificationHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -35,14 +39,27 @@ class AutoRechargeForegroundService : Service() {
     companion object {
         private const val FOREGROUND_NOTIFICATION_ID = 1
 
-        fun start(context: Context) {
+        fun start(context: Context): Boolean {
             val intent = Intent(context, AutoRechargeForegroundService::class.java)
-            context.startForegroundService(intent)
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (error: ForegroundServiceStartNotAllowedException) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Log.w(TAG, "Android rejected the foreground service start.", error)
+                }
+                false
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Foreground service start is missing a required permission.", error)
+                false
+            }
         }
 
         fun stop(context: Context) {
             val intent = Intent(context, AutoRechargeForegroundService::class.java)
             context.stopService(intent)
         }
+
+        private const val TAG = "AutoRechargeService"
     }
 }

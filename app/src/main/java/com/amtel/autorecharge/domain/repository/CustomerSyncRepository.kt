@@ -10,6 +10,14 @@ enum class CustomerSyncStatus {
     NEEDS_ATTENTION
 }
 
+enum class CustomerSyncAttempt {
+    SUCCESS,
+    RETRY,
+    NEEDS_ATTENTION,
+    NOT_READY,
+    ALREADY_RUNNING
+}
+
 data class CustomerSyncUiState(
     val status: CustomerSyncStatus = CustomerSyncStatus.OFFLINE,
     val pendingCount: Int = 0,
@@ -20,7 +28,7 @@ data class CustomerSyncUiState(
 
 interface CustomerSyncRepository {
     val state: StateFlow<CustomerSyncUiState>
-    suspend fun syncNow()
+    suspend fun syncNow(): CustomerSyncAttempt
     suspend fun pendingCount(): Int
     suspend fun accountDataOwner(): String?
     suspend fun activateAccount(accountId: String, deviceId: String)

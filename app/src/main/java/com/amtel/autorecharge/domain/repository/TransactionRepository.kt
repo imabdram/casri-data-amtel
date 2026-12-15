@@ -25,6 +25,9 @@ interface TransactionRepository {
     ): PagingSource<Int, TransactionListItem>
     fun observeStatusCounts(): Flow<TransactionStatusCounts>
     suspend fun getQueued(): List<TransactionEntity>
+    suspend fun getSending(): List<TransactionEntity>
+    suspend fun getSent(): List<TransactionEntity>
+    suspend fun setSentAtIfMissing(id: Long, sentAt: Long)
     fun getSince(startOfDay: Long): Flow<List<TransactionEntity>>
     fun observeTodayStats(startOfDay: Long): Flow<DashboardStats>
     suspend fun getById(id: Long): TransactionEntity?
@@ -41,6 +44,8 @@ interface TransactionRepository {
     suspend fun insert(transaction: TransactionEntity): Long
     suspend fun update(transaction: TransactionEntity)
     suspend fun updateStatus(id: Long, status: TransactionStatus, errorMessage: String? = null)
+    suspend fun markSent(id: Long, sentAt: Long)
+    suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean
     suspend fun confirm(id: Long, ref: String)
 
     data class LastSuccessfulRecharge(

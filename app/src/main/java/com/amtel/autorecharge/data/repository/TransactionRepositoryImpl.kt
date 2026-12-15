@@ -37,6 +37,18 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.getQueued()
     }
 
+    override suspend fun getSending(): List<TransactionEntity> = withContext(Dispatchers.IO) {
+        transactionDao.getSending()
+    }
+
+    override suspend fun getSent(): List<TransactionEntity> = withContext(Dispatchers.IO) {
+        transactionDao.getSent()
+    }
+
+    override suspend fun setSentAtIfMissing(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
+        transactionDao.setSentAtIfMissing(id, sentAt)
+    }
+
     override fun getSince(startOfDay: Long): Flow<List<TransactionEntity>> =
         transactionDao.getSince(startOfDay)
 
@@ -121,6 +133,15 @@ class TransactionRepositoryImpl @Inject constructor(
     ) = withContext(Dispatchers.IO) {
         transactionDao.updateStatus(id, status, errorMessage)
     }
+
+    override suspend fun markSent(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
+        transactionDao.markSent(id, sentAt)
+    }
+
+    override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            transactionDao.failIfAwaitingConfirmationTimedOut(id, sentAt) > 0
+        }
 
     override suspend fun confirm(id: Long, ref: String) = withContext(Dispatchers.IO) {
         transactionDao.confirm(id, ref)

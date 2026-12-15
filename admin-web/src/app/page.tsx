@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 
 type Operator = {
   id: string;
@@ -13,6 +13,17 @@ type Operator = {
 };
 
 type Summary = { accounts: { total: number; active: number; suspended: number }; activeDevices: number };
+type RegisteredDevice = {
+  id: string;
+  displayName: string;
+  appVersion: string;
+  amtelSendReady: boolean;
+  sahalSmsReady: boolean;
+  mycashSmsReady: boolean;
+  evcSmsReady: boolean;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+};
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...options?.headers }, cache: "no-store" });
@@ -27,6 +38,9 @@ export default function Home() {
   const [checking, setChecking] = useState(true);
   const [username, setUsername] = useState("");
   const [operators, setOperators] = useState<Operator[]>([]);
+  const [devicesByOperator, setDevicesByOperator] = useState<Record<string, RegisteredDevice[]>>({});
+  const [expandedOperatorId, setExpandedOperatorId] = useState<string | null>(null);
+  const [loadingDevicesFor, setLoadingDevicesFor] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [login, setLogin] = useState({ identifier: "", password: "" });
@@ -118,6 +132,49 @@ export default function Home() {
     }
   }
 
+  async function loadDevices(operatorId: string) {
+    const result = await request<{ devices: RegisteredDevice[] }>(
+      `/api/admin/operators/${encodeURIComponent(operatorId)}/devices`,
+    );
+    setDevicesByOperator((current) => ({ ...current, [operatorId]: result.devices }));
+  }
+
+  async function toggleDevices(operatorId: string) {
+    if (expandedOperatorId === operatorId) {
+      setExpandedOperatorId(null);
+      return;
+    }
+    setExpandedOperatorId(operatorId);
+    setLoadingDevicesFor(operatorId);
+    setError("");
+    try {
+      await loadDevices(operatorId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load registered devices.");
+    } finally {
+      setLoadingDevicesFor(null);
+    }
+  }
+
+  async function revokeDevice(operatorId: string, device: RegisteredDevice) {
+    if (!window.confirm(`Remove ${device.displayName} from this operator? The phone will need to sign in again to sync.`)) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/admin/operators/${encodeURIComponent(operatorId)}/devices`, {
+        method: "DELETE",
+        body: JSON.stringify({ deviceId: device.id }),
+      });
+      setNotice(`${device.displayName} was revoked. The operator can register it again by signing in.`);
+      await Promise.all([loadDevices(operatorId), loadDashboard()]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove this device.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function closeCreateOperator() {
     setShowCreate(false);
     setOperatorForm({ username: "", email: "", name: "", initialPassword: "", confirmPassword: "" });
@@ -138,7 +195,7 @@ export default function Home() {
     return (
       <main className="login-shell">
         <section className="login-art"><div className="brand"><span className="brand-mark">C</span><span>casri data amtel</span></div><div className="login-message"><span className="eyebrow">FIRST SIGN-IN</span><h1>Set your own password.</h1><p>Your administrator gave you an initial password. Change it before continuing.</p></div><div className="login-foot">Private administrator access</div></section>
-        <section className="login-panel"><form className="login-form" onSubmit={changeAdminPassword}><div><span className="eyebrow">PASSWORD UPDATE REQUIRED</span><h2>Change password</h2><p className="muted">Use at least 12 characters. Neon Managed Better Auth stores the password securely.</p></div><label>Initial password<input type="password" autoComplete="current-password" maxLength={128} value={passwordForm.currentPassword} onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })} required /></label><label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} value={passwordForm.newPassword} onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })} required /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })} required /></label>{error && <div className="message error-message" role="alert">{error}</div>}<button className="button primary-button" disabled={busy || passwordForm.newPassword.length < 12}>{busy ? "Updating…" : "Change password"}</button></form></section>
+        <section className="login-panel"><form className="login-form" onSubmit={changeAdminPassword}><div><span className="eyebrow">PASSWORD UPDATE REQUIRED</span><h2>Change password</h2><p className="muted">Use at least 10 characters. Neon Managed Better Auth stores the password securely.</p></div><label>Initial password<input type="password" autoComplete="current-password" maxLength={128} value={passwordForm.currentPassword} onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })} required /></label><label>New password<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={passwordForm.newPassword} onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })} required /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={10} maxLength={128} value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })} required /></label>{error && <div className="message error-message" role="alert">{error}</div>}<button className="button primary-button" disabled={busy || passwordForm.newPassword.length < 10}>{busy ? "Updating…" : "Change password"}</button></form></section>
       </main>
     );
   }
@@ -200,14 +257,48 @@ export default function Home() {
           <section className="table-card">
             <div className="table-heading"><div><h3>Operator accounts</h3><p>Accounts invited to use the mobile app</p></div><button className="button secondary-button" onClick={() => setShowCreate(true)}>＋ New operator</button></div>
             {operators.length === 0 ? <div className="empty-state"><span className="empty-icon">♙</span><strong>No operators yet</strong><p>Create the first operator account. They’ll change the initial password at first sign-in.</p><button className="button primary-button" onClick={() => setShowCreate(true)}>Create operator</button></div> : (
-              <div className="table-scroll"><table><thead><tr><th>OPERATOR</th><th>STATUS</th><th>DEVICES</th><th>CREATED</th><th /></tr></thead><tbody>{operators.map((operator) => <tr key={operator.id}><td><div className="person-cell"><span className="person-avatar">{operator.username.slice(0, 1).toUpperCase()}</span><span><strong>{operator.username}</strong><small>{operator.email}</small></span></div></td><td><span className={`status-pill ${operator.status}`}>{operator.status}</span></td><td>{operator.activeDevices} / 2</td><td>{new Date(operator.createdAt).toLocaleDateString()}</td><td><button className="more-button" aria-label={`Actions for ${operator.username}`}>•••</button></td></tr>)}</tbody></table></div>
+              <div className="table-scroll"><table><thead><tr><th>OPERATOR</th><th>STATUS</th><th>DEVICES</th><th>CREATED</th><th /></tr></thead><tbody>{operators.map((operator) => (
+                <Fragment key={operator.id}>
+                  <tr key={operator.id}>
+                    <td><div className="person-cell"><span className="person-avatar">{operator.username.slice(0, 1).toUpperCase()}</span><span><strong>{operator.username}</strong><small>{operator.email}</small></span></div></td>
+                    <td><span className={`status-pill ${operator.status}`}>{operator.status}</span></td>
+                    <td>{operator.activeDevices} / 2</td>
+                    <td>{new Date(operator.createdAt).toLocaleDateString()}</td>
+                    <td><button className="button secondary-button" onClick={() => void toggleDevices(operator.id)} aria-expanded={expandedOperatorId === operator.id}>{expandedOperatorId === operator.id ? "Hide devices" : "Manage devices"}</button></td>
+                  </tr>
+                  {expandedOperatorId === operator.id && (
+                    <tr key={`${operator.id}-devices`}>
+                      <td colSpan={5}>
+                        {loadingDevicesFor === operator.id ? <p>Loading registered devices…</p> : (devicesByOperator[operator.id] ?? []).length === 0 ? <p>No registered devices for this operator.</p> : (
+                          <div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>STATUS</th><th>READINESS</th><th>LAST SEEN</th><th /></tr></thead><tbody>
+                            {(devicesByOperator[operator.id] ?? []).map((device) => (
+                              <tr key={device.id}>
+                                <td><strong>{device.displayName}</strong><small>App version {device.appVersion}</small></td>
+                                <td><span className={`status-pill ${device.revokedAt ? "suspended" : "active"}`}>{device.revokedAt ? "Revoked" : "Active"}</span></td>
+                                <td>
+                                  Amtel {device.amtelSendReady ? "ready" : "not ready"} ·
+                                  Sahal {device.sahalSmsReady ? "ready" : "not ready"} ·
+                                  MyCash {device.mycashSmsReady ? "ready" : "not ready"} ·
+                                  EVC {device.evcSmsReady ? "ready" : "not ready"}
+                                </td>
+                                <td>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "Never"}</td>
+                                <td>{device.revokedAt ? null : <button className="button secondary-button" disabled={busy} onClick={() => void revokeDevice(operator.id, device)}>Remove device</button>}</td>
+                              </tr>
+                            ))}
+                          </tbody></table></div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}</tbody></table></div>
             )}
           </section>
           <footer className="footer">casri data amtel <span>•</span> Secure administrator workspace</footer>
         </div>
       </section>
 
-          {showCreate && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCreateOperator(); }}><form className="modal" onSubmit={createOperator}><button className="modal-close" type="button" onClick={() => closeCreateOperator()}>×</button><span className="eyebrow">OPERATOR ACCESS</span><h2>Create operator</h2><p className="muted">Set an initial password and give it to the operator privately. They must change it at first sign-in.</p><label>Username<input autoComplete="off" value={operatorForm.username} onChange={(event) => setOperatorForm({ ...operatorForm, username: event.target.value })} required minLength={3} maxLength={32} /></label><label>Email<input type="email" autoComplete="email" value={operatorForm.email} onChange={(event) => setOperatorForm({ ...operatorForm, email: event.target.value })} required /></label><label>Display name <span className="optional">OPTIONAL</span><input autoComplete="name" value={operatorForm.name} onChange={(event) => setOperatorForm({ ...operatorForm, name: event.target.value })} maxLength={100} /></label><label>Initial password<input type="password" autoComplete="new-password" value={operatorForm.initialPassword} onChange={(event) => setOperatorForm({ ...operatorForm, initialPassword: event.target.value })} required minLength={12} maxLength={128} /></label><label>Confirm initial password<input type="password" autoComplete="new-password" value={operatorForm.confirmPassword} onChange={(event) => setOperatorForm({ ...operatorForm, confirmPassword: event.target.value })} required minLength={12} maxLength={128} /></label>{error && <div className="message error-message">{error}</div>}<div className="modal-actions"><button className="button secondary-button" type="button" onClick={() => closeCreateOperator()}>Cancel</button><button className="button primary-button" disabled={busy || operatorForm.initialPassword.length < 12}>{busy ? "Creating…" : "Create operator"}</button></div></form></div>}
+          {showCreate && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCreateOperator(); }}><form className="modal" onSubmit={createOperator}><button className="modal-close" type="button" onClick={() => closeCreateOperator()}>×</button><span className="eyebrow">OPERATOR ACCESS</span><h2>Create operator</h2><p className="muted">Set an initial password and give it to the operator privately. They must change it at first sign-in.</p><label>Username<input autoComplete="off" value={operatorForm.username} onChange={(event) => setOperatorForm({ ...operatorForm, username: event.target.value })} required minLength={3} maxLength={32} /></label><label>Email<input type="email" autoComplete="email" value={operatorForm.email} onChange={(event) => setOperatorForm({ ...operatorForm, email: event.target.value })} required /></label><label>Display name <span className="optional">OPTIONAL</span><input autoComplete="name" value={operatorForm.name} onChange={(event) => setOperatorForm({ ...operatorForm, name: event.target.value })} maxLength={100} /></label><label>Initial password<input type="password" autoComplete="new-password" value={operatorForm.initialPassword} onChange={(event) => setOperatorForm({ ...operatorForm, initialPassword: event.target.value })} required minLength={10} maxLength={128} /></label><label>Confirm initial password<input type="password" autoComplete="new-password" value={operatorForm.confirmPassword} onChange={(event) => setOperatorForm({ ...operatorForm, confirmPassword: event.target.value })} required minLength={10} maxLength={128} /></label>{error && <div className="message error-message">{error}</div>}<div className="modal-actions"><button className="button secondary-button" type="button" onClick={() => closeCreateOperator()}>Cancel</button><button className="button primary-button" disabled={busy || operatorForm.initialPassword.length < 10}>{busy ? "Creating…" : "Create operator"}</button></div></form></div>}
     </main>
   );
 }

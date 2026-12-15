@@ -1,6 +1,6 @@
 # Accounts and sign-in
 
-Status: **implementation in progress; password policy updated 2026-12-15**
+Status: **account login, admin/operator creation, device registration/revocation, and customer sync implemented; production rollout and further hardening remain pending**
 
 ## Current account/password policy
 
@@ -8,7 +8,7 @@ Status: **implementation in progress; password policy updated 2026-12-15**
 - Do not require email verification and do not send setup, verification, or password-reset emails.
 - The first administrator chooses an initial password during private bootstrap. Admins set an initial password when creating an operator.
 - An account created with an initial password is marked `password_change_required`. The first successful sign-in must show a change-password page before the user can access management or mobile APIs.
-- Password changes require the current password and a different new password of at least 12 characters. Better Auth applies its password hashing and stores the credential in `neon_auth`; the app schema must never store a password or password hash.
+- Password changes require the current password and a different new password of at least 10 characters. Better Auth applies its password hashing and stores the credential in `neon_auth`; the app schema must never store a password or password hash.
 - Public registration remains disabled. Operator creation is admin-only. If a user forgets a password, the admin privately sets a new initial password and the user is forced to change it again.
 - Email remains an account contact/login alias only; its ownership is not verified.
 
@@ -16,6 +16,7 @@ Status: **implementation in progress; password policy updated 2026-12-15**
 
 - `admin-web/` supports username-or-email admin sign-in, creates operators with an admin-entered initial password, and enforces first-sign-in password changes.
 - Android supports username-or-email sign-in, securely stores the session, and requires the operator to change an initial password before enrolling the device.
+- The admin website can list an operator's registered devices and revoke one; revoked devices show Needs attention in the app and require sign-in again. SIM subscription IDs are never exposed.
 - Schema migration `0003_password_change_required.sql` adds force-change flags to admin and operator mappings. Password hashes remain in Better Auth's Neon Auth tables.
 - Neon development email/password auth has email verification disabled and public sign-up disabled. First-admin bootstrap privately enables sign-up only while creating the first identity, disables it immediately, assigns the admin role, and sets the force-change flag.
 - The online Preview is protected by Vercel login and uses the Neon development branch. Production has not been migrated or deployed.
@@ -38,7 +39,7 @@ Status: **implementation in progress; password policy updated 2026-12-15**
 
 ## Remaining work
 
-1. Finish Android customer outbox/pull sync and Pending state.
+1. Verify Android customer sync, latest-edit-wins conflicts, device revocation, and WorkManager background sync on real devices.
 2. Deploy the admin site to Production after production schema migration and environment configuration.
 3. Create the first admin using the private bootstrap script and a locally entered initial password.
 4. Verify on Preview that admin/operator first-login changes gate all privileged endpoints, then build the Android release with the deployed API URL.

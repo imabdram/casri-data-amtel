@@ -9,9 +9,9 @@ import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.CustomerRepository
-import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
+import com.amtel.autorecharge.domain.usecase.ResolveUnknownPaymentUseCase
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,9 +26,9 @@ import javax.inject.Inject
 class UnknownPaymentsViewModel @Inject constructor(
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val customerRepository: CustomerRepository,
-    private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
-    private val executeRecharge: ExecuteRechargeUseCase
+    private val executeRecharge: ExecuteRechargeUseCase,
+    private val resolveUnknownPayment: ResolveUnknownPaymentUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(UnknownPaymentsState())
@@ -60,13 +60,13 @@ class UnknownPaymentsViewModel @Inject constructor(
 
     fun ignore(payment: UnknownPaymentEntity) {
         viewModelScope.launch {
-            ignoredNumberRepository.insert(
+            resolveUnknownPayment.ignoreAndDismiss(
+                payment.id,
                 IgnoredNumberEntity(
                     normalizedNumber = payment.payingNumber,
                     senderName = payment.senderName
                 )
             )
-            unknownPaymentRepository.dismiss(payment.id)
         }
     }
 
@@ -104,8 +104,7 @@ class UnknownPaymentsViewModel @Inject constructor(
                 rechargeNumber = normalizedRechargeNumber,
                 plan = plan
             )
-            val id = customerRepository.save(customer)
-            unknownPaymentRepository.dismiss(payment.id)
+            val id = resolveUnknownPayment.addCustomerAndDismiss(payment.id, customer)
             _saveError.value = null
             if (rechargeNow && normalizedRechargeNumber.isNotBlank()) {
                 executeRecharge(customer.copy(id = id), rechargeAmount ?: payment.amount)

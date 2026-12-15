@@ -12,6 +12,7 @@ import com.amtel.autorecharge.data.local.dao.CustomerSyncOutboxDao
 import com.amtel.autorecharge.data.local.dao.CustomerSyncStateDao
 import com.amtel.autorecharge.data.local.dao.ExternalRechargeDao
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
+import com.amtel.autorecharge.data.local.dao.PaymentFingerprintClaimDao
 import com.amtel.autorecharge.data.local.dao.TransactionDao
 import com.amtel.autorecharge.data.local.dao.UnknownPaymentDao
 import com.amtel.autorecharge.data.local.entity.BundleEntity
@@ -21,8 +22,11 @@ import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncStateEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import org.json.JSONObject
+import java.util.UUID
 
 @Database(
     entities = [
@@ -34,9 +38,10 @@ import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
         ExternalRechargeEntity::class,
         AmtelSalesEventEntity::class,
         CustomerSyncOutboxEntity::class,
-        CustomerSyncStateEntity::class
+        CustomerSyncStateEntity::class,
+        PaymentFingerprintClaimEntity::class
     ],
-    version = 7,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -50,6 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bundleDao(): BundleDao
     abstract fun externalRechargeDao(): ExternalRechargeDao
     abstract fun amtelSalesEventDao(): AmtelSalesEventDao
+    abstract fun paymentFingerprintClaimDao(): PaymentFingerprintClaimDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -145,6 +151,141 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `entityVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `customer_sync_outbox` (
+                        `eventId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `operation` TEXT NOT NULL,
+                        `entityVersion` INTEGER NOT NULL,
+                        `payload` TEXT,
+                        `status` TEXT NOT NULL,
+                        `attempts` INTEGER NOT NULL,
+                        `nextAttemptAt` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`eventId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_sync_outbox_entityId_createdAt` ON `customer_sync_outbox` (`entityId`, `createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_customer_sync_outbox_status_nextAttemptAt` ON `customer_sync_outbox` (`status`, `nextAttemptAt`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `customer_sync_state` (
+                        `id` INTEGER NOT NULL,
+                        `accountId` TEXT NOT NULL,
+                        `deviceId` TEXT NOT NULL,
+                        `cursor` INTEGER NOT NULL,
+                        `lastSuccessfulSyncAt` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+
+                db.query("SELECT id, name, payingNumber, payingNumber2, rechargeNumber, plan, isEnabled, createdAt FROM customers").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val localId = cursor.getLong(0)
+                        val syncId = UUID.randomUUID().toString()
+                        val createdAt = cursor.getLong(7)
+                        val payload = JSONObject()
+                            .put("name", cursor.getString(1))
+                            .put("payingNumber", cursor.getString(2))
+                            .put("payingNumber2", if (cursor.isNull(3)) JSONObject.NULL else cursor.getString(3))
+                            .put("rechargeNumber", cursor.getString(4))
+                            .put("plan", cursor.getString(5))
+                            .put("isEnabled", cursor.getInt(6) != 0)
+                            .put("createdAt", createdAt)
+                        db.execSQL(
+                            "UPDATE customers SET syncId = ?, entityVersion = 1, updatedAt = ? WHERE id = ?",
+                            arrayOf(syncId, createdAt, localId)
+                        )
+                        db.execSQL(
+                            """
+                            INSERT OR IGNORE INTO customer_sync_outbox
+                            (eventId, entityId, operation, entityVersion, payload, status, attempts, nextAttemptAt, createdAt)
+                            VALUES (?, ?, 'upsert', 1, ?, ?, 0, 0, ?)
+                            """.trimIndent(),
+                            arrayOf(UUID.randomUUID().toString(), syncId, payload.toString(), CustomerSyncOutboxEntity.PENDING, createdAt)
+                        )
+                    }
+                }
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customers_syncId` ON `customers` (`syncId`)")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `serverSequence` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `sentAt` INTEGER")
+
+                db.query("SELECT eventId, entityId, payload FROM customer_sync_outbox WHERE payload IS NOT NULL").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val eventId = cursor.getString(0)
+                        val entityId = cursor.getString(1)
+                        val payload = JSONObject(cursor.getString(2))
+                        if (!payload.has("updatedAt")) {
+                            db.query("SELECT updatedAt FROM customers WHERE syncId = ?", arrayOf(entityId)).use { customer ->
+                                if (customer.moveToFirst()) {
+                                    payload.put("updatedAt", customer.getLong(0))
+                                    db.execSQL(
+                                        "UPDATE customer_sync_outbox SET payload = ? WHERE eventId = ?",
+                                        arrayOf(payload.toString(), eventId)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `payment_fingerprint_claims` (
+                        `fingerprint` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`fingerprint`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `payment_fingerprint_claims` (`fingerprint`, `createdAt`)
+                    SELECT `fingerprint`, MIN(`timestamp`)
+                    FROM `transactions`
+                    WHERE `fingerprint` != ''
+                    GROUP BY `fingerprint`
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `payment_fingerprint_claims` (`fingerprint`, `createdAt`)
+                    SELECT `fingerprint`, MIN(`timestamp`)
+                    FROM `unknown_payments`
+                    WHERE `fingerprint` != ''
+                    GROUP BY `fingerprint`
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9
+        )
     }
 }

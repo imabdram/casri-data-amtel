@@ -37,5 +37,6 @@ data class TransactionEntity(
     val timestamp: Long = System.currentTimeMillis(),
     val providerEventTimestamp: Long? = null,
     val receivedAt: Long = System.currentTimeMillis(),
-    val fingerprint: String = ""
+    val fingerprint: String = "",
+    val sentAt: Long? = null
 )

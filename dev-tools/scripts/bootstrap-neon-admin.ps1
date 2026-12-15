@@ -22,7 +22,7 @@ if ($username -notmatch '^[a-zA-Z0-9._-]{3,32}$' -or $email -notmatch '^[^\s@]+@
     throw "Enter a valid username and email address."
 }
 
-$passwordSecure = Read-Host "Choose the admin initial password (12+ characters)" -AsSecureString
+$passwordSecure = Read-Host "Choose the admin initial password (10+ characters)" -AsSecureString
 $confirmSecure = Read-Host "Confirm the initial password" -AsSecureString
 $passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToGlobalAllocUnicode($passwordSecure)
 $confirmPtr = [Runtime.InteropServices.Marshal]::SecureStringToGlobalAllocUnicode($confirmSecure)
@@ -30,10 +30,10 @@ $password = [Runtime.InteropServices.Marshal]::PtrToStringUni($passwordPtr)
 $confirmation = [Runtime.InteropServices.Marshal]::PtrToStringUni($confirmPtr)
 [Runtime.InteropServices.Marshal]::ZeroFreeGlobalAllocUnicode($passwordPtr)
 [Runtime.InteropServices.Marshal]::ZeroFreeGlobalAllocUnicode($confirmPtr)
-if ($password.Length -lt 12 -or $password.Length -gt 128 -or $password -cne $confirmation) {
+if ($password.Length -lt 10 -or $password.Length -gt 128 -or $password -cne $confirmation) {
     $password = $null
     $confirmation = $null
-    throw "Passwords must match and be between 12 and 128 characters."
+    throw "Passwords must match and be between 10 and 128 characters."
 }
 $confirmation = $null
 

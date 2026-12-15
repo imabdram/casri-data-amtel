@@ -6,15 +6,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.telephony.TelephonyManager
+import android.content.ActivityNotFoundException
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.local.AmtelSimReadiness
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import com.amtel.autorecharge.notification.NotificationHelper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -25,9 +26,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import java.util.concurrent.TimeoutException
 
 @Singleton
 class UssdQueueManager @Inject constructor(
@@ -56,8 +60,27 @@ class UssdQueueManager @Inject constructor(
         }
     }
 
-    /** Re-enqueue transactions left QUEUED by a previous process death. */
+    /** Recover safe queued work and fail requests whose dispatch outcome is uncertain. */
     private suspend fun recoverQueue() {
+        transactionRepository.getSending().forEach { tx ->
+            markFailed(
+                RechargeRequest(
+                    transactionId = tx.id,
+                    customerName = tx.customerName,
+                    payingNumber = tx.payingNumber,
+                    rechargeNumber = tx.rechargeNumber,
+                    amount = tx.amount,
+                    plan = tx.plan,
+                    ussdCode = tx.ussdCode
+                ),
+                "The app stopped while this recharge was being sent. Check the Amtel account before retrying."
+            )
+        }
+        transactionRepository.getSent().forEach { tx ->
+            val sentAt = tx.sentAt ?: System.currentTimeMillis()
+            transactionRepository.setSentAtIfMissing(tx.id, sentAt)
+            scheduleConfirmationTimeout(tx.id, sentAt)
+        }
         val queued = transactionRepository.getQueued()
         queued.forEach { tx ->
             queue.send(
@@ -81,12 +104,28 @@ class UssdQueueManager @Inject constructor(
     }
 
     private suspend fun process(request: RechargeRequest) {
+        if (!settings.masterSwitch.first()) {
+            markFailed(request, "Automatic recharge is off. Review this payment before retrying.")
+            return
+        }
+        val subscriptionId = settings.amtelSubscriptionId.first()
+        val simNotOnDevice = settings.amtelSimNotOnDevice.first()
+        if (!AmtelSimReadiness.isReady(subscriptionId, simNotOnDevice)) {
+            val reason = AmtelSimReadiness.status(subscriptionId, simNotOnDevice)
+            markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
+            return
+        }
         transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENDING)
 
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
         val overlayEnabled = settings.overlayEnabled.first()
-        val displayUssdCode = maskPin(request.ussdCode, pin)
+        val displayUssdCode = UssdFormatter.maskForDisplay(
+            request.plan,
+            request.rechargeNumber,
+            request.amount,
+            request.ussdCode
+        )
 
         if (overlayEnabled && showOverlayAndAwaitCancel(request, displayUssdCode, OVERLAY_COUNTDOWN_MS)) {
             transactionRepository.updateStatus(
@@ -98,17 +137,28 @@ class UssdQueueManager @Inject constructor(
             return
         }
 
-        val subId = settings.amtelSubscriptionId.first().takeIf { it >= 0 }
+        if (!settings.masterSwitch.first()) {
+            markFailed(request, "Automatic recharge was turned off before dispatch.")
+            return
+        }
+        val currentSubscriptionId = settings.amtelSubscriptionId.first()
+        val currentSimNotOnDevice = settings.amtelSimNotOnDevice.first()
+        if (!AmtelSimReadiness.isReady(currentSubscriptionId, currentSimNotOnDevice)) {
+            val reason = AmtelSimReadiness.status(currentSubscriptionId, currentSimNotOnDevice)
+            markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
+            return
+        }
 
         val result = if (pin.isNotBlank()) {
-            executeSilentUssd(request.ussdCode, subId)
+            executeSilentUssd(request.ussdCode, currentSubscriptionId)
         } else {
-            executeInteractiveUssd(request.ussdCode, subId)
+            executeInteractiveUssd(request.ussdCode, currentSubscriptionId)
         }
 
         if (result.isSuccess) {
-            transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENT)
-            scheduleConfirmationTimeout(request.transactionId)
+            val sentAt = System.currentTimeMillis()
+            transactionRepository.markSent(request.transactionId, sentAt)
+            scheduleConfirmationTimeout(request.transactionId, sentAt)
         } else {
             markFailed(request, result.exceptionOrNull()?.message ?: "Unknown error")
         }
@@ -118,7 +168,7 @@ class UssdQueueManager @Inject constructor(
 
     private suspend fun executeSilentUssd(
         ussdCode: String,
-        subId: Int?
+        subId: Int
     ): Result<Unit> = withContext(Dispatchers.Main) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE)
             != PackageManager.PERMISSION_GRANTED
@@ -126,58 +176,58 @@ class UssdQueueManager @Inject constructor(
             return@withContext Result.failure(SecurityException("CALL_PHONE permission missing"))
         }
 
-        val telephony = if (subId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.getSystemService(TelephonyManager::class.java).createForSubscriptionId(subId)
-        } else {
-            context.getSystemService(TelephonyManager::class.java)
-        }
+        val telephony = context.getSystemService(TelephonyManager::class.java)
+            .createForSubscriptionId(subId)
 
-        val result = kotlinx.coroutines.suspendCancellableCoroutine<Result<Unit>> { continuation ->
-            telephony.sendUssdRequest(
-                ussdCode,
-                object : TelephonyManager.UssdResponseCallback() {
-                    override fun onReceiveUssdResponse(
-                        telephony: TelephonyManager,
-                        request: String,
-                        response: CharSequence
-                    ) {
-                        continuation.resumeWith(kotlin.Result.success(Result.success(Unit)))
-                    }
+        withTimeoutOrNull(USSD_CALLBACK_TIMEOUT_MS) {
+            suspendCancellableCoroutine<Result<Unit>> { continuation ->
+                telephony.sendUssdRequest(
+                    ussdCode,
+                    object : TelephonyManager.UssdResponseCallback() {
+                        override fun onReceiveUssdResponse(
+                            telephony: TelephonyManager,
+                            request: String,
+                            response: CharSequence
+                        ) {
+                            if (continuation.isActive) continuation.resume(Result.success(Unit))
+                        }
 
-                    override fun onReceiveUssdResponseFailed(
-                        telephony: TelephonyManager,
-                        request: String,
-                        failureCode: Int
-                    ) {
-                        continuation.resumeWith(
-                            kotlin.Result.success(
-                                Result.failure(Exception("USSD failed with code $failureCode"))
-                            )
-                        )
-                    }
-                },
-                Handler(Looper.getMainLooper())
-            )
-        }
-        result
+                        override fun onReceiveUssdResponseFailed(
+                            telephony: TelephonyManager,
+                            request: String,
+                            failureCode: Int
+                        ) {
+                            if (continuation.isActive) {
+                                continuation.resume(
+                                    Result.failure(Exception("USSD failed with code $failureCode"))
+                                )
+                            }
+                        }
+                    },
+                    android.os.Handler(android.os.Looper.getMainLooper())
+                )
+            }
+        } ?: Result.failure(TimeoutException("USSD request timed out. Check the Amtel account before retrying."))
     }
 
-    private fun executeInteractiveUssd(ussdCode: String, subId: Int?): Result<Unit> {
+    private fun executeInteractiveUssd(ussdCode: String, subId: Int): Result<Unit> {
         return try {
             val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(ussdCode)}"))
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            if (subId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val telecomManager = context.getSystemService(android.telecom.TelecomManager::class.java)
-                val handle = telecomManager.callCapablePhoneAccounts.find { account ->
-                    account.id.contains("$subId")
-                }
-                if (handle != null) {
-                    intent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
-                }
-            }
+            val telecomManager = context.getSystemService(android.telecom.TelecomManager::class.java)
+            val handle = telecomManager.callCapablePhoneAccounts.firstOrNull { account ->
+                account.id == subId.toString() || account.id.substringAfterLast(':') == subId.toString()
+            } ?: return Result.failure(
+                IllegalStateException("The selected Amtel SIM is unavailable for USSD. Select it again in Settings.")
+            )
+            intent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
             context.startActivity(intent)
             Result.success(Unit)
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
+            Result.failure(e)
+        } catch (e: ActivityNotFoundException) {
+            Result.failure(e)
+        } catch (e: IllegalArgumentException) {
             Result.failure(e)
         }
     }
@@ -186,48 +236,51 @@ class UssdQueueManager @Inject constructor(
         request: RechargeRequest,
         displayUssdCode: String,
         durationMs: Long
-    ): Boolean = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
-            continuation.resumeWith(
-                kotlin.Result.failure(
-                    IllegalStateException("Overlay permission is required. Enable Display over other apps in Settings.")
-                )
+            throw IllegalStateException(
+                "Overlay permission is required. Enable Display over other apps in Settings."
             )
-            return@suspendCancellableCoroutine
         }
 
-        val receiver = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                if (continuation.isActive) continuation.resume(true)
-            }
-        }
-        val filter = android.content.IntentFilter(RechargeOverlayService.ACTION_CANCEL_RECHARGE)
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-
-        RechargeOverlayService.start(
-            context = context,
-            customerName = request.customerName,
-            rechargeNumber = request.rechargeNumber,
-            amount = request.amount,
-            ussdCode = displayUssdCode,
-            durationMs = durationMs.toInt()
-        )
-
-        continuation.invokeOnCancellation {
-            runCatching { context.unregisterReceiver(receiver) }
-            RechargeOverlayService.stop(context)
-        }
-
-        CoroutineScope(Dispatchers.Default).launch {
-            delay(durationMs)
-            if (continuation.isActive) {
-                continuation.resume(false)
-                runCatching { context.unregisterReceiver(receiver) }
+        var receiver: android.content.BroadcastReceiver? = null
+        var receiverRegistered = false
+        try {
+            return withTimeoutOrNull(durationMs) {
+                suspendCancellableCoroutine { continuation ->
+                    val cancelReceiver = object : android.content.BroadcastReceiver() {
+                        override fun onReceive(c: Context, i: Intent) {
+                            if (continuation.isActive) continuation.resume(true)
+                        }
+                    }
+                    receiver = cancelReceiver
+                    ContextCompat.registerReceiver(
+                        context,
+                        cancelReceiver,
+                        android.content.IntentFilter(RechargeOverlayService.ACTION_CANCEL_RECHARGE),
+                        ContextCompat.RECEIVER_NOT_EXPORTED
+                    )
+                    receiverRegistered = true
+                    RechargeOverlayService.start(
+                        context = context,
+                        customerName = request.customerName,
+                        rechargeNumber = request.rechargeNumber,
+                        amount = request.amount,
+                        ussdCode = displayUssdCode,
+                        durationMs = durationMs.toInt()
+                    )
+                }
+            } ?: false
+        } finally {
+            try {
+                if (receiverRegistered) {
+                    try {
+                        context.unregisterReceiver(checkNotNull(receiver))
+                    } catch (_: IllegalArgumentException) {
+                        // Receiver may already have been removed by the system.
+                    }
+                }
+            } finally {
                 RechargeOverlayService.stop(context)
             }
         }
@@ -241,25 +294,18 @@ class UssdQueueManager @Inject constructor(
         )
     }
 
-    private fun scheduleConfirmationTimeout(transactionId: Long) {
-        CoroutineScope(Dispatchers.IO).launch {
-            delay(CONFIRMATION_TIMEOUT_MS)
-            val transaction = transactionRepository.getById(transactionId)
-            if (transaction?.status == TransactionStatus.SENT) {
-                transactionRepository.updateStatus(
-                    transactionId,
-                    TransactionStatus.FAILED,
-                    "Confirmation timeout"
-                )
-            }
+    private fun scheduleConfirmationTimeout(transactionId: Long, sentAt: Long) {
+        scope.launch {
+            val remainingMs = (sentAt + CONFIRMATION_TIMEOUT_MS - System.currentTimeMillis())
+                .coerceAtLeast(0)
+            delay(remainingMs)
+            transactionRepository.failIfAwaitingConfirmationTimedOut(transactionId, sentAt)
         }
     }
 
     companion object {
         private const val CONFIRMATION_TIMEOUT_MS = 60_000L
+        private const val USSD_CALLBACK_TIMEOUT_MS = 30_000L
         private const val OVERLAY_COUNTDOWN_MS = 5_000L
     }
 }
-
-private fun maskPin(ussdCode: String, pin: String): String =
-    if (pin.isBlank()) ussdCode else ussdCode.replace("*$pin#", "*PIN#")

@@ -1,6 +1,9 @@
 package com.amtel.autorecharge.data.local
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -11,8 +14,18 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,10 +38,22 @@ class SettingsDataStore @Inject constructor(
 
     private val dataStore = context.dataStore
 
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            dataStore.edit { preferences ->
+                val storedPin = preferences[Keys.AMTEL_PIN].orEmpty()
+                if (storedPin.isNotEmpty() && !storedPin.startsWith(ENCRYPTED_PIN_PREFIX)) {
+                    preferences[Keys.AMTEL_PIN] = encryptPin(storedPin)
+                }
+            }
+        }
+    }
+
     object Keys {
         val MASTER_SWITCH = booleanPreferencesKey("cdar_master_switch")
         val AMTEL_PIN = stringPreferencesKey("cdar_amtel_pin")
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
+        val AMTEL_SIM_NOT_ON_DEVICE = booleanPreferencesKey("cdar_amtel_sim_not_on_device")
         val PAYMENT_SMS_SUBSCRIPTION_ID = intPreferencesKey("cdar_payment_sms_subscription_id")
         val LATEST_EVC_BALANCE = doublePreferencesKey("cdar_latest_evc_balance")
         val USSD_DELAY_MS = intPreferencesKey("cdar_ussd_delay_ms")
@@ -46,10 +71,13 @@ class SettingsDataStore @Inject constructor(
         .map { it[Keys.MASTER_SWITCH] ?: true }
 
     val amtelPin: Flow<String> = dataStore.data
-        .map { it[Keys.AMTEL_PIN] ?: "" }
+        .map { decryptPin(it[Keys.AMTEL_PIN].orEmpty()) }
 
     val amtelSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.AMTEL_SUBSCRIPTION_ID] ?: -1 }
+
+    val amtelSimNotOnDevice: Flow<Boolean> = dataStore.data
+        .map { it[Keys.AMTEL_SIM_NOT_ON_DEVICE] ?: false }
 
     val paymentSmsSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] ?: PAYMENT_SMS_ANY_SIM }
@@ -91,11 +119,21 @@ class SettingsDataStore @Inject constructor(
     }
 
     suspend fun setAmtelPin(pin: String) {
-        dataStore.edit { it[Keys.AMTEL_PIN] = pin }
+        dataStore.edit { it[Keys.AMTEL_PIN] = encryptPin(pin) }
     }
 
     suspend fun setAmtelSubscriptionId(id: Int) {
-        dataStore.edit { it[Keys.AMTEL_SUBSCRIPTION_ID] = id }
+        dataStore.edit {
+            it[Keys.AMTEL_SUBSCRIPTION_ID] = id
+            it[Keys.AMTEL_SIM_NOT_ON_DEVICE] = false
+        }
+    }
+
+    suspend fun setAmtelSimNotOnDevice(notOnDevice: Boolean) {
+        dataStore.edit {
+            it[Keys.AMTEL_SIM_NOT_ON_DEVICE] = notOnDevice
+            if (notOnDevice) it[Keys.AMTEL_SUBSCRIPTION_ID] = -1
+        }
     }
 
     suspend fun setPaymentSmsSubscriptionId(id: Int) {
@@ -147,11 +185,56 @@ class SettingsDataStore @Inject constructor(
         return value?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: default
     }
 
+    private fun encryptPin(pin: String): String {
+        val cipher = Cipher.getInstance(PIN_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, pinKey())
+        val encrypted = cipher.doFinal(pin.toByteArray(Charsets.UTF_8))
+        return ENCRYPTED_PIN_PREFIX + Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
+
+    private fun decryptPin(value: String): String {
+        if (value.isEmpty()) return ""
+        if (!value.startsWith(ENCRYPTED_PIN_PREFIX)) return value
+
+        val bytes = Base64.decode(value.removePrefix(ENCRYPTED_PIN_PREFIX), Base64.NO_WRAP)
+        val buffer = ByteBuffer.wrap(bytes)
+        val iv = ByteArray(GCM_IV_LENGTH).also(buffer::get)
+        val encrypted = ByteArray(buffer.remaining()).also(buffer::get)
+        val cipher = Cipher.getInstance(PIN_TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, pinKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun pinKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        (keyStore.getKey(PIN_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                PIN_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
     enum class ThemeMode {
         LIGHT, DARK, SYSTEM
     }
 
     companion object {
+        private const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        private const val PIN_KEY_ALIAS = "casri_amtel_pin_v1"
+        private const val PIN_TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val ENCRYPTED_PIN_PREFIX = "encrypted:v1:"
+        private const val GCM_IV_LENGTH = 12
+        private const val GCM_TAG_LENGTH_BITS = 128
+
         const val PAYMENT_SMS_NOT_ON_DEVICE = -1
         const val PAYMENT_SMS_ANY_SIM = -2
         const val DEFAULT_EXTERNAL_REVIEW_WINDOW_MS = 30 * 60 * 1000

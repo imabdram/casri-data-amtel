@@ -15,6 +15,7 @@ internal data class PulledCustomerEvent(
     val entityId: String,
     val operation: String,
     val entityVersion: Int,
+    val updatedAt: Long,
     val payload: JSONObject?
 )
 
@@ -25,18 +26,25 @@ internal data class CustomerSyncResponse(
 
 internal class CustomerSyncHttpException(
     val statusCode: Int,
-    val errorMessage: String
+    val errorMessage: String,
+    val errorCode: String? = null
 ) : IOException(errorMessage)
 
-internal class CustomerSyncClient {
+internal class CustomerSyncConfigurationException(message: String) : IOException(message)
+
+internal class CustomerSyncClient(
+    private val configuredBaseUrl: String = BuildConfig.ONLINE_API_BASE_URL
+) {
     fun post(
         sessionToken: String,
         deviceId: String,
         cursor: Long,
         outbox: List<CustomerSyncOutboxEntity>
     ): CustomerSyncResponse {
-        val baseUrl = BuildConfig.ONLINE_API_BASE_URL.trimEnd('/')
-        if (baseUrl.isBlank()) throw IOException("Online sync is not configured.")
+        val baseUrl = configuredBaseUrl.trimEnd('/')
+        OnlineApiConfiguration.missingUrlMessage(baseUrl)?.let {
+            throw CustomerSyncConfigurationException(it)
+        }
         val body = JSONObject()
             .put("deviceId", deviceId)
             .put("cursor", cursor)
@@ -73,7 +81,8 @@ internal class CustomerSyncClient {
             if (status !in 200..299) {
                 throw CustomerSyncHttpException(
                     status,
-                    response.optString("error").ifBlank { "Sync request failed." }
+                    response.optString("error").ifBlank { "Sync request failed." },
+                    response.optString("code").takeIf { it.isNotBlank() }
                 )
             }
             val events = response.getJSONArray("events")
@@ -88,6 +97,7 @@ internal class CustomerSyncClient {
                                 entityId = event.getString("entityId"),
                                 operation = event.getString("operation"),
                                 entityVersion = event.getInt("entityVersion"),
+                                updatedAt = event.payloadUpdatedAt(),
                                 payload = event.optJSONObject("payload")
                             )
                         )
@@ -97,6 +107,18 @@ internal class CustomerSyncClient {
             )
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun JSONObject.payloadUpdatedAt(): Long {
+        val payload = optJSONObject("payload")
+        if (payload != null && payload.has("updatedAt")) return payload.getLong("updatedAt")
+        val createdAt = get("createdAt")
+        return when (createdAt) {
+            is Number -> createdAt.toLong()
+            is String -> createdAt.toLongOrNull()
+                ?: java.time.Instant.parse(createdAt).toEpochMilli()
+            else -> error("Sync event is missing its server creation timestamp.")
         }
     }
 }

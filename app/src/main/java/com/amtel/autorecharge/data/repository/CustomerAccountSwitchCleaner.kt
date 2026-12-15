@@ -16,6 +16,7 @@ internal class CustomerAccountSwitchCleaner(
             database.customerSyncOutboxDao().deleteAll()
             database.transactionDao().deleteAll()
             database.unknownPaymentDao().deleteAll()
+            database.paymentFingerprintClaimDao().deleteAll()
             database.ignoredNumberDao().deleteAll()
             database.externalRechargeDao().deleteAll()
             database.amtelSalesEventDao().deleteAll()

@@ -91,6 +91,7 @@ These are goals to validate, not current performance claims. Agree on a represen
 3. Confirm background sync (when implemented) uses bounded batches and cannot delay SMS handling, UI queries, or local bundle sending.
 4. Verify USSD queue timing and safeguards remain intact; speed up UI feedback without bypassing the countdown, sequential queue, timeout, SIM selection, or duplicate checks.
 5. Measure idle/battery impact with Master Switch on and off; avoid unnecessary polling and keep realtime mechanisms scoped to future online features.
+6. Purge raw SMS text older than 30 days from transactions and unknown payments while keeping structured records, and measure the database-size impact.
 
 ### Phase 6 — Remove interface friction that slows common tasks
 

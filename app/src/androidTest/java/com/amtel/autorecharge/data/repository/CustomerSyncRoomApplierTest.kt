@@ -60,7 +60,7 @@ class CustomerSyncRoomApplierTest {
 
     @Test
     fun failedRoomApplyDoesNotAcknowledgeOutboxOrAdvanceCursor() = runBlocking {
-        val local = customer()
+        val local = customer().copy(updatedAt = 1)
         database.customerDao().insert(local)
         database.customerSyncOutboxDao().insertIfAbsent(outbox(local.syncId, version = 1))
 
@@ -68,7 +68,7 @@ class CustomerSyncRoomApplierTest {
             runBlocking {
                 applier.applyResponse(
                     acknowledgedEventIds = listOf("pending-event"),
-                    events = listOf(event(local.syncId, version = 2, plan = "NOT_A_PLAN")),
+                    events = listOf(event(local.syncId, version = 2, plan = "NOT_A_PLAN", updatedAt = 2)),
                     cursor = 9
                 )
             }
@@ -99,6 +99,7 @@ class CustomerSyncRoomApplierTest {
             entityId = local.syncId,
             operation = "delete",
             entityVersion = 2,
+            updatedAt = local.updatedAt + 1,
             payload = null
         )
 
@@ -121,7 +122,25 @@ class CustomerSyncRoomApplierTest {
         val current = checkNotNull(database.customerDao().getBySyncId(local.syncId))
         assertEquals("Offline edit", current.name)
         assertEquals(4, current.entityVersion)
-        assertEquals(2, database.customerSyncOutboxDao().count())
+        assertEquals(1, database.customerSyncOutboxDao().count())
+    }
+
+    @Test
+    fun newerEditWinsEvenWhenItsEntityVersionIsLower() = runBlocking {
+        val local = customer().copy(name = "Older local edit", updatedAt = 100, entityVersion = 5)
+        database.customerDao().insert(local)
+        database.customerSyncOutboxDao().insertIfAbsent(outbox(local.syncId, version = 5))
+
+        applier.applyResponse(
+            emptyList(),
+            listOf(event(local.syncId, version = 2, name = "Latest remote edit", updatedAt = 200)),
+            cursor = 6
+        )
+
+        val current = checkNotNull(database.customerDao().getBySyncId(local.syncId))
+        assertEquals("Latest remote edit", current.name)
+        assertEquals(200L, current.updatedAt)
+        assertEquals(0, database.customerSyncOutboxDao().count())
     }
 
     private fun customer() = CustomerEntity(
@@ -144,13 +163,15 @@ class CustomerSyncRoomApplierTest {
         entityId: String,
         version: Int,
         plan: String = PlanType.BULAAL.name,
-        name: String = "Remote name"
+        name: String = "Remote name",
+        updatedAt: Long = 1
     ) = PulledCustomerEvent(
         sequence = version.toLong(),
         eventId = UUID.randomUUID().toString(),
         entityId = entityId,
         operation = "upsert",
         entityVersion = version,
+        updatedAt = updatedAt,
         payload = JSONObject()
             .put("name", name)
             .put("payingNumber", "252710000001")
@@ -159,5 +180,6 @@ class CustomerSyncRoomApplierTest {
             .put("plan", plan)
             .put("isEnabled", true)
             .put("createdAt", 1)
+            .put("updatedAt", updatedAt)
     )
 }

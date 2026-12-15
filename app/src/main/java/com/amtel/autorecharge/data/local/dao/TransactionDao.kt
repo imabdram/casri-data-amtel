@@ -66,6 +66,15 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE status = 'QUEUED' ORDER BY timestamp ASC")
     suspend fun getQueued(): List<TransactionEntity>
 
+    @Query("SELECT * FROM transactions WHERE status = 'SENDING' ORDER BY timestamp ASC")
+    suspend fun getSending(): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE status = 'SENT' ORDER BY sentAt ASC")
+    suspend fun getSent(): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET sentAt = :sentAt WHERE id = :id AND status = 'SENT' AND sentAt IS NULL")
+    suspend fun setSentAtIfMissing(id: Long, sentAt: Long)
+
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
@@ -169,6 +178,9 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
+    @Query("UPDATE transactions SET rawSms = '' WHERE receivedAt < :cutoff AND rawSms != ''")
+    suspend fun clearRawSmsBefore(cutoff: Long): Int
+
     @Query(
         """
         SELECT customerName, amount, timestamp
@@ -184,8 +196,34 @@ interface TransactionDao {
     @Update
     suspend fun update(transaction: TransactionEntity)
 
-    @Query("UPDATE transactions SET status = :status, errorMessage = :errorMessage WHERE id = :id")
+    @Query(
+        """
+        UPDATE transactions
+        SET status = :status,
+            errorMessage = :errorMessage,
+            sentAt = CASE WHEN :status = 'QUEUED' THEN NULL ELSE sentAt END
+        WHERE id = :id
+        """
+    )
     suspend fun updateStatus(id: Long, status: TransactionStatus, errorMessage: String? = null)
+
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'SENT', errorMessage = NULL, sentAt = :sentAt
+        WHERE id = :id
+        """
+    )
+    suspend fun markSent(id: Long, sentAt: Long)
+
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'FAILED', errorMessage = 'Confirmation timeout'
+        WHERE id = :id AND status = 'SENT' AND sentAt = :sentAt
+        """
+    )
+    suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Int
 
     @Query(
         """

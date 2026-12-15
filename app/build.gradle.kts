@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
@@ -11,6 +13,20 @@ plugins {
 val onlineApiBaseUrl = providers.gradleProperty("ONLINE_API_BASE_URL")
     .orElse(providers.environmentVariable("ONLINE_API_BASE_URL"))
     .getOrElse("")
+val onlineApiUri = onlineApiBaseUrl.takeIf { it.isNotBlank() }
+    ?.let { runCatching { URI(it) }.getOrNull() }
+if (onlineApiBaseUrl.isNotBlank()) {
+    require(
+        onlineApiUri != null &&
+            onlineApiUri.scheme == "https" &&
+            !onlineApiUri.host.isNullOrBlank() &&
+            onlineApiUri.userInfo == null &&
+            onlineApiUri.rawQuery == null &&
+            onlineApiUri.rawFragment == null
+    ) {
+        "ONLINE_API_BASE_URL must be a public HTTPS base URL without embedded credentials, query parameters, or fragments."
+    }
+}
 
 android {
     namespace = "com.amtel.autorecharge"
@@ -102,6 +118,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

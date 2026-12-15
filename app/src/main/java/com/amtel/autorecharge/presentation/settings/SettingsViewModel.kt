@@ -53,6 +53,9 @@ class SettingsViewModel @Inject constructor(
         settings.amtelSubscriptionId
             .onEach { _state.value = _state.value.copy(subscriptionId = it) }
             .launchIn(viewModelScope)
+        settings.amtelSimNotOnDevice
+            .onEach { _state.value = _state.value.copy(amtelSimNotOnDevice = it) }
+            .launchIn(viewModelScope)
         settings.paymentSmsSubscriptionId
             .onEach { _state.value = _state.value.copy(paymentSmsSubscriptionId = it) }
             .launchIn(viewModelScope)
@@ -152,6 +155,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setAmtelSubscriptionId(id) }
     }
 
+    fun setAmtelSimNotOnDevice(notOnDevice: Boolean) {
+        viewModelScope.launch { settings.setAmtelSimNotOnDevice(notOnDevice) }
+    }
+
     fun setPaymentSmsSubscriptionId(id: Int) {
         viewModelScope.launch { settings.setPaymentSmsSubscriptionId(id) }
     }
@@ -245,6 +252,7 @@ class SettingsViewModel @Inject constructor(
     data class SettingsState(
         val pin: String = "",
         val subscriptionId: Int = -1,
+        val amtelSimNotOnDevice: Boolean = false,
         val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
         val ussdDelayMs: Int = 6000,
         val externalReviewWindowMs: Int = SettingsDataStore.DEFAULT_EXTERNAL_REVIEW_WINDOW_MS,
@@ -265,7 +273,8 @@ class SettingsViewModel @Inject constructor(
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null,
-        val pinError: String? = null
+        val pinError: String? = null,
+        val onlineApiConfigured: Boolean = BuildConfig.ONLINE_API_BASE_URL.isNotBlank()
     )
 
     data class SimInfo(val id: Int, val label: String)

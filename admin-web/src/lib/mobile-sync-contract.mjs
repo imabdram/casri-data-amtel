@@ -18,6 +18,7 @@ const customerFields = new Set([
   "plan",
   "isEnabled",
   "createdAt",
+  "updatedAt",
 ]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -42,7 +43,8 @@ function isCustomerPayload(value) {
     && typeof value.rechargeNumber === "string" && value.rechargeNumber.length > 0 && value.rechargeNumber.length <= 32
     && typeof value.plan === "string" && plans.has(value.plan)
     && typeof value.isEnabled === "boolean"
-    && Number.isSafeInteger(value.createdAt) && value.createdAt >= 0;
+    && Number.isSafeInteger(value.createdAt) && value.createdAt >= 0
+    && Number.isSafeInteger(value.updatedAt) && value.updatedAt >= 0;
 }
 
 function isSyncEvent(event) {

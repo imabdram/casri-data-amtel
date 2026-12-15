@@ -41,6 +41,7 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - Payer number is a 9–15 digit number with optional `+`.
 - Balance follows `Haraagaagu waa USD`.
 - Date/time follows `Tariikhda: On `.
+- Only incoming transfers (`ka heshay` / `Ayaad ka heshay`) are accepted. Outgoing transfers (`uwareejisay`) are ignored and must not create a payment or recharge.
 
 **Duplicate key:** `MYCASH_<normNumber>_<amount>_<dateTimeString>_<balance>`.
 

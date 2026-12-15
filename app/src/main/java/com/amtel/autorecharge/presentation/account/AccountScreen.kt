@@ -107,14 +107,14 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Initial password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("New password (12+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                            OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("New password (10+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Confirm new password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                             Spacer(Modifier.height(12.dp))
                             CasriPrimaryButton(
                                 text = if (state.busy) "Updating…" else "Change password",
                                 onClick = { if (newPassword == confirmPassword) viewModel.changePassword(currentPassword, newPassword) },
-                                enabled = state.online && !state.busy && currentPassword.isNotBlank() && newPassword.length >= 12 && confirmPassword == newPassword,
+                                enabled = state.online && !state.busy && currentPassword.isNotBlank() && newPassword.length >= 10 && confirmPassword == newPassword,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {

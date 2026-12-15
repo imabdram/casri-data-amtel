@@ -63,13 +63,21 @@ fun AutomationScreen(viewModel: AutomationViewModel) {
                 )
                 StatusCard(
                     title = "USSD executor",
-                    value = state.ussdStatus,
-                    ready = true
+                    value = when {
+                        state.amtelSimNotOnDevice -> "Blocked: Amtel SIM is not on this device"
+                        state.subscriptionId < 0 -> "Blocked: no Amtel SIM selected"
+                        else -> state.ussdStatus
+                    },
+                    ready = state.subscriptionId >= 0 && !state.amtelSimNotOnDevice
                 )
                 StatusCard(
                     title = "Selected SIM",
-                    value = if (state.subscriptionId >= 0) "SIM ${state.subscriptionId}" else "Not set",
-                    ready = state.subscriptionId >= 0
+                    value = when {
+                        state.amtelSimNotOnDevice -> "Not on this device"
+                        state.subscriptionId >= 0 -> "SIM ${state.subscriptionId}"
+                        else -> "No SIM selected"
+                    },
+                    ready = state.subscriptionId >= 0 && !state.amtelSimNotOnDevice
                 )
                 StatusCard(
                     title = "Queue length",

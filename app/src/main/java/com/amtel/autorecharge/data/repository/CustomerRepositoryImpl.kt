@@ -143,6 +143,7 @@ class CustomerRepositoryImpl @Inject constructor(
             .put("plan", customer.plan.name)
             .put("isEnabled", customer.isEnabled)
             .put("createdAt", customer.createdAt)
+            .put("updatedAt", customer.updatedAt)
             .toString()
         outboxDao.insertIfAbsent(
             CustomerSyncOutboxEntity(

@@ -14,6 +14,10 @@ class MyCashSmsParser : SmsParser {
 
     override fun parse(sender: String, body: String): ParsedSms? {
         if (body.contains("You received Airtime from", ignoreCase = true)) return null
+        // Only incoming transfers are payments. Outgoing transfers use "uwareejisay"
+        // and must never create a customer payment or recharge.
+        if (!INCOMING_PATTERN.containsMatchIn(body)) return null
+        if (OUTGOING_PATTERN.containsMatchIn(body)) return null
 
         val amount = extractAmount(body) ?: return null
         val payingNumber = extractPayingNumber(body) ?: return null
@@ -21,8 +25,9 @@ class MyCashSmsParser : SmsParser {
         val name = extractName(body) ?: normalizedNumber
         val balance = extractBalance(body)
         val dateTime = extractDateTime(body)
-        val uniqueKey = "MYCASH_${normalizedNumber}_${amount}_${dateTime}_${balance}"
+        val baseUniqueKey = "MYCASH_${normalizedNumber}_${amount}_${dateTime}_${balance}"
         val eventTimestamp = SmsEventTimeParser.parse(body)
+        val uniqueKey = SmsFingerprint.uniqueKeyForPayment(baseUniqueKey, eventTimestamp)
 
         return ParsedSms.Payment(
             provider = "MYCASH",
@@ -64,5 +69,10 @@ class MyCashSmsParser : SmsParser {
     private fun extractDateTime(body: String): String {
         val regex = Regex("""Tariikhda:\s*On\s+(.+?)\s+Haraagaagu""")
         return regex.find(body)?.groupValues?.get(1) ?: ""
+    }
+
+    private companion object {
+        val INCOMING_PATTERN = Regex("""\bka\s*heshay\b""", RegexOption.IGNORE_CASE)
+        val OUTGOING_PATTERN = Regex("""\bu\s*wareejisay\b""", RegexOption.IGNORE_CASE)
     }
 }

@@ -18,17 +18,17 @@ This is the current ordered plan and status. It supersedes older email-based onb
 | Neon development branch | Managed Better Auth enabled; migrations `0001`, `0002`, and `0003` applied. Production branch remains unchanged. |
 | Admin website | Protected Next.js app and APIs implemented; local production build passes. |
 | Vercel/GitHub | `admin-web` project connected to `imabdram/casri-data-amtel`, root `admin-web/`, branch `main`. |
-| Vercel Preview | Ready at `https://admin-nohx1tduz-sales-qardho.vercel.app`; development Neon environment; health endpoint returned `ok`; Preview is protected by Vercel login. |
-| Android | Login, encrypted session, device enrollment/readiness status, and offline-first customer outbox/pull sync implemented. Room remains authoritative; sync is customer-only and never triggers USSD. |
+| Vercel Preview | Latest Preview uses the development Neon environment; health endpoint returned `ok`; Preview is protected by Vercel login. Use the latest deployment URL. |
+| Android | Login, encrypted session, device enrollment/revocation, readiness status, explicit Amtel-unavailable role, customer outbox/pull sync, and WorkManager background sync implemented. Room remains authoritative; sync is customer-only and never triggers USSD. Safety/privacy fixes in Decision 23 are pending. |
 | Production | Not migrated, configured, or deployed. No admin identity has been bootstrapped. |
 
 ## Ordered remaining work
 
 1. **Production database:** review and apply app migrations to the production Neon branch; configure production `DATABASE_URL`, matching Managed Better Auth URL, and rate-limit secret in Vercel Production. Keep Preview on development values.
 2. **Private first-admin bootstrap:** on Windows, follow the two-command PowerShell example in `admin-web/README.md` if the unsigned script is blocked. The execution-policy override is process-only and does not change the saved policy. The script prompts for the owner-chosen initial password without echoing it. Sign in through the protected website and change it immediately.
-3. **Android password flow:** verify users with `password_change_required` cannot access devices or sync until they change their initial password. Build Android with the deployed API URL.
-4. **Offline-first customer sync:** implemented with stable customer IDs, Room outbox, explicit Room migration, upload acknowledgement, pull/cursor handling, and pending/error status. Never sync PINs, raw SMS, or SIM subscription IDs.
-5. **Rollout:** verify two-device isolation and idempotent sync, then deploy production gradually. Ordinary sync must never initiate USSD.
+3. **Android safety/privacy hardening (Decision 23):** mask/encrypt the Amtel PIN, clear raw SMS after 30 days, gate USSD on a valid Amtel SIM and the master switch, add USSD timeout/recovery, make duplicate protection atomic, add `MIGRATION_6_7` to `ALL_MIGRATIONS`, and harden foreground-service/permission onboarding.
+4. **Customer sync verification and conflict policy:** switch customer conflicts to latest-edit-wins using `updatedAt` plus version/sequence tie-break, include website edits, and verify two-device isolation, device revocation, WorkManager sync, and backups. Never sync PINs, raw SMS, or SIM subscription IDs. Transactions/payments remain later scope.
+5. **Rollout:** deploy production gradually after safety fixes and real two-device tests pass. Ordinary sync must never initiate USSD.
 
 ## Fixed system boundaries
 

@@ -1,6 +1,6 @@
 # Privacy, retention, and data deletion
 
-Status: **Future planning — no cloud data collection or deletion flow is implemented**
+Status: **Development customer sync is implemented; local privacy/retention decisions are agreed; full cloud deletion/export policy remains future work**
 
 ## Open questions before cloud sync
 
@@ -12,7 +12,14 @@ Status: **Future planning — no cloud data collection or deletion flow is imple
 6. Set log/telemetry retention and which metadata is allowed; prohibit passwords, tokens, raw SMS, PINs, and unnecessary phone/payment details.
 7. Define data-region and jurisdiction review for the planned Frankfurt hosting region and the operator's customer/payment data.
 
-Settled choices: no PINs or raw SMS bodies in cloud sync; physical SIM subscription IDs remain local, with only role-level device capability shared; Room remains usable offline.
+Settled choices: no PINs or raw SMS bodies in cloud sync; physical SIM subscription IDs remain local, with only role-level device capability shared; Room remains usable offline. Locally, the Amtel PIN is encrypted at rest and raw SMS bodies in transactions/unknown payments are cleared after 30 days while the payment/transaction facts remain.
+
+## Settled local retention and protection (2026-12-15)
+
+- Do not display a raw PIN in transaction details or notifications; mask stored USSD codes for display and encrypt the PIN at rest.
+- Automatically clear raw SMS bodies older than 30 days from `transactions` and `unknown_payments`; keep the transaction/payment record and structured facts. Cleanup runs at app start and periodically every 24 hours through WorkManager, independent of network, sync, and USSD work.
+- Keep PINs, raw SMS, physical SIM subscription IDs, and auth secrets out of the sync payload and audit logs.
+- Customer tombstones and server retention periods still need a final purge policy before production rollout.
 
 ## Goal
 

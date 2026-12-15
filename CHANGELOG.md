@@ -2,6 +2,13 @@
 
 # Unreleased
 
+- Raw SMS cleanup now runs at app start and periodically every 24 hours through a local-only WorkManager worker, clearing bodies older than 30 days from transactions and unknown payments while keeping their rows and structured fields.
+- Added an explicit “Amtel SIM is not on this device” setting, distinct from no SIM selection; both states block USSD until a valid Amtel SIM is selected. Device registration reports the updated readiness flag without sending SIM subscription IDs.
+- Added admin-only operator device listing and revocation to manage the two-device limit. Revoked devices are rejected by sync and shown as Needs attention in the app; the admin API does not expose SIM subscription IDs.
+- Added unique network-constrained WorkManager sync using the existing customer outbox, cursor, and sync repository. Periodic/queued background work survives process death, retries transient failures after connectivity returns, and does not invoke USSD.
+- Added a clear missing `ONLINE_API_BASE_URL` message and documented public mobile reachability. Android build configuration contains only the public API URL; database, authentication, and Vercel protection secrets remain server-side.
+- Reduced the minimum password length from 12 to 10 characters across account creation, first-login password change, mobile password change, and the admin bootstrap script.
+- Fixed MYCASH SMS parsing so outgoing transfer confirmations (`uwareejisay`) are ignored instead of being treated as incoming payments.
 - Fixed app startup when the Dashboard initializes its connectivity status monitor by declaring the required network-state permission.
 - Added offline-first, customer-only synchronization through the existing authenticated mobile API. Room v7 adds stable customer UUIDs, versions, tombstones, an atomic outbox, cursor tracking, and migration backfill for existing customers; sign-out keeps local data and account switching requires confirmation before clearing all local business records. Switching is blocked while recharge work is queued, being sent, or awaiting confirmation; device settings and bundle configuration are retained.
 - Fixed Dashboard refresh and migration-provider Kotlin compilation, restored device readiness flags during registration without sending SIM subscription IDs, and added the exported Room v7 schema.

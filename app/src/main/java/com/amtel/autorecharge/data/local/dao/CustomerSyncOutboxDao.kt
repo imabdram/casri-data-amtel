@@ -33,6 +33,9 @@ interface CustomerSyncOutboxDao {
     @Query("SELECT COUNT(*) FROM customer_sync_outbox WHERE entityId = :entityId")
     suspend fun countForEntity(entityId: String): Int
 
+    @Query("DELETE FROM customer_sync_outbox WHERE entityId = :entityId")
+    suspend fun deleteForEntity(entityId: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(event: CustomerSyncOutboxEntity): Long
 

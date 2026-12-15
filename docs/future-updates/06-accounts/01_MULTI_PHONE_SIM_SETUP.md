@@ -1,6 +1,6 @@
 # Multi-phone setup and SIM roles
 
-Status: **Future planning — account sync and multi-phone setup are not implemented**
+Status: **Partially implemented — account login, device registration, customer sync, readiness/reporting, explicit Amtel-unavailable role, and device revocation are implemented; full SIM-role UI, operator website views, cross-phone routing, and production rollout remain pending**
 
 ## Open questions before implementation
 
@@ -10,7 +10,13 @@ Status: **Future planning — account sync and multi-phone setup are not impleme
 4. Define behavior if a payment SIM is removed while SMS processing is enabled, including user notification and recovery.
 5. Confirm the destination for a synced eligible transaction when both authorized phones report Amtel sending ready.
 
-Settled choices: the actual Android subscription ID stays local; each device syncs a minimal role/capability report; one account can authorize at most two phones; a phone marked without Amtel sending cannot execute local USSD.
+Settled choices: the actual Android subscription ID stays local; each device syncs a minimal role/capability report; one account can authorize at most two phones; a phone marked without Amtel sending cannot execute local USSD. An unselected Amtel SIM and the explicit “Amtel SIM is not on this device” role both block sending; an off master switch also blocks sending, and the queue never falls back to the phone’s default SIM.
+
+## Current implementation snapshot (2026-12-15)
+
+- Android login, encrypted session storage, device enrollment, two-device cap, device revocation API and Needs-attention handling, explicit Amtel-unavailable role, and customer-only sync are implemented in the current branch.
+- Connected-network WorkManager background customer sync and the admin device list/revocation endpoint are implemented; unit/instrumentation verification remains pending.
+- Full per-role SIM setup UI, website customer/transaction views, cross-phone recharge routing, and production setup remain future work.
 
 ## Goal
 
@@ -88,6 +94,7 @@ The exact provider list must match the SMS parsers and supported payment sources
 ## Runtime and safety behavior
 
 - Automatic recharge is a per-device setting and requires a valid local Amtel SIM selection, required permissions, and the operator's existing local automation controls. A phone with **Amtel SIM is not on this device** cannot send USSD recharges.
+- Do not fall back to the default SIM when no valid Amtel SIM is selected or when **Amtel SIM is not on this device** is set. Turning the master switch off must also stop pending recharge dispatch.
 - Payment SMS intake is evaluated per provider and device-local receiving-SIM assignment. If a provider is explicitly marked absent, that phone must not claim it is monitoring that provider's SIM. Other authorized phones continue normally.
 - Keep all transaction validation, trusted-sender checks, deduplication, manual-review rules, and local recharge confirmation safeguards.
 - A synchronized customer/payment record never triggers USSD. Sync and SIM assignment are separate from recharge commands.
