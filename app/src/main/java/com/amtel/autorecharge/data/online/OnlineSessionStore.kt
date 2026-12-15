@@ -31,22 +31,26 @@ class OnlineSessionStore @Inject constructor(
     @ApplicationContext private val application: android.content.Context
 ) {
     private val preferences = application.getSharedPreferences("online_account", Application.MODE_PRIVATE)
-    private val _signedIn = MutableStateFlow(readStored() != null)
+    private val _session = MutableStateFlow(readStored())
+    internal val session: StateFlow<OnlineSession?> = _session
+    private val _signedIn = MutableStateFlow(_session.value != null)
     val signedIn: StateFlow<Boolean> = _signedIn
 
     @Synchronized
-    fun get(): OnlineSession? = readStored()
+    fun get(): OnlineSession? = _session.value
 
     @Synchronized
     fun save(session: OnlineSession) {
         val plain = listOf(session.sessionCookies, session.accountId, session.username, session.email, session.deviceId, session.passwordChangeRequired.toString()).joinToString("\n")
         preferences.edit().putString(KEY_SESSION, encrypt(plain)).commit()
+        _session.value = session
         _signedIn.value = true
     }
 
     @Synchronized
     fun clear() {
         preferences.edit().remove(KEY_SESSION).commit()
+        _session.value = null
         _signedIn.value = false
     }
 

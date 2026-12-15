@@ -18,10 +18,12 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +41,8 @@ import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 
 @Composable
 fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
@@ -116,6 +120,39 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                         } else {
                             Text("This phone is enrolled separately. Its SIM selections stay on this device.", style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "Sync status: ${state.syncState.status.label()}",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = state.syncState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${state.syncState.pendingCount} customer change(s) pending",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            state.syncState.lastSuccessfulSyncAt?.let { lastSync ->
+                                Text(
+                                    text = "Last synced: ${formatDateTime(lastSync)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            CasriPrimaryButton(
+                                text = if (state.syncState.status == CustomerSyncStatus.SYNCING) "Syncing…" else "Sync now",
+                                onClick = viewModel::syncNow,
+                                enabled = state.syncState.canSync && state.syncState.status != CustomerSyncStatus.SYNCING,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION) {
+                                TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Sign in again")
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
                         }
                         CasriPrimaryButton(text = "Sign out", onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth())
                     }
@@ -124,7 +161,17 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                         Text("Sign in for online access", style = MaterialTheme.typography.titleMedium)
                         Text("Enter your username or email and password.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
-                        CasriBanner(message = "Customer sync is being prepared. Your customer and recharge data stays on this phone until sync is enabled.", tone = CasriBannerTone.INFO)
+                        Text(
+                            text = "Sync status: ${state.syncState.status.label()} · ${state.syncState.pendingCount} pending",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Text(
+                            text = state.syncState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        CasriBanner(message = "Customer records stay on this phone until you sign in. Local recharge works without internet.", tone = CasriBannerTone.INFO)
                         Spacer(Modifier.height(12.dp))
                         if (!state.apiConfigured) {
                             CasriBanner(message = "Online service URL is not configured in this app build. Offline app functions are unaffected.", tone = CasriBannerTone.INFO)
@@ -159,5 +206,35 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
             }
         }
+
+        if (state.showAccountSwitchConfirmation) {
+            AlertDialog(
+                onDismissRequest = viewModel::cancelAccountSwitch,
+                title = { Text("Switch operator account?") },
+                text = {
+                    Text(
+                        if (state.pendingOutboxCount > 0) {
+                            "Switching clears this phone's customer, transaction, and payment history, including ${state.pendingOutboxCount} unsynced customer change(s). Device settings remain. Finish any active or awaiting-confirmation recharge first."
+                        } else {
+                            "Switching clears this phone's customer, transaction, and payment history. Device settings remain. Finish any active or awaiting-confirmation recharge first."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = viewModel::confirmAccountSwitch) { Text("Clear and switch") }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::cancelAccountSwitch) { Text("Cancel") }
+                }
+            )
+        }
     }
+}
+
+private fun CustomerSyncStatus.label(): String = when (this) {
+    CustomerSyncStatus.OFFLINE -> "Offline"
+    CustomerSyncStatus.PENDING -> "Pending"
+    CustomerSyncStatus.SYNCING -> "Syncing"
+    CustomerSyncStatus.SYNCED -> "Synced"
+    CustomerSyncStatus.NEEDS_ATTENTION -> "Needs attention"
 }

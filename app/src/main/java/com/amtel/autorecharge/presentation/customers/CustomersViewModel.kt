@@ -9,6 +9,8 @@ import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
@@ -34,11 +36,13 @@ class CustomersViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
-    private val executeRecharge: ExecuteRechargeUseCase
+    private val executeRecharge: ExecuteRechargeUseCase,
+    private val customerSyncRepository: CustomerSyncRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CustomersState())
     val state: StateFlow<CustomersState> = _state
+    val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
     private val _saveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = _saveError
     private val searchQuery = MutableStateFlow("")
@@ -92,6 +96,10 @@ class CustomersViewModel @Inject constructor(
 
     fun setTab(index: Int) {
         _state.value = _state.value.copy(selectedTab = index)
+    }
+
+    fun syncNow() {
+        viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
     fun saveCustomer(customer: CustomerEntity, onSaved: () -> Unit = {}) {

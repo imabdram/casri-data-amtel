@@ -17,6 +17,8 @@ import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.service.UssdQueueManager
@@ -43,11 +45,13 @@ class TransactionsViewModel @Inject constructor(
     private val customerRepository: CustomerRepository,
     private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
-    private val ussdQueueManager: UssdQueueManager
+    private val ussdQueueManager: UssdQueueManager,
+    private val customerSyncRepository: CustomerSyncRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TransactionsState())
     val state: StateFlow<TransactionsState> = _state
+    val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
 
     private val filter = MutableStateFlow(TransactionHistoryFilter.ALL)
     private val searchQuery = MutableStateFlow("")
@@ -131,6 +135,10 @@ class TransactionsViewModel @Inject constructor(
 
     fun clearSelection() {
         _state.value = _state.value.copy(selectedTransaction = null)
+    }
+
+    fun syncNow() {
+        viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
     /** Retry and "Approve & Send" both re-queue the same stored transaction. */

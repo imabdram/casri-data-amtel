@@ -65,6 +65,7 @@ import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.StatusBadge
+import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.components.TransactionRow
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.displayWithCode
@@ -79,11 +80,13 @@ import kotlinx.coroutines.delay
 @Composable
 fun TransactionsScreen(viewModel: TransactionsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val transactions = viewModel.history.collectAsLazyPagingItems()
 
     var manualSendFor by remember { mutableStateOf<TransactionListItem?>(null) }
     var confirmAction by remember { mutableStateOf<ConfirmRecharge?>(null) }
 
+    SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -214,6 +217,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                 }
             }
         }
+    }
     }
 
     state.selectedTransaction?.let { transaction ->

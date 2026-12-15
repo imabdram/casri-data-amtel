@@ -47,6 +47,7 @@ import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.MetricCard
 import com.amtel.autorecharge.presentation.components.MetricTone
 import com.amtel.autorecharge.presentation.components.SectionHeader
+import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
@@ -62,6 +63,7 @@ fun DashboardScreen(
     onOpenAccount: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -74,6 +76,7 @@ fun DashboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -176,6 +179,7 @@ fun DashboardScreen(
                 )
                 RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
             }
+        }
         }
     }
 }

@@ -61,6 +61,7 @@ import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CustomerCard
+import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.ussdCode
@@ -70,6 +71,7 @@ import com.amtel.autorecharge.presentation.theme.CasriSpacing
 @Composable
 fun CustomersScreen(viewModel: CustomersViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
 
     var showForm by remember { mutableStateOf(false) }
@@ -78,6 +80,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
 
+    SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -164,6 +167,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                 }
             }
         }
+    }
     }
 
     if (showForm) {

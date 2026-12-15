@@ -12,6 +12,8 @@ import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +33,13 @@ class DashboardViewModel @Inject constructor(
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val settings: SettingsDataStore,
     connectivityMonitor: ConnectivityMonitor,
-    sessionStore: OnlineSessionStore
+    sessionStore: OnlineSessionStore,
+    private val customerSyncRepository: CustomerSyncRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
     val state: StateFlow<DashboardState> = _state
+    val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
 
     init {
         combine(
@@ -102,6 +106,10 @@ class DashboardViewModel @Inject constructor(
                 AutoRechargeForegroundService.stop(application)
             }
         }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
     /** Re-reads runtime permission state when the app returns to the foreground. */

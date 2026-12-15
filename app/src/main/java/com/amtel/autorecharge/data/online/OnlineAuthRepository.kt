@@ -1,10 +1,8 @@
 package com.amtel.autorecharge.data.online
 
-import android.content.Context
 import android.os.Build
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -17,8 +15,7 @@ import javax.inject.Inject
 @Singleton
 class OnlineAuthRepository @Inject constructor(
     private val sessionStore: OnlineSessionStore,
-    private val settings: SettingsDataStore,
-    @ApplicationContext private val context: Context
+    private val settings: SettingsDataStore
 ) {
     val isConfigured: Boolean get() = BuildConfig.ONLINE_API_BASE_URL.isNotBlank()
 
@@ -36,12 +33,18 @@ class OnlineAuthRepository @Inject constructor(
                 email = login.getString("email"),
                 passwordChangeRequired = login.optBoolean("passwordChangeRequired", false)
             )
-            if (session.passwordChangeRequired) {
-                sessionStore.save(session)
-                return@runCatching session
-            }
-            registerDevice(session)
+            session
         }
+    }
+
+    suspend fun prepareSession(session: OnlineSession): Result<OnlineSession> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (session.passwordChangeRequired) session else registerDevice(session)
+        }
+    }
+
+    suspend fun saveSession(session: OnlineSession) = withContext(Dispatchers.IO) {
+        sessionStore.save(session)
     }
 
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<OnlineSession> = withContext(Dispatchers.IO) {
@@ -50,28 +53,27 @@ class OnlineAuthRepository @Inject constructor(
             post("/api/mobile/auth/change-password", JSONObject()
                 .put("currentPassword", currentPassword)
                 .put("newPassword", newPassword), session.sessionCookies)
-            registerDevice(session.copy(passwordChangeRequired = false))
+            registerDevice(session.copy(passwordChangeRequired = false)).also(sessionStore::save)
         }
     }
 
     private suspend fun registerDevice(session: OnlineSession): OnlineSession {
-            val amtelsendReady = settings.amtelSubscriptionId.first() >= 0
-            val paymentSmsReady = settings.paymentSmsSubscriptionId.first() != SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE
-            val device = post(
-                "/api/mobile/devices",
-                JSONObject()
-                    .put("installationId", sessionStore.installationId())
-                    .put("displayName", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(100))
-                    .put("appVersion", BuildConfig.VERSION_NAME)
-                    .put("amtelSendReady", amtelsendReady)
-                    .put("sahalSmsReady", paymentSmsReady)
-                    .put("mycashSmsReady", paymentSmsReady)
-                    .put("evcSmsReady", paymentSmsReady),
-                session.sessionCookies
-            )
-            val registered = session.copy(deviceId = device.getString("deviceId"), passwordChangeRequired = false)
-            sessionStore.save(registered)
-            return registered
+        val amtelSendReady = settings.amtelSubscriptionId.first() >= 0
+        val paymentSmsReady =
+            settings.paymentSmsSubscriptionId.first() != SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE
+        val device = post(
+            "/api/mobile/devices",
+            JSONObject()
+                .put("installationId", sessionStore.installationId())
+                .put("displayName", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(100))
+                .put("appVersion", BuildConfig.VERSION_NAME)
+                .put("amtelSendReady", amtelSendReady)
+                .put("sahalSmsReady", paymentSmsReady)
+                .put("mycashSmsReady", paymentSmsReady)
+                .put("evcSmsReady", paymentSmsReady),
+            session.sessionCookies
+        )
+        return session.copy(deviceId = device.getString("deviceId"), passwordChangeRequired = false)
     }
 
     fun signOut() = sessionStore.clear()
