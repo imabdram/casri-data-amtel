@@ -22,4 +22,7 @@ interface IgnoredNumberDao {
 
     @Delete
     suspend fun delete(entity: IgnoredNumberEntity)
+
+    @Query("DELETE FROM ignored_numbers")
+    suspend fun deleteAll()
 }

@@ -45,4 +45,7 @@ interface ExternalRechargeDao {
         """
     )
     suspend fun findLatestByNumberAndAmount(rechargeNumber: String, amount: Double): ExternalRechargeEntity?
+
+    @Query("DELETE FROM external_recharges")
+    suspend fun deleteAll()
 }

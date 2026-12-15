@@ -11,7 +11,11 @@ internal data class BackupCustomer(
     val rechargeNumber: String,
     val plan: PlanType,
     val isEnabled: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncId: String? = null,
+    val entityVersion: Int = 1,
+    val updatedAt: Long = 0,
+    val deletedAt: Long? = null
 )
 
 @Serializable

@@ -1,0 +1,260 @@
+package com.amtel.autorecharge.data.repository
+
+import androidx.room.withTransaction
+import com.amtel.autorecharge.data.local.AppDatabase
+import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
+import com.amtel.autorecharge.data.local.entity.CustomerSyncStateEntity
+import com.amtel.autorecharge.data.online.ConnectivityMonitor
+import com.amtel.autorecharge.data.online.CustomerSyncClient
+import com.amtel.autorecharge.data.online.CustomerSyncHttpException
+import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
+import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.random.Random
+
+@Singleton
+class CustomerSyncRepositoryImpl @Inject constructor(
+    private val database: AppDatabase,
+    private val sessionStore: OnlineSessionStore,
+    private val connectivityMonitor: ConnectivityMonitor
+) : CustomerSyncRepository {
+    private val outboxDao = database.customerSyncOutboxDao()
+    private val stateDao = database.customerSyncStateDao()
+    private val roomApplier = CustomerSyncRoomApplier(database)
+    private val accountSwitchCleaner = CustomerAccountSwitchCleaner(database)
+    private val client = CustomerSyncClient()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _state = MutableStateFlow(CustomerSyncUiState())
+    private val _isRunning = MutableStateFlow(false)
+    private val _attentionMessage = MutableStateFlow<String?>(null)
+    private val _syncError = MutableStateFlow<String?>(null)
+    private val _remoteEventsRemain = MutableStateFlow(false)
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+    override val state: StateFlow<CustomerSyncUiState> = _state
+
+    init {
+        scope.launch {
+            combine(
+                outboxDao.observeCount(),
+                stateDao.observe(),
+                connectivityMonitor.online,
+                sessionStore.session,
+                _isRunning,
+                _attentionMessage,
+                _remoteEventsRemain,
+                _syncError
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val pending = values[0] as Int
+                @Suppress("UNCHECKED_CAST")
+                val syncState = values[1] as CustomerSyncStateEntity?
+                @Suppress("UNCHECKED_CAST")
+                val online = values[2] as Boolean
+                @Suppress("UNCHECKED_CAST")
+                val session = values[3] as com.amtel.autorecharge.data.online.OnlineSession?
+                @Suppress("UNCHECKED_CAST")
+                val running = values[4] as Boolean
+                @Suppress("UNCHECKED_CAST")
+                val attention = values[5] as String?
+                @Suppress("UNCHECKED_CAST")
+                val hasMoreRemote = values[6] as Boolean
+                @Suppress("UNCHECKED_CAST")
+                val syncError = values[7] as String?
+                val eligibleSession = session?.takeIf {
+                    !it.passwordChangeRequired && it.deviceId.isNotBlank() &&
+                        syncState != null && syncState.accountId == it.accountId && syncState.deviceId == it.deviceId
+                }
+                val message = when {
+                    attention != null -> attention
+                    syncError != null -> syncError
+                    !online -> "Offline. Customer records remain available on this phone."
+                    eligibleSession == null -> "Sign in to an active account to sync customer records."
+                    running -> "Syncing customer records…"
+                    pending > 0 -> "Customer changes are waiting to sync."
+                    hasMoreRemote -> "More customer updates are being downloaded."
+                    syncState?.lastSuccessfulSyncAt != null -> "Customer records are synced."
+                    else -> "Ready to sync customer records."
+                }
+                val status = when {
+                    attention != null -> CustomerSyncStatus.NEEDS_ATTENTION
+                    syncError != null -> CustomerSyncStatus.PENDING
+                    !online || eligibleSession == null -> CustomerSyncStatus.OFFLINE
+                    running -> CustomerSyncStatus.SYNCING
+                    pending > 0 || hasMoreRemote -> CustomerSyncStatus.PENDING
+                    syncState?.lastSuccessfulSyncAt != null -> CustomerSyncStatus.SYNCED
+                    else -> CustomerSyncStatus.PENDING
+                }
+                CustomerSyncUiState(
+                    status = status,
+                    pendingCount = pending,
+                    lastSuccessfulSyncAt = syncState?.lastSuccessfulSyncAt,
+                    canSync = online && eligibleSession != null && attention == null,
+                    message = message
+                )
+            }.collect { _state.value = it }
+        }
+        scope.launch {
+            combine(connectivityMonitor.online, sessionStore.session) { online, session ->
+                online to session
+            }.collect { (online, session) ->
+                if (!online || session == null || session.passwordChangeRequired || session.deviceId.isBlank()) return@collect
+                if (stateDao.get() == null) activateAccount(session.accountId, session.deviceId)
+                syncAutomatically()
+            }
+        }
+    }
+
+    override suspend fun syncNow() {
+        withContext(Dispatchers.IO) { performSync(ignoreBackoff = true) }
+    }
+
+    override suspend fun pendingCount(): Int = outboxDao.count()
+
+    override suspend fun accountDataOwner(): String? = stateDao.get()?.accountId
+
+    override suspend fun activateAccount(accountId: String, deviceId: String) {
+        database.withTransaction {
+            val current = stateDao.get()
+            check(current == null || current.accountId == accountId) {
+                "Customer data belongs to another account. Confirm the account switch first."
+            }
+            stateDao.save(
+                CustomerSyncStateEntity(
+                    accountId = accountId,
+                    deviceId = deviceId,
+                    cursor = current?.cursor ?: 0,
+                    lastSuccessfulSyncAt = current?.lastSuccessfulSyncAt
+                )
+            )
+        }
+        _attentionMessage.value = null
+        _syncError.value = null
+    }
+
+    override suspend fun switchAccount(accountId: String, deviceId: String) {
+        syncLock.withLock {
+            accountSwitchCleaner.clearForAccountSwitch(accountId, deviceId)
+            _attentionMessage.value = null
+            _syncError.value = null
+            _remoteEventsRemain.value = false
+        }
+    }
+
+    private suspend fun syncAutomatically() = performSync(ignoreBackoff = false)
+
+    private suspend fun performSync(ignoreBackoff: Boolean) {
+        if (!syncLock.tryLock()) return
+        try {
+            val session = sessionStore.get() ?: return
+            if (!connectivityMonitor.online.value || session.passwordChangeRequired || session.deviceId.isBlank()) return
+            val syncState = stateDao.get()
+            if (syncState == null || syncState.accountId != session.accountId || syncState.deviceId != session.deviceId) return
+            if (_attentionMessage.value != null) return
+            _isRunning.value = true
+            val backoffNow = if (ignoreBackoff) Long.MAX_VALUE else System.currentTimeMillis()
+            var cursor = syncState.cursor
+            while (true) {
+                val batch = outboxDao.getReady(backoffNow, MAX_UPLOAD_EVENTS)
+                val response = try {
+                    client.post(
+                        sessionToken = session.sessionCookies,
+                        deviceId = session.deviceId,
+                        cursor = cursor,
+                        outbox = batch
+                    )
+                } catch (failure: CustomerSyncHttpException) {
+                    if (failure.statusCode in setOf(400, 401, 403, 409)) {
+                        _attentionMessage.value = "Sync needs attention. Sign in again or register this phone, then retry."
+                    } else {
+                        scheduleRetry(batch)
+                    }
+                    return
+                } catch (_: Exception) {
+                    scheduleRetry(batch)
+                    return
+                }
+                val oldCursor = cursor
+                try {
+                    roomApplier.applyResponse(
+                        acknowledgedEventIds = batch.map { it.eventId },
+                        events = response.events,
+                        cursor = response.cursor
+                    )
+                } catch (_: Exception) {
+                    scheduleRetry(batch)
+                    return
+                }
+                cursor = response.cursor
+                val moreRemoteEvents = response.events.size == MAX_RETURNED_EVENTS && cursor > oldCursor
+                _remoteEventsRemain.value = moreRemoteEvents
+                _syncError.value = null
+                if (moreRemoteEvents) continue
+                if (batch.isNotEmpty()) continue
+                break
+            }
+            scheduleNextPendingRetry()
+        } finally {
+            _isRunning.value = false
+            syncLock.unlock()
+        }
+    }
+
+    private suspend fun scheduleRetry(batch: List<CustomerSyncOutboxEntity>) {
+        val attempts = (batch.maxOfOrNull { it.attempts } ?: 0) + 1
+        val baseDelay = (RETRY_BASE_DELAY_MS * (1L shl (attempts - 1).coerceAtMost(16)))
+            .coerceAtMost(RETRY_MAX_DELAY_MS)
+        val jitter = Random.nextLong(0, (baseDelay / 5).coerceAtLeast(1))
+        if (batch.isNotEmpty()) {
+            outboxDao.scheduleRetry(batch.map { it.eventId }, System.currentTimeMillis() + baseDelay + jitter)
+        }
+        _syncError.value = "Sync could not finish. Local changes remain on this phone and will be retried."
+        _remoteEventsRemain.value = false
+        scope.launch {
+            delay(baseDelay + jitter)
+            if (connectivityMonitor.online.value) syncAutomatically()
+        }
+    }
+
+    private suspend fun scheduleNextPendingRetry() {
+        if (outboxDao.count() == 0) return
+        val nextAttemptAt = outboxDao.nextAttemptAt() ?: return
+        val delayMillis = (nextAttemptAt - System.currentTimeMillis()).coerceAtLeast(1_000)
+        scope.launch {
+            delay(delayMillis)
+            if (connectivityMonitor.online.value) syncAutomatically()
+        }
+    }
+
+    companion object {
+        private const val MAX_UPLOAD_EVENTS = 100
+        private const val MAX_RETURNED_EVENTS = 500
+        private const val RETRY_BASE_DELAY_MS = 30_000L
+        private const val RETRY_MAX_DELAY_MS = 6 * 60 * 60 * 1000L
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class CustomerSyncRepositoryModule {
+    @Binds
+    @Singleton
+    abstract fun bindCustomerSyncRepository(impl: CustomerSyncRepositoryImpl): CustomerSyncRepository
+}

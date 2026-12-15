@@ -163,6 +163,12 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING')")
     fun observeQueueLength(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING', 'SENT')")
+    suspend fun countPendingRechargeWork(): Int
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
+
     @Query(
         """
         SELECT customerName, amount, timestamp

@@ -3,11 +3,11 @@ package com.amtel.autorecharge.data.repository
 import android.content.Context
 import android.net.Uri
 import com.amtel.autorecharge.BuildConfig
-import com.amtel.autorecharge.data.local.dao.CustomerDao
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.repository.BackupRepository
+import com.amtel.autorecharge.domain.repository.CustomerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -19,7 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val customerDao: CustomerDao,
+    private val customerRepository: CustomerRepository,
     private val ignoredNumberDao: IgnoredNumberDao
 ) : BackupRepository {
 
@@ -31,7 +31,7 @@ class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun export(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val customers = customerDao.getAll().first().map {
+            val customers = customerRepository.getAllIncludingDeleted().map {
                 BackupCustomer(
                     name = it.name,
                     payingNumber = it.payingNumber,
@@ -39,7 +39,11 @@ class BackupRepositoryImpl @Inject constructor(
                     rechargeNumber = it.rechargeNumber,
                     plan = it.plan,
                     isEnabled = it.isEnabled,
-                    createdAt = it.createdAt
+                    createdAt = it.createdAt,
+                    syncId = it.syncId,
+                    entityVersion = it.entityVersion,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt
                 )
             }
             val ignored = ignoredNumberDao.getAll().first().map {
@@ -85,8 +89,10 @@ class BackupRepositoryImpl @Inject constructor(
 
         var count = 0
         data.customers.forEach { customer ->
-            if (!hasExistingNumber(customer)) {
-                customerDao.insert(
+            if (!hasExistingNumber(customer) &&
+                (customer.syncId.isNullOrBlank() || customerRepository.findBySyncId(customer.syncId) == null)
+            ) {
+                customerRepository.save(
                     CustomerEntity(
                         id = 0,
                         name = customer.name,
@@ -95,7 +101,12 @@ class BackupRepositoryImpl @Inject constructor(
                         rechargeNumber = customer.rechargeNumber,
                         plan = customer.plan,
                         isEnabled = customer.isEnabled,
-                        createdAt = customer.createdAt
+                        createdAt = customer.createdAt,
+                        syncId = customer.syncId?.let(::validSyncId)
+                            ?: java.util.UUID.randomUUID().toString(),
+                        entityVersion = customer.entityVersion.coerceAtLeast(1),
+                        updatedAt = customer.updatedAt,
+                        deletedAt = customer.deletedAt
                     )
                 )
                 count++
@@ -120,10 +131,15 @@ class BackupRepositoryImpl @Inject constructor(
             customer.payingNumber2?.takeIf { it.isNotBlank() },
             customer.rechargeNumber.takeIf { it.isNotBlank() }
         )
-        return numbers.any { customerDao.findByNumber(it) != null }
+        return numbers.any { customerRepository.findByNumber(it) != null }
     }
 
+    private fun validSyncId(value: String): String? =
+        runCatching { java.util.UUID.fromString(value).toString() }
+            .getOrNull()
+            ?.takeIf { it.equals(value, ignoreCase = true) }
+
     companion object {
-        private const val CURRENT_BACKUP_VERSION = 1
+        private const val CURRENT_BACKUP_VERSION = 2
     }
 }

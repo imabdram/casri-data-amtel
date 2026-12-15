@@ -14,4 +14,7 @@ interface AmtelSalesEventDao {
 
     @Query("SELECT COALESCE(SUM(CASE WHEN isReversal = 1 THEN -amount ELSE amount END), 0.0) FROM amtel_sales_events WHERE timestamp >= :startOfDay")
     fun observeTodaySales(startOfDay: Long): Flow<Double>
+
+    @Query("DELETE FROM amtel_sales_events")
+    suspend fun deleteAll()
 }

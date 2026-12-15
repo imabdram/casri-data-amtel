@@ -34,4 +34,7 @@ interface UnknownPaymentDao {
 
     @Query("DELETE FROM unknown_payments WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM unknown_payments")
+    suspend fun deleteAll()
 }

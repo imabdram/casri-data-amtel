@@ -19,12 +19,18 @@ class BackupRepositoryImplTest {
 
     private lateinit var db: AppDatabase
     private lateinit var repository: BackupRepositoryImpl
+    private lateinit var customerRepository: CustomerRepositoryImpl
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        repository = BackupRepositoryImpl(context, db.customerDao(), db.ignoredNumberDao())
+        customerRepository = CustomerRepositoryImpl(db, db.customerDao(), db.customerSyncOutboxDao())
+        repository = BackupRepositoryImpl(
+            context,
+            customerRepository,
+            db.ignoredNumberDao()
+        )
     }
 
     @After
@@ -117,5 +123,29 @@ class BackupRepositoryImplTest {
 
         assertEquals(1, imported)
         assertEquals(2, db.customerDao().count())
+        assertEquals(1, db.customerSyncOutboxDao().count())
+    }
+
+    @Test
+    fun restoreKeepsSyncIdentityAndDoesNotDuplicatePendingEvents() = runBlocking {
+        val payload = """
+            {
+              "version": 2,
+              "appVersion": "1.0.0",
+              "exportedAt": 0,
+              "customers": [
+                {"name":"Restored","payingNumber":"612345678","rechargeNumber":"717654321","plan":"BULAAL","syncId":"d0000000-0000-4000-8000-000000000004","entityVersion":3,"updatedAt":1700000000000}
+              ],
+              "ignoredNumbers": []
+            }
+        """.trimIndent()
+
+        assertEquals(1, repository.importFromJson(payload))
+        assertEquals(0, repository.importFromJson(payload))
+        val restored = db.customerDao().getBySyncId("d0000000-0000-4000-8000-000000000004")
+        val events = db.customerSyncOutboxDao().getReadyForBackup()
+        assertEquals(3, restored?.entityVersion)
+        assertEquals(1, events.size)
+        assertEquals("d0000000-0000-4000-8000-000000000004", events.single().entityId)
     }
 }
