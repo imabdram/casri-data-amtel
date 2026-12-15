@@ -8,6 +8,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.amtel.autorecharge.data.local.dao.BundleDao
 import com.amtel.autorecharge.data.local.dao.AmtelSalesEventDao
 import com.amtel.autorecharge.data.local.dao.CustomerDao
+import com.amtel.autorecharge.data.local.dao.CustomerSyncOutboxDao
+import com.amtel.autorecharge.data.local.dao.CustomerSyncStateDao
 import com.amtel.autorecharge.data.local.dao.ExternalRechargeDao
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.dao.TransactionDao
@@ -15,6 +17,8 @@ import com.amtel.autorecharge.data.local.dao.UnknownPaymentDao
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
+import com.amtel.autorecharge.data.local.entity.CustomerSyncStateEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
@@ -28,14 +32,18 @@ import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
         IgnoredNumberEntity::class,
         BundleEntity::class,
         ExternalRechargeEntity::class,
-        AmtelSalesEventEntity::class
+        AmtelSalesEventEntity::class,
+        CustomerSyncOutboxEntity::class,
+        CustomerSyncStateEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun customerDao(): CustomerDao
+    abstract fun customerSyncOutboxDao(): CustomerSyncOutboxDao
+    abstract fun customerSyncStateDao(): CustomerSyncStateDao
     abstract fun transactionDao(): TransactionDao
     abstract fun unknownPaymentDao(): UnknownPaymentDao
     abstract fun ignoredNumberDao(): IgnoredNumberDao

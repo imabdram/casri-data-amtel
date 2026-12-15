@@ -5,7 +5,10 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.amtel.autorecharge.di.DatabaseModule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,5 +57,44 @@ class MigrationTest {
     fun migratesVersion5To6() {
         helper.createDatabase(TEST_DB, 5).close()
         helper.runMigrationsAndValidate(TEST_DB, 6, true, AppDatabase.MIGRATION_5_6)
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion6To7AndBackfillsCustomersOnce() {
+        helper.createDatabase(TEST_DB, 6).apply {
+            execSQL(
+                """
+                INSERT INTO customers
+                    (name, payingNumber, payingNumber2, rechargeNumber, plan, isEnabled, createdAt)
+                VALUES ('Synthetic', '252710000001', NULL, '252710000002', 'BULAAL', 1, 1700000000000)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            7,
+            true,
+            DatabaseModule.MIGRATION_6_7
+        )
+        migrated.query("SELECT syncId, entityVersion, updatedAt FROM customers").use { customer ->
+            assertTrue(customer.moveToFirst())
+            assertTrue(customer.getString(0).isNotBlank())
+            assertEquals(1, customer.getInt(1))
+            assertEquals(1_700_000_000_000L, customer.getLong(2))
+        }
+        migrated.query(
+            "SELECT entityId, operation, entityVersion, payload FROM customer_sync_outbox"
+        ).use { outbox ->
+            assertTrue(outbox.moveToFirst())
+            assertEquals("upsert", outbox.getString(1))
+            assertEquals(1, outbox.getInt(2))
+            assertTrue(outbox.getString(3).contains("Synthetic"))
+            assertTrue(outbox.getString(0).isNotBlank())
+            assertEquals(1, outbox.count)
+        }
+        migrated.close()
     }
 }

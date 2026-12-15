@@ -1,7 +1,6 @@
 package com.amtel.autorecharge.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -13,8 +12,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface CustomerDao {
 
-    @Query("SELECT * FROM customers ORDER BY name ASC")
+    @Query("SELECT * FROM customers WHERE deletedAt IS NULL ORDER BY name ASC")
     fun getAll(): Flow<List<CustomerEntity>>
+
+    @Query("SELECT * FROM customers ORDER BY name ASC")
+    suspend fun getAllIncludingDeleted(): List<CustomerEntity>
 
     @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CustomerEntity?
@@ -22,7 +24,8 @@ interface CustomerDao {
     @Query(
         """
         SELECT * FROM customers 
-        WHERE payingNumber = :number OR payingNumber2 = :number OR rechargeNumber = :number 
+        WHERE deletedAt IS NULL
+          AND (payingNumber = :number OR payingNumber2 = :number OR rechargeNumber = :number)
         LIMIT 1
         """
     )
@@ -31,7 +34,7 @@ interface CustomerDao {
     @Query(
         """
         SELECT * FROM customers
-        WHERE id != :excludeId
+        WHERE deletedAt IS NULL AND id != :excludeId
           AND (payingNumber = :number OR payingNumber2 = :number OR rechargeNumber = :number)
         LIMIT 1
         """
@@ -41,10 +44,11 @@ interface CustomerDao {
     @Query(
         """
         SELECT * FROM customers 
-        WHERE name LIKE '%' || :query || '%' 
+        WHERE deletedAt IS NULL
+          AND (name LIKE '%' || :query || '%'
            OR payingNumber LIKE '%' || :query || '%' 
            OR payingNumber2 LIKE '%' || :query || '%' 
-           OR rechargeNumber LIKE '%' || :query || '%'
+           OR rechargeNumber LIKE '%' || :query || '%')
         ORDER BY name ASC
         """
     )
@@ -66,15 +70,24 @@ interface CustomerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(customer: CustomerEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(customer: CustomerEntity): Long
+
     @Update
     suspend fun update(customer: CustomerEntity)
 
-    @Delete
-    suspend fun delete(customer: CustomerEntity)
+    @Query("SELECT * FROM customers WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): CustomerEntity?
 
-    @Query("SELECT COUNT(*) FROM customers")
+    @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
+    suspend fun getByIdIncludingDeleted(id: Long): CustomerEntity?
+
+    @Query("DELETE FROM customers")
+    suspend fun deleteAll()
+
+    @Query("SELECT COUNT(*) FROM customers WHERE deletedAt IS NULL")
     suspend fun count(): Int
 
-    @Query("SELECT COUNT(*) FROM customers")
+    @Query("SELECT COUNT(*) FROM customers WHERE deletedAt IS NULL")
     fun observeCount(): Flow<Int>
 }
