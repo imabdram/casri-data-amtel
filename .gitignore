@@ -12,5 +12,6 @@ captures/
 .cxx/
 app/build/
 app/release/
+dev-tools/test-results/device-report-*.md
 
 .vercel
