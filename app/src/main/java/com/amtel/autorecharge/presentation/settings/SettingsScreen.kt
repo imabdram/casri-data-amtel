@@ -458,7 +458,7 @@ private fun PaymentSmsSimSection(
         title = "Payment SMS SIM",
         icon = Icons.AutoMirrored.Outlined.Message,
         subtitle = "Choose the SIM that receives Sahal, MyCash, and EVC messages",
-        initiallyExpanded = true
+        initiallyExpanded = false
     ) {
         ExposedDropdownMenuBox(
             expanded = menuExpanded,
