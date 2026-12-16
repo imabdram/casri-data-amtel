@@ -52,8 +52,9 @@ export async function resetOperatorPassword({
   setPasswordChangeRequired,
   setAuthPassword,
   revokeSessions,
-  logger = (_message = "") => {},
+  logger,
 }) {
+  const log = typeof logger === "function" ? logger : () => {};
   if (!sameOrigin) return { status: 403, body: { error: "Request rejected." } };
 
   const admin = await requireAdmin();
@@ -70,7 +71,7 @@ export async function resetOperatorPassword({
   try {
     operator = await findOperator(operatorId);
   } catch (error) {
-    logger(`operator lookup failed: ${errorName(error)}`);
+    log(`operator lookup failed: ${errorName(error)}`);
     return { status: 503, body: { error: "Password reset is temporarily unavailable. Try again." } };
   }
   if (!operator?.authUserId) return { status: 404, body: { error: "Operator not found." } };
@@ -79,7 +80,7 @@ export async function resetOperatorPassword({
   try {
     await setPasswordChangeRequired(operator.authUserId, true);
   } catch (error) {
-    logger(`password-change flag update failed: ${errorName(error)}`);
+    log(`password-change flag update failed: ${errorName(error)}`);
     return {
       status: 503,
       body: { error: "The operator could not be prepared for a password reset. Try again." },
@@ -90,7 +91,7 @@ export async function resetOperatorPassword({
     try {
       await setPasswordChangeRequired(operator.authUserId, previousFlag);
     } catch (error) {
-      logger(`password-change flag restore failed: ${errorName(error)}`);
+      log(`password-change flag restore failed: ${errorName(error)}`);
     }
   };
 
@@ -100,13 +101,13 @@ export async function resetOperatorPassword({
   } catch (error) {
     await restoreFlag();
     if (errorName(error) === "NeonAuthTimeoutError") {
-      logger("managed-auth password reset timed out");
+      log("managed-auth password reset timed out");
       return {
         status: 504,
         body: { error: "The managed authentication service did not respond in time. The operator may be asked to change their password at next sign-in." },
       };
     }
-    logger(`managed-auth password reset failed: ${errorName(error)}`);
+    log(`managed-auth password reset failed: ${errorName(error)}`);
     return {
       status: 502,
       body: { error: "The managed authentication service rejected the password reset. Try again or check the managed-auth configuration." },
@@ -114,7 +115,7 @@ export async function resetOperatorPassword({
   }
   if (!authResult?.ok) {
     await restoreFlag();
-    logger(`managed-auth set-user-password rejected request with status ${Number(authResult?.status) || 0}`);
+    log(`managed-auth set-user-password rejected request with status ${Number(authResult?.status) || 0}`);
     return {
       status: 502,
       body: { error: "The managed authentication service rejected the password reset. Try again or check the managed-auth configuration." },
@@ -125,10 +126,10 @@ export async function resetOperatorPassword({
   try {
     const revoked = await revokeSessions(operator.authUserId);
     if (!revoked?.ok) {
-      logger(`managed-auth session revoke rejected with status ${Number(revoked?.status) || 0}`);
+      log(`managed-auth session revoke rejected with status ${Number(revoked?.status) || 0}`);
     }
   } catch (error) {
-    logger(`managed-auth session revoke failed: ${errorName(error)}`);
+    log(`managed-auth session revoke failed: ${errorName(error)}`);
   }
 
   return {

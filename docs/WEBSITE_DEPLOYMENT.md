@@ -47,6 +47,6 @@ Add the domain under the corresponding Vercel project's **Settings → Domains**
 
 ## Key point
 
-Neon is the shared PostgreSQL and Managed Better Auth backend. Android and web clients call the protected Next.js API; neither client receives database credentials. Room remains the phone's local operating database. Keep development credentials in Vercel Preview and production credentials in Production only. Configure a trusted site origin before admin/operator setup. Admins set initial passwords; Better Auth hashes and stores them in Neon Auth. Users must change the initial password at first sign-in. No email sender is required. Android customer outbox/pull sync remains pending.
+Neon is the shared PostgreSQL and Managed Better Auth backend. Android and web clients call the protected Next.js API; neither client receives database credentials. Room remains the phone's local operating database. Keep development credentials in Vercel Preview and production credentials in Production only. Configure a trusted site origin before admin/operator setup. Admins set initial passwords; Better Auth hashes and stores them in Neon Auth. Users must change the initial password at first sign-in. No email sender is required. Android customer outbox/pull sync is implemented and covered by Android unit tests plus the admin-web sync contract tests; device-level verification remains.
 
 One Vercel project rooted at `admin-web/` is the first web deployment. The Android app remains in the repository and is not deployed to Vercel.
