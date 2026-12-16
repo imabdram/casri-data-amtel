@@ -13,6 +13,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -36,6 +37,7 @@ fun BottomNavBar(navController: NavController) {
     ) {
         items.forEach { (screen, icon) ->
             NavigationBarItem(
+                modifier = androidx.compose.ui.Modifier.testTag("tab_${screen.route}"),
                 icon = { Icon(imageVector = icon, contentDescription = screen.label) },
                 label = {
                     Text(
@@ -47,13 +49,7 @@ fun BottomNavBar(navController: NavController) {
                 },
                 selected = currentRoute == screen.route,
                 onClick = {
-                    if (currentRoute != screen.route) {
-                        navController.navigate(screen.route) {
-                            popUpTo(navController.graph.startDestinationId) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
+                    navController.navigateToTopLevel(screen.route)
                 },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = colors.onSecondaryContainer,
