@@ -18,7 +18,7 @@ class NavigationUiTest {
     val composeRule = createEmptyComposeRule()
 
     @Test
-    fun primaryNavigationShowsCustomersAndHidesAutomationTab() {
+    fun primaryNavigationShowsMainTabsAndRemovedAutomationRouteIsGone() {
         val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
         // The first-run permission flow opens system dialogs that pause the activity, which hides
         // the app shell from the test. This test only verifies the navigation shell, so mark the
@@ -40,6 +40,8 @@ class NavigationUiTest {
             assertTrue(nodesWithText("Customers"))
             assertTrue(nodesWithText("Transactions"))
             assertTrue(nodesWithText("Settings"))
+            // The redundant Automation screen and its route were removed; it must not appear
+            // in navigation.
             assertTrue(nodesWithText("Automation").not())
         } finally {
             scenario.close()

@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Removed the redundant Automation screen and its navigation route; automation readiness remains on Dashboard and Settings, and background recharge services are unchanged.
 - Customer Details now requires a final confirmation before a manual recharge queues USSD: selecting a bundle only stages the recharge, and the dialog shows the customer name, Amtel number, plan, and amount. Cancel dismisses without queueing, and confirm can only queue once. Covered by JVM ViewModel tests plus a compiled Compose UI test for the dialog.
 - Dashboard, Settings, and Automation now share one automation-readiness model, so "Ready" is shown only when the master switch is on and SMS access, the Amtel SIM, phone permission, required overlay permission, notifications (Android 13+), and battery optimization are all satisfied. Missing requirements are listed consistently on every screen.
 - Added JVM-testable PIN privacy/dispatch seams and focused unit tests proving manual and SMS recharges never persist or queue the raw PIN, and that queued retries rebuild the USSD code from the current PIN at dispatch time.

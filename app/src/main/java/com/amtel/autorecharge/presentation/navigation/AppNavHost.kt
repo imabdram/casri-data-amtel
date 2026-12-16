@@ -10,7 +10,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.amtel.autorecharge.presentation.automation.AutomationScreen
 import com.amtel.autorecharge.presentation.customers.CustomersScreen
 import com.amtel.autorecharge.presentation.dashboard.DashboardScreen
 import com.amtel.autorecharge.presentation.settings.SettingsScreen
@@ -44,9 +43,6 @@ fun AppNavHost(
             }
             composable(Screen.Transactions.route) {
                 TransactionsScreen(viewModel = hiltViewModel())
-            }
-            composable(Screen.Automation.route) {
-                AutomationScreen(viewModel = hiltViewModel())
             }
             composable(Screen.Settings.route) {
                 SettingsScreen(viewModel = hiltViewModel(), onOpenAccount = { navController.navigate(Screen.Account.route) })
