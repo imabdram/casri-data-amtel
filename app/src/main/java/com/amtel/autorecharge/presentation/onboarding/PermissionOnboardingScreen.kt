@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriReadiness
@@ -70,19 +72,18 @@ fun PermissionOnboardingScreen(
                 .padding(vertical = CasriSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {
-            Text("Set up casri data amtel", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "A few Android permissions let the app match payment messages and send recharges " +
-                    "on your Amtel SIM. Allow what you need now; you can change everything later in Settings.",
+                stringResource(R.string.onboarding_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             if (status.allSatisfied) {
                 CasriCard {
-                    Text("All set", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.onboarding_all_set_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Every setup item is allowed. You can continue to the app.",
+                        stringResource(R.string.onboarding_all_set_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -90,51 +91,51 @@ fun PermissionOnboardingScreen(
             }
 
             SetupItem(
-                title = "SMS access",
-                description = "Reads incoming payment messages so matching payments can be recharged.",
+                title = stringResource(R.string.onboarding_sms_title),
+                description = stringResource(R.string.onboarding_sms_desc),
                 granted = status.smsGranted,
-                actionLabel = "Allow SMS access",
+                actionLabel = stringResource(R.string.onboarding_sms_action),
                 onAction = onRequestSms
             )
             SetupItem(
-                title = "Phone access",
-                description = "Places the USSD recharge call on your Amtel SIM.",
+                title = stringResource(R.string.onboarding_phone_title),
+                description = stringResource(R.string.onboarding_phone_desc),
                 granted = status.phoneGranted,
-                actionLabel = "Allow phone access",
+                actionLabel = stringResource(R.string.onboarding_phone_action),
                 onAction = onRequestPhone
             )
             if (status.notificationsRequired) {
                 SetupItem(
-                    title = "Notifications",
-                    description = "Shows recharge results and alerts.",
+                    title = stringResource(R.string.onboarding_notifications_title),
+                    description = stringResource(R.string.onboarding_notifications_desc),
                     granted = status.notificationsGranted,
-                    actionLabel = "Allow notifications",
+                    actionLabel = stringResource(R.string.onboarding_notifications_action),
                     onAction = onRequestNotifications
                 )
             }
             SetupItem(
-                title = "Battery optimization",
-                description = "Keeps automatic recharge running when the screen is off.",
+                title = stringResource(R.string.onboarding_battery_title),
+                description = stringResource(R.string.onboarding_battery_desc),
                 granted = status.batteryOptimizationIgnored,
-                actionLabel = "Open battery settings",
+                actionLabel = stringResource(R.string.onboarding_battery_action),
                 onAction = onOpenBatterySettings
             )
 
             Spacer(Modifier.height(CasriSpacing.Compact))
             if (status.allSatisfied) {
                 CasriPrimaryButton(
-                    text = "Continue to app",
+                    text = stringResource(R.string.onboarding_continue_app),
                     onClick = onFinish,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             CasriSecondaryButton(
-                text = "Continue later",
+                text = stringResource(R.string.onboarding_continue_later),
                 onClick = onContinueLater,
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "You can finish setup anytime from Settings.",
+                stringResource(R.string.onboarding_finish_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
@@ -160,7 +161,7 @@ private fun SetupItem(
             )
             Spacer(Modifier.width(CasriSpacing.Tight))
             CasriStatusPill(
-                text = if (granted) "Granted" else "Needed",
+                text = stringResource(if (granted) R.string.onboarding_granted else R.string.onboarding_needed),
                 readiness = if (granted) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
             )
         }

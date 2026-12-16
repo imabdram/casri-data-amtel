@@ -35,9 +35,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
 import com.amtel.autorecharge.presentation.components.BalanceHero
 import com.amtel.autorecharge.presentation.components.CasriBanner
@@ -89,8 +91,8 @@ fun DashboardScreen(
                 .statusBarsPadding()
         ) {
             CasriScreenHeader(
-                title = "Casri Data Amtel",
-                subtitle = "Automatic Recharge Controller"
+                title = stringResource(R.string.dashboard_title),
+                subtitle = stringResource(R.string.dashboard_subtitle)
             )
 
             Column(
@@ -111,47 +113,47 @@ fun DashboardScreen(
 
                 BalanceHero(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
-                    secondaryText = "Sales today ${formatMoney(state.todaySales)}"
+                    secondaryText = stringResource(R.string.dashboard_sales_today, formatMoney(state.todaySales))
                 )
 
                 if (state.unknownPaymentsCount > 0) {
                     CasriBanner(
                         tone = CasriBannerTone.WARNING,
-                        title = "${state.unknownPaymentsCount} Unknown payments, add a customers",
-                        message = "payments did not matched to a customer.",
+                        title = stringResource(R.string.dashboard_unknown_banner_title, state.unknownPaymentsCount),
+                        message = stringResource(R.string.dashboard_unknown_banner_message),
                         modifier = Modifier.padding(top = CasriSpacing.Micro)
                     )
                 }
                 if (state.actionNeededCount > 0) {
                     CasriBanner(
                         tone = CasriBannerTone.ERROR,
-                        title = "${state.actionNeededCount} transaction(s) need attention",
-                        message = "Retry, approve or dismiss them from Transactions."
+                        title = stringResource(R.string.dashboard_action_needed_title, state.actionNeededCount),
+                        message = stringResource(R.string.dashboard_retry_message)
                     )
                 }
 
                 SectionHeader(
-                    title = "Today at a glance",
-                    subtitle = "Confirmed recharge activity · ${formatMoney(state.todayTotal)} today",
+                    title = stringResource(R.string.dashboard_today_title),
+                    subtitle = stringResource(R.string.dashboard_today_subtitle, formatMoney(state.todayTotal)),
                     modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
                     MetricCard(
-                        title = "Today",
+                        title = stringResource(R.string.dashboard_today),
                         value = state.todayRecharges.toString(),
                         icon = Icons.Default.CheckCircle,
                         tone = MetricTone.SUCCESS,
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
-                        title = "Pending",
+                        title = stringResource(R.string.dashboard_pending),
                         value = state.pendingCount.toString(),
                         icon = Icons.Default.Schedule,
                         tone = MetricTone.WARNING,
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
-                        title = "Failed",
+                        title = stringResource(R.string.dashboard_failed),
                         value = state.failedCount.toString(),
                         icon = Icons.Default.Warning,
                         tone = MetricTone.ERROR,
@@ -160,11 +162,11 @@ fun DashboardScreen(
                 }
 
                 QuickActionCard(
-                    title = "Unknown payments",
+                    title = stringResource(R.string.dashboard_unknown_payments),
                     subtitle = if (state.unknownPaymentsCount > 0) {
-                        "${state.unknownPaymentsCount} waiting for a customer"
+                        stringResource(R.string.dashboard_unknown_waiting, state.unknownPaymentsCount)
                     } else {
-                        "Payments not matched to a customer"
+                        stringResource(R.string.dashboard_unknown_subtitle)
                     },
                     icon = Icons.Default.Warning,
                     badge = state.unknownPaymentsCount.takeIf { it > 0 },
@@ -172,9 +174,9 @@ fun DashboardScreen(
                 )
 
                 SectionHeader(
-                    title = "Recent activity",
-                    subtitle = "Latest confirmed recharge",
-                    actionLabel = "View all",
+                    title = stringResource(R.string.dashboard_recent_activity),
+                    subtitle = stringResource(R.string.dashboard_recent_subtitle),
+                    actionLabel = stringResource(R.string.dashboard_view_all),
                     onAction = onOpenTransactions,
                     modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
@@ -200,21 +202,24 @@ private fun OnlineStatusCard(
             Spacer(Modifier.width(CasriSpacing.Tight))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (state.internetAvailable) "Online" else "Offline",
+                    text = stringResource(if (state.internetAvailable) R.string.common_online else R.string.common_offline),
                     style = MaterialTheme.typography.titleSmall,
                     color = statusColor
                 )
                 Text(
                     text = when {
-                        !state.internetAvailable -> "Local payments and recharges remain available."
-                        !state.accountSignedIn -> "Sign in to connect this phone to your account."
-                        else -> "This phone is connected to your operator account."
+                        !state.internetAvailable -> stringResource(R.string.dashboard_local_available)
+                        !state.accountSignedIn -> stringResource(R.string.dashboard_sign_in_connect)
+                        else -> stringResource(R.string.dashboard_connected)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            CasriTextAction(text = if (state.accountSignedIn) "Account" else "Sign in", onClick = onOpenAccount)
+            CasriTextAction(
+                text = stringResource(if (state.accountSignedIn) R.string.dashboard_account else R.string.common_sign_in),
+                onClick = onOpenAccount
+            )
         }
     }
 }
@@ -235,17 +240,17 @@ private fun AutomationCard(
     }
     val description = when (readiness.status) {
         AutomationReadinessStatus.PAUSED ->
-            "Turn on automatic recharge to process matching payments."
+            stringResource(R.string.dashboard_automation_paused)
         AutomationReadinessStatus.ACTION_NEEDED ->
-            "Missing: ${readiness.missing.joinToString { it.label }}. Finish setup to enable automatic recharge."
+            stringResource(R.string.dashboard_automation_missing, readiness.missing.joinToString { it.label })
         AutomationReadinessStatus.READY ->
-            "Incoming payments from trusted senders are recharged automatically."
+            stringResource(R.string.dashboard_automation_ready)
     }
 
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Automatic recharge", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.dashboard_automation_title), style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
@@ -272,7 +277,7 @@ private fun AutomationCard(
             )
             if (!ready) {
                 Spacer(Modifier.weight(1f))
-                CasriTextAction(text = "Check settings", onClick = onOpenSettings)
+                CasriTextAction(text = stringResource(R.string.dashboard_check_settings), onClick = onOpenSettings)
             }
         }
     }
@@ -357,11 +362,11 @@ private fun RecentActivityCard(
     if (last == null) {
         CasriCard {
             Text(
-                "No confirmed recharges yet",
+                stringResource(R.string.dashboard_no_confirmed),
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                "Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.",
+                stringResource(R.string.dashboard_no_confirmed_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

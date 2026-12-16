@@ -11,7 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.formatMoney
@@ -34,17 +36,17 @@ fun RechargeConfirmationDialog(
     var confirmed by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Confirm recharge") },
+        title = { Text(stringResource(R.string.recharge_confirm_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Review all details before sending. This queues a USSD recharge request.",
+                    stringResource(R.string.recharge_confirm_body),
                     style = MaterialTheme.typography.bodyMedium
                 )
-                DetailRow("Customer", customerName)
-                DetailRow("Amtel number", rechargeNumber)
-                DetailRow("Plan", plan.displayName())
-                DetailRow("Amount", formatMoney(amount))
+                DetailRow(stringResource(R.string.recharge_confirm_customer, customerName))
+                DetailRow(stringResource(R.string.recharge_confirm_amtel_number, rechargeNumber))
+                DetailRow(stringResource(R.string.recharge_confirm_plan, plan.displayName()))
+                DetailRow(stringResource(R.string.recharge_confirm_amount, formatMoney(amount)))
             }
         },
         confirmButton = {
@@ -55,18 +57,18 @@ fun RechargeConfirmationDialog(
                         onConfirm()
                     }
                 }
-            ) { Text("Send recharge") }
+            ) { Text(stringResource(R.string.recharge_confirm_send)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(text: String) {
     Text(
-        text = "$label: $value",
+        text = text,
         style = MaterialTheme.typography.bodyMedium
     )
 }

@@ -22,9 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.model.TransactionListItem
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.presentation.format.displayName
@@ -157,9 +159,9 @@ fun TransactionRow(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CasriTextAction(text = "Review", onClick = onClick)
+                CasriTextAction(text = stringResource(R.string.common_review), onClick = onClick)
                 if (attention.canRetry && onRetry != null) {
-                    CasriTextAction(text = "Retry", onClick = onRetry)
+                    CasriTextAction(text = stringResource(R.string.common_retry), onClick = onRetry)
                 }
             }
         }

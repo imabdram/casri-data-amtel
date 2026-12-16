@@ -37,12 +37,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
@@ -68,11 +71,11 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 .padding(padding)
         ) {
             CasriScreenHeader(
-                title = "Account",
-                subtitle = "Online access is optional; local recharge keeps working offline.",
+                title = stringResource(R.string.account_title),
+                subtitle = stringResource(R.string.account_subtitle),
                 trailing = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -135,13 +138,13 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
     ) {
         if (!state.online) {
             CasriBanner(
-                message = "You are offline. Sign-in needs internet, but local recharge keeps working.",
+                message = stringResource(R.string.account_offline_sign_in),
                 tone = CasriBannerTone.WARNING
             )
         }
         if (!state.apiConfigured) {
             CasriBanner(
-                message = "Online service URL is not configured in this app build. Offline app functions are unaffected.",
+                message = stringResource(R.string.account_online_unavailable),
                 tone = CasriBannerTone.INFO
             )
         }
@@ -157,10 +160,10 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.size(CasriSpacing.Tight))
-                Text("Sign in", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.account_sign_in_title), style = MaterialTheme.typography.titleMedium)
             }
             Text(
-                "Sign in to sync customer records across your authorized phones. Local recharge still works offline.",
+                stringResource(R.string.account_sign_in_explainer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -169,7 +172,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
                 value = identifier,
                 onValueChange = { identifier = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Username or email") },
+                label = { Text(stringResource(R.string.account_username_or_email)) },
                 singleLine = true,
                 isError = errors.identifier != null,
                 supportingText = errors.identifier?.let { { Text(it) } },
@@ -182,7 +185,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
             AccountPasswordField(
                 value = password,
                 onValueChange = { password = it },
-                label = "Password",
+                label = stringResource(R.string.account_password),
                 visible = passwordVisible,
                 onToggleVisibility = { passwordVisible = !passwordVisible },
                 error = errors.password,
@@ -194,7 +197,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
             }
             Spacer(Modifier.height(CasriSpacing.Tight))
             CasriPrimaryButton(
-                text = if (state.busy) "Signing in…" else "Sign in",
+                text = stringResource(if (state.busy) R.string.account_signing_in else R.string.common_sign_in),
                 onClick = { submit() },
                 enabled = state.apiConfigured && state.online && !state.busy,
                 modifier = Modifier.fillMaxWidth()
@@ -235,14 +238,14 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
     ) {
         if (!state.online) {
             CasriBanner(
-                message = "You are offline. Password changes need internet.",
+                message = stringResource(R.string.account_offline_password),
                 tone = CasriBannerTone.WARNING
             )
         }
         CasriCard {
-            Text("Set your password", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.account_set_password_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Your account uses an initial password. Choose a new one before syncing customers.",
+                stringResource(R.string.account_set_password_explainer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -250,7 +253,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             AccountPasswordField(
                 value = currentPassword,
                 onValueChange = { currentPassword = it },
-                label = "Current or initial password",
+                label = stringResource(R.string.account_current_password),
                 visible = currentVisible,
                 onToggleVisibility = { currentVisible = !currentVisible },
                 error = errors.current
@@ -259,7 +262,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             AccountPasswordField(
                 value = newPassword,
                 onValueChange = { newPassword = it },
-                label = "New password (10+ characters)",
+                label = stringResource(R.string.account_new_password),
                 visible = newVisible,
                 onToggleVisibility = { newVisible = !newVisible },
                 error = errors.new
@@ -268,7 +271,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             AccountPasswordField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = "Confirm new password",
+                label = stringResource(R.string.account_confirm_password),
                 visible = confirmVisible,
                 onToggleVisibility = { confirmVisible = !confirmVisible },
                 error = errors.confirm,
@@ -280,14 +283,14 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             }
             Spacer(Modifier.height(CasriSpacing.Tight))
             CasriPrimaryButton(
-                text = if (state.busy) "Updating…" else "Set password",
+                text = stringResource(if (state.busy) R.string.account_updating else R.string.account_set_password_action),
                 onClick = { submit() },
                 enabled = state.online && !state.busy,
                 modifier = Modifier.fillMaxWidth()
             )
         }
         CasriSecondaryButton(
-            text = "Sign out",
+            text = stringResource(R.string.common_sign_out),
             onClick = viewModel::signOut,
             modifier = Modifier.fillMaxWidth()
         )
@@ -322,15 +325,15 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
 private fun AccountDetailsCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
     val session = state.session
     CasriCard {
-        Text("Account", style = MaterialTheme.typography.titleMedium)
-        DetailLine("Username", session?.username ?: "Unknown")
-        DetailLine("Email", session?.email ?: "Unknown")
+        Text(stringResource(R.string.account_card_title), style = MaterialTheme.typography.titleMedium)
+        DetailLine(stringResource(R.string.account_label_username), session?.username ?: stringResource(R.string.account_unknown))
+        DetailLine(stringResource(R.string.account_label_email), session?.email ?: stringResource(R.string.account_unknown))
         DetailLine(
-            "Status",
+            stringResource(R.string.account_label_status),
             when {
-                session?.passwordChangeRequired == true -> "Password change required"
-                state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION -> "Needs attention"
-                else -> "Active"
+                session?.passwordChangeRequired == true -> stringResource(R.string.account_status_password_required)
+                state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION -> stringResource(R.string.account_status_needs_attention)
+                else -> stringResource(R.string.account_status_active)
             }
         )
         state.message?.let {
@@ -341,7 +344,7 @@ private fun AccountDetailsCard(state: AccountViewModel.AccountState, viewModel: 
         }
         Spacer(Modifier.height(CasriSpacing.Tight))
         CasriSecondaryButton(
-            text = "Sign out",
+            text = stringResource(R.string.common_sign_out),
             onClick = viewModel::signOut,
             modifier = Modifier.fillMaxWidth()
         )
@@ -354,22 +357,22 @@ private fun ThisPhoneCard(state: AccountViewModel.AccountState, viewModel: Accou
     val enrolled = !session?.deviceId.isNullOrBlank()
     val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
     val deviceStatus = when {
-        needsAttention -> "Needs attention"
-        enrolled -> "Enrolled"
-        else -> "Not enrolled"
+        needsAttention -> stringResource(R.string.account_device_needs_attention)
+        enrolled -> stringResource(R.string.account_device_enrolled)
+        else -> stringResource(R.string.account_device_not_enrolled)
     }
     CasriCard {
-        Text("This phone", style = MaterialTheme.typography.titleMedium)
-        DetailLine("Device status", deviceStatus)
+        Text(stringResource(R.string.account_this_phone), style = MaterialTheme.typography.titleMedium)
+        DetailLine(stringResource(R.string.account_device_status), deviceStatus)
         Text(
-            "This phone is registered separately. SIM selections and local data stay on this device.",
+            stringResource(R.string.account_device_explainer),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if ((!enrolled || needsAttention) && session?.passwordChangeRequired != true) {
             Spacer(Modifier.height(CasriSpacing.Tight))
             CasriSecondaryButton(
-                text = if (state.busy) "Registering…" else "Re-enroll this phone",
+                text = stringResource(if (state.busy) R.string.account_registering else R.string.account_re_enroll),
                 onClick = viewModel::reEnrollDevice,
                 enabled = state.online && !state.busy,
                 modifier = Modifier.fillMaxWidth()
@@ -385,7 +388,7 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Customer sync",
+                stringResource(R.string.account_sync_title),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -396,30 +399,33 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                     onClick = viewModel::syncNow,
                     enabled = sync.canSync && !syncing
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Sync now")
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_sync_now))
                 }
             }
         }
-        DetailLine("Sync status", sync.status.label())
+        DetailLine(stringResource(R.string.account_sync_status), sync.status.label())
         Text(
             sync.message,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        DetailLine("Pending", "${sync.pendingCount} customer change(s)")
+        DetailLine(
+            stringResource(R.string.account_sync_pending),
+            pluralStringResource(R.plurals.account_sync_pending_changes, sync.pendingCount, sync.pendingCount)
+        )
         sync.lastSuccessfulSyncAt?.let { lastSync ->
-            DetailLine("Last synced", formatDateTime(lastSync))
+            DetailLine(stringResource(R.string.account_sync_last), formatDateTime(lastSync))
         }
         Spacer(Modifier.height(CasriSpacing.Tight))
         CasriPrimaryButton(
-            text = if (syncing) "Syncing…" else "Sync now",
+            text = stringResource(if (syncing) R.string.common_syncing else R.string.common_sync_now),
             onClick = viewModel::syncNow,
             enabled = sync.canSync && !syncing,
             modifier = Modifier.fillMaxWidth()
         )
         if (sync.status == CustomerSyncStatus.NEEDS_ATTENTION) {
             TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
-                Text("Sign in again")
+                Text(stringResource(R.string.account_sign_in_again))
             }
         }
     }
@@ -473,17 +479,22 @@ internal fun AccountPasswordField(
             IconButton(onClick = onToggleVisibility) {
                 Icon(
                     imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    contentDescription = if (visible) "Hide password" else "Show password"
+                    contentDescription = stringResource(
+                        if (visible) R.string.common_hide_password else R.string.common_show_password
+                    )
                 )
             }
         }
     )
 }
 
-private fun CustomerSyncStatus.label(): String = when (this) {
-    CustomerSyncStatus.OFFLINE -> "Offline"
-    CustomerSyncStatus.PENDING -> "Pending"
-    CustomerSyncStatus.SYNCING -> "Syncing"
-    CustomerSyncStatus.SYNCED -> "Synced"
-    CustomerSyncStatus.NEEDS_ATTENTION -> "Needs attention"
-}
+@Composable
+private fun CustomerSyncStatus.label(): String = stringResource(
+    when (this) {
+        CustomerSyncStatus.OFFLINE -> R.string.account_sync_status_offline
+        CustomerSyncStatus.PENDING -> R.string.account_sync_status_pending
+        CustomerSyncStatus.SYNCING -> R.string.account_sync_status_syncing
+        CustomerSyncStatus.SYNCED -> R.string.account_sync_status_synced
+        CustomerSyncStatus.NEEDS_ATTENTION -> R.string.account_sync_status_needs_attention
+    }
+)

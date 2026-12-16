@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +49,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
@@ -82,6 +85,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TransactionsScreen(viewModel: TransactionsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val transactions = viewModel.history.collectAsLazyPagingItems()
 
@@ -100,11 +104,15 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                 .statusBarsPadding()
         ) {
             CasriScreenHeader(
-                title = "Transactions",
+                title = stringResource(R.string.transactions_title),
                 subtitle = if (state.todayCount == 0) {
-                    "No confirmed recharges today"
+                    stringResource(R.string.transactions_subtitle_none)
                 } else {
-                    "Today: ${state.todayCount} recharges · ${formatMoney(state.todayTotal)}"
+                    stringResource(
+                        R.string.transactions_subtitle_today,
+                        state.todayCount,
+                        formatMoney(state.todayTotal)
+                    )
                 }
             )
 
@@ -123,7 +131,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                 CasriSearchField(
                     value = state.searchQuery,
                     onValueChange = viewModel::setSearchQuery,
-                    placeholder = "Search by phone, name or transaction ID"
+                    placeholder = stringResource(R.string.transactions_search_placeholder)
                 )
                 Spacer(Modifier.height(CasriSpacing.Tight))
                 CasriFilterPills(
@@ -159,13 +167,15 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                             CasriEmptyState(
                                 icon = if (filtersActive) Icons.Default.Search
                                 else Icons.AutoMirrored.Filled.List,
-                                title = if (filtersActive) "No matching transactions" else "No transactions yet",
-                                description = if (filtersActive) {
-                                    "No transaction matches the current search and filters."
-                                } else {
-                                    "Incoming payments and recharges will appear here once they are detected."
-                                },
-                                actionLabel = if (filtersActive) "Clear filters" else null,
+                                title = stringResource(
+                                    if (filtersActive) R.string.transactions_no_match_title
+                                    else R.string.transactions_empty_title
+                                ),
+                                description = stringResource(
+                                    if (filtersActive) R.string.transactions_no_match_desc
+                                    else R.string.transactions_empty_desc
+                                ),
+                                actionLabel = if (filtersActive) stringResource(R.string.transactions_clear_filters) else null,
                                 onAction = if (filtersActive) viewModel::clearFilters else null
                             )
                         }
@@ -186,15 +196,22 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                             key = { index -> transactions.peek(index)?.id ?: index.toLong() }
                         ) { index ->
                             val tx = transactions[index] ?: return@items
+                            val retryTitle = stringResource(R.string.transactions_retry_title)
+                            val retryMessage = stringResource(
+                                R.string.transactions_retry_message,
+                                formatMoney(tx.amount),
+                                tx.rechargeNumber
+                            )
+                            val retryLabel = stringResource(R.string.common_retry)
                             TransactionRow(
                                 transaction = tx,
                                 onClick = { viewModel.selectTransaction(tx.id) },
                                 onRetry = if (tx.attention().canRetry) {
                                     {
                                         confirmAction = ConfirmRecharge(
-                                            title = "Retry recharge?",
-                                            message = "Queue ${formatMoney(tx.amount)} for ${tx.rechargeNumber} again?",
-                                            confirmLabel = "Retry",
+                                            title = retryTitle,
+                                            message = retryMessage,
+                                            confirmLabel = retryLabel,
                                             onConfirm = { viewModel.retry(tx.id) }
                                         )
                                     }
@@ -205,19 +222,20 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                         }
                         when (val append = transactions.loadState.append) {
                             is LoadState.Loading -> item(key = "append_loading") {
-                                CasriLoadingState(message = "Loading more…")
+                                CasriLoadingState(message = stringResource(R.string.transactions_loading_more))
                             }
 
                             is LoadState.Error -> item(key = "append_error") {
                                 CasriErrorState(
-                                    message = append.error.message ?: "Could not load more transactions.",
+                                    message = append.error.message
+                                        ?: stringResource(R.string.transactions_append_error),
                                     onRetry = { transactions.retry() }
                                 )
                             }
 
                             else -> item(key = "end_of_list") {
                                 Text(
-                                    text = "End of list",
+                                    text = stringResource(R.string.transactions_end_of_list),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
@@ -235,6 +253,20 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
     }
 
     state.selectedTransaction?.let { transaction ->
+        val retryTitle = stringResource(R.string.transactions_retry_title)
+        val retryMessage = stringResource(
+            R.string.transactions_retry_message,
+            formatMoney(transaction.amount),
+            transaction.rechargeNumber
+        )
+        val retryLabel = stringResource(R.string.common_retry)
+        val approveTitle = stringResource(R.string.transactions_approve_title)
+        val approveMessage = stringResource(
+            R.string.transactions_approve_message,
+            formatMoney(transaction.amount),
+            transaction.rechargeNumber
+        )
+        val sendLabel = stringResource(R.string.transactions_send)
         TransactionDetailsSheet(
             transaction = transaction,
             bundleLabel = state.bundles.firstOrNull {
@@ -245,9 +277,9 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             onDismiss = viewModel::clearSelection,
             onRetry = {
                 confirmAction = ConfirmRecharge(
-                    title = "Retry recharge?",
-                    message = "Queue ${formatMoney(transaction.amount)} for ${transaction.rechargeNumber} again?",
-                    confirmLabel = "Retry",
+                    title = retryTitle,
+                    message = retryMessage,
+                    confirmLabel = retryLabel,
                     onConfirm = {
                         viewModel.retry(transaction.id)
                         viewModel.clearSelection()
@@ -256,9 +288,9 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             },
             onApprove = {
                 confirmAction = ConfirmRecharge(
-                    title = "Approve and send?",
-                    message = "Send ${formatMoney(transaction.amount)} to ${transaction.rechargeNumber} now?",
-                    confirmLabel = "Send",
+                    title = approveTitle,
+                    message = approveMessage,
+                    confirmLabel = sendLabel,
                     onConfirm = {
                         viewModel.retry(transaction.id)
                         viewModel.clearSelection()
@@ -277,16 +309,22 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
     }
 
     manualSendFor?.let { tx ->
+        val sendBundleTitle = stringResource(R.string.transactions_send_bundle_title)
+        val sendBundleLabel = stringResource(R.string.transactions_send)
         BundlePickerSheet(
             transaction = tx,
             bundles = state.bundles,
             onDismiss = { manualSendFor = null },
             onSelect = { plan, amount ->
                 confirmAction = ConfirmRecharge(
-                    title = "Send bundle?",
-                    message = "Send ${formatMoney(amount)} ${plan.displayName()} to ${tx.rechargeNumber}? " +
-                        "This queues a USSD recharge request.",
-                    confirmLabel = "Send",
+                    title = sendBundleTitle,
+                    message = context.getString(
+                        R.string.transactions_send_bundle_message,
+                        formatMoney(amount),
+                        plan.displayName(),
+                        tx.rechargeNumber
+                    ),
+                    confirmLabel = sendBundleLabel,
                     onConfirm = {
                         viewModel.sendManualBundle(tx, plan, amount)
                         manualSendFor = null
@@ -310,7 +348,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                 ) { Text(action.confirmLabel) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmAction = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmAction = null }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }

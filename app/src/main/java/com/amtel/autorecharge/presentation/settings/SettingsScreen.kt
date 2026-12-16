@@ -82,7 +82,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
@@ -257,10 +259,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     .padding(bottom = CasriSpacing.Hero),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                SettingsSection(title = "Online account", icon = Icons.Outlined.Lock, collapsible = false) {
+                SettingsSection(title = stringResource(R.string.settings_online_account_title), icon = Icons.Outlined.Lock, collapsible = false) {
                     if (!state.onlineApiConfigured) {
                         CasriBanner(
-                            message = "Customer sync is unavailable in this app build. Configure a publicly reachable ONLINE_API_BASE_URL and rebuild.",
+                            message = stringResource(R.string.settings_online_unavailable),
                             tone = CasriBannerTone.WARNING
                         )
                     }
@@ -269,21 +271,25 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (state.accountSignedIn) {
-                                    "Signed in as ${state.accountUsername ?: "operator"}"
+                                    stringResource(
+                                        R.string.settings_online_signed_in_as,
+                                        state.accountUsername
+                                            ?: stringResource(R.string.settings_operator_fallback)
+                                    )
                                 } else {
-                                    "Signed out"
+                                    stringResource(R.string.settings_online_signed_out)
                                 },
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = "Online access is optional. Local recharge works offline.",
+                                text = stringResource(R.string.settings_online_optional),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     CasriPrimaryButton(
-                        text = if (state.accountSignedIn) "Manage account" else "Sign in",
+                        text = stringResource(if (state.accountSignedIn) R.string.settings_online_manage else R.string.common_sign_in),
                         onClick = onOpenAccount,
                         modifier = Modifier.fillMaxWidth()
                     )

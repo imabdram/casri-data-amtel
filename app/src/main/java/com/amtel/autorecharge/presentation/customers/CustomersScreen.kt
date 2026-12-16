@@ -42,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
@@ -511,16 +513,16 @@ private fun BundlePickerSheet(
                 .padding(bottom = CasriSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            Text("Recharge ${customer.name}", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.customers_recharge_title, customer.name), style = MaterialTheme.typography.titleLarge)
             Text(
-                "${customer.rechargeNumber} · ${customer.plan.displayName()}",
+                stringResource(R.string.customers_bundle_summary, customer.rechargeNumber, customer.plan.displayName()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(CasriSpacing.Tight))
             if (bundles.isEmpty()) {
                 Text(
-                    "No bundles are configured for this plan.",
+                    stringResource(R.string.customers_no_bundles),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

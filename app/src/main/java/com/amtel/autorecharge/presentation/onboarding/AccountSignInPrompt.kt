@@ -4,6 +4,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.amtel.autorecharge.R
 
 /** Decides whether the one-time optional sign-in prompt may be shown. Never forces sign-in. */
 object AccountPromptEligibility {
@@ -23,18 +25,15 @@ fun AccountSignInPromptDialog(
 ) {
     AlertDialog(
         onDismissRequest = onLater,
-        title = { Text("Sign in to sync customers") },
+        title = { Text(stringResource(R.string.onboarding_account_title)) },
         text = {
-            Text(
-                "Sync customer records across your authorized phones. " +
-                    "You can keep using local recharge offline."
-            )
+            Text(stringResource(R.string.onboarding_account_body))
         },
         confirmButton = {
-            TextButton(onClick = onSignIn) { Text("Sign in") }
+            TextButton(onClick = onSignIn) { Text(stringResource(R.string.common_sign_in)) }
         },
         dismissButton = {
-            TextButton(onClick = onLater) { Text("Later") }
+            TextButton(onClick = onLater) { Text(stringResource(R.string.onboarding_account_later)) }
         }
     )
 }
