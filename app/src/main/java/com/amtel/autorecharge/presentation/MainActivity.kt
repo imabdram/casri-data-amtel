@@ -30,16 +30,26 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.rememberNavController
+import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.presentation.navigation.AppNavHost
+import com.amtel.autorecharge.presentation.navigation.Screen
+import com.amtel.autorecharge.presentation.onboarding.AccountPromptEligibility
+import com.amtel.autorecharge.presentation.onboarding.AccountSignInPromptDialog
 import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
 import com.amtel.autorecharge.presentation.onboarding.PermissionOnboardingScreen
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
 import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var sessionStore: OnlineSessionStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,22 +65,46 @@ class MainActivity : ComponentActivity() {
             }
             CasriDataAmtelTheme(darkTheme = darkTheme) {
                 val context = LocalContext.current
+                val navController = rememberNavController()
+                val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
                 val preferences = remember {
                     context.getSharedPreferences(ONBOARDING_PREFERENCES, Context.MODE_PRIVATE)
                 }
-                var onboardingDone by rememberSaveable {
+                var permissionsDone by rememberSaveable {
                     mutableStateOf(preferences.getBoolean(ONBOARDING_COMPLETED_KEY, false))
                 }
+                var accountPromptSeen by rememberSaveable {
+                    mutableStateOf(preferences.getBoolean(ACCOUNT_PROMPT_SEEN_KEY, false))
+                }
+                val markAccountPromptSeen = {
+                    preferences.edit().putBoolean(ACCOUNT_PROMPT_SEEN_KEY, true).apply()
+                    accountPromptSeen = true
+                }
+                val offerAccountPrompt = permissionsDone &&
+                    AccountPromptEligibility.shouldOffer(
+                        apiConfigured = BuildConfig.ONLINE_API_BASE_URL.isNotBlank(),
+                        signedIn = signedIn,
+                        passwordChangeRequired = sessionStore.get()?.passwordChangeRequired == true,
+                        promptSeen = accountPromptSeen
+                    )
                 Box {
-                    AppNavHost()
-                    if (!onboardingDone) {
+                    AppNavHost(navController = navController)
+                    if (!permissionsDone) {
                         PermissionOnboardingHost(
                             onFinished = {
                                 preferences.edit()
                                     .putBoolean(ONBOARDING_COMPLETED_KEY, true)
                                     .apply()
-                                onboardingDone = true
+                                permissionsDone = true
                             }
+                        )
+                    } else if (offerAccountPrompt) {
+                        AccountSignInPromptDialog(
+                            onSignIn = {
+                                markAccountPromptSeen()
+                                navController.navigate(Screen.Account.route)
+                            },
+                            onLater = markAccountPromptSeen
                         )
                     }
                 }
@@ -81,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val ONBOARDING_PREFERENCES = "startup_permission_request"
         const val ONBOARDING_COMPLETED_KEY = "completed"
+        const val ACCOUNT_PROMPT_SEEN_KEY = "account_prompt_seen"
     }
 }
 

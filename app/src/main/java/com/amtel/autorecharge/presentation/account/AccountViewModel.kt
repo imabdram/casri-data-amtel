@@ -8,6 +8,7 @@ import com.amtel.autorecharge.data.online.OnlineAuthRepository
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.online.OnlineSession
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -183,7 +184,43 @@ class AccountViewModel @Inject constructor(
     }
 
     fun syncNow() {
+        val current = _state.value
+        if (current.syncState.status == CustomerSyncStatus.SYNCING || !current.syncState.canSync) return
         viewModelScope.launch { syncRepository.syncNow() }
+    }
+
+    /** Re-registers this phone using the existing prepareSession/register-device flow. */
+    fun reEnrollDevice() {
+        val current = _state.value
+        val session = current.session ?: return
+        if (current.busy || session.passwordChangeRequired) return
+        viewModelScope.launch {
+            _state.value = current.copy(busy = true, error = null, message = null)
+            val result = authRepository.prepareSession(session)
+            if (result.isFailure) {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = result.exceptionOrNull()?.message ?: "Could not re-enroll this phone."
+                )
+                return@launch
+            }
+            val prepared = result.getOrThrow()
+            try {
+                syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
+                authRepository.saveSession(prepared)
+                _state.value = _state.value.copy(
+                    busy = false,
+                    session = prepared,
+                    message = "This phone is registered to the account.",
+                    error = null
+                )
+            } catch (failure: Exception) {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = failure.message ?: "Could not prepare customer sync for this phone."
+                )
+            }
+        }
     }
 
     data class AccountState(

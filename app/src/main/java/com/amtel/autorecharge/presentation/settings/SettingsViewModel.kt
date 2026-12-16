@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
@@ -36,6 +37,7 @@ class SettingsViewModel @Inject constructor(
     private val application: Application,
     private val settings: SettingsDataStore,
     private val readinessProvider: AndroidAutomationReadiness,
+    private val sessionStore: OnlineSessionStore,
     private val backupUseCase: ExportImportBackupUseCase,
     private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
@@ -104,6 +106,18 @@ class SettingsViewModel @Inject constructor(
                 refreshReadiness()
             }
             .launchIn(viewModelScope)
+        sessionStore.signedIn
+            .onEach { signedIn ->
+                _state.value = _state.value.copy(
+                    accountSignedIn = signedIn,
+                    accountUsername = sessionStore.get()?.username
+                )
+            }
+            .launchIn(viewModelScope)
+        _state.value = _state.value.copy(
+            accountSignedIn = sessionStore.signedIn.value,
+            accountUsername = sessionStore.get()?.username
+        )
         _state.value = _state.value.copy(
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE
@@ -305,6 +319,8 @@ class SettingsViewModel @Inject constructor(
         val lastBackupAt: Long? = null,
         val overlayEnabled: Boolean = true,
         val masterSwitchOn: Boolean = false,
+        val accountSignedIn: Boolean = false,
+        val accountUsername: String? = null,
         val automationReadiness: AutomationReadiness = AutomationReadiness.UNCHECKED,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,

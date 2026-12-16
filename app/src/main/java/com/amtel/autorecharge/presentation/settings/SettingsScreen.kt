@@ -257,19 +257,36 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     .padding(bottom = CasriSpacing.Hero),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                SettingsSection(title = "Online account", icon = Icons.Outlined.Lock) {
+                SettingsSection(title = "Online account", icon = Icons.Outlined.Lock, collapsible = false) {
                     if (!state.onlineApiConfigured) {
                         CasriBanner(
                             message = "Customer sync is unavailable in this app build. Configure a publicly reachable ONLINE_API_BASE_URL and rebuild.",
                             tone = CasriBannerTone.WARNING
                         )
                     }
-                    CasriCard(onClick = onOpenAccount) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Outlined.Lock, contentDescription = null)
-                            Text("Sign in and sync customers", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Outlined.Lock, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (state.accountSignedIn) {
+                                    "Signed in as ${state.accountUsername ?: "operator"}"
+                                } else {
+                                    "Signed out"
+                                },
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = "Online access is optional. Local recharge works offline.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
+                    CasriPrimaryButton(
+                        text = if (state.accountSignedIn) "Manage account" else "Sign in",
+                        onClick = onOpenAccount,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 SimCardSection(
                     state = state,

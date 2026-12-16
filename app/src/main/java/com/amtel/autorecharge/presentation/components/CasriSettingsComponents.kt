@@ -80,9 +80,11 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     initiallyExpanded: Boolean = true,
+    collapsible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }
+    val isExpanded = !collapsible || expanded
     CasriCard(
         modifier = modifier,
         contentPadding = PaddingValues(0.dp)
@@ -90,7 +92,7 @@ fun SettingsSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
+                .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier)
                 .heightIn(min = CasriSizes.MinTouchTarget)
                 .padding(horizontal = CasriSpacing.Screen, vertical = CasriSpacing.Compact),
             verticalAlignment = Alignment.CenterVertically
@@ -119,17 +121,15 @@ fun SettingsSection(
                     )
                 }
             }
-            Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (collapsible) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
+        val sectionContent: @Composable () -> Unit = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 Column(
@@ -141,6 +141,17 @@ fun SettingsSection(
                     content()
                 }
             }
+        }
+        if (collapsible) {
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                sectionContent()
+            }
+        } else {
+            sectionContent()
         }
     }
 }
