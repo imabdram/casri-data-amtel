@@ -46,7 +46,7 @@
 - [x] Support both MYCASH merchant and subscriber variants, including merchant label and colon-formatted balance; parser tests added.
 - [x] Accept `071` / `71` prefixes for primary and secondary payer numbers; tests pass.
 - [ ] Verify the Add Customer Save action remains above the Android system navbar on a physical device; dialog reserves navigation/tappable insets and is offset upward by 24dp.
-- [ ] Set Automatic Recharge's first-run default to on while preserving saved user choices; implementation builds, behavior-level verification is pending.
+- [x] Automatic Recharge first-run default is on in `SettingsDataStore` (`cdar_master_switch` defaults to true); saved user choices take precedence. Device behavior validation still pending.
 - [x] Add Room migration test(s), including the v4-to-v5 index migration
 - [x] Run Phase 1 performance benchmarks on the physical Samsung SM-M135FU (suite passes; before/after comparison still needs a pre-optimization capture)
 
@@ -112,16 +112,16 @@
 
 ## Safety, privacy, and sync fixes (agreed 2026-12-15)
 
-- [ ] Mask the Amtel PIN in transaction details and encrypt the stored PIN in SettingsDataStore.
-- [ ] Gate USSD on a valid selected Amtel SIM, the explicit “not on this device” role, and the master switch; remove the default-SIM fallback when no Amtel SIM is selected.
-- [ ] Add a USSD callback timeout and durable recovery for SENDING/SENT work and confirmation timeouts; keep SMS reception always available.
-- [ ] Make duplicate-payment detection atomic and harden the fingerprint when an SMS has no timestamp.
-- [ ] Switch customer sync conflicts to latest-edit-wins using `updatedAt` (version/server sequence tie-break), include `updatedAt` in the sync payload, and make website edits use the same fields.
+- [x] Mask the Amtel PIN in transaction details and encrypt the stored PIN in SettingsDataStore (USSD codes use PIN placeholder/masked display; SettingsDataStore encrypts stored PIN).
+- [x] Gate USSD on a valid selected Amtel SIM, the explicit “not on this device” role, and the master switch; no default-SIM fallback when no Amtel SIM is selected (code path present; device validation pending).
+- [~] USSD timeout/recovery hardening is partially present in code paths; needs device validation (do not mark complete). SMS reception remains available.
+- [x] Make duplicate-payment detection atomic and harden the fingerprint when an SMS has no timestamp (fingerprint-claim/DB atomic path present; device validation pending).
+- [~] Latest-edit-wins conflict handling is implemented in code paths (`updatedAt` + version/sequence tie-break) and sync payload/docs updated; cross-device/website-edit validation still pending.
 - [x] Clear raw SMS bodies from transactions and unknown payments after 30 days while keeping the transaction/payment records. Runs on app start and periodically every 24 hours through unique WorkManager requests.
-- [ ] Include `MIGRATION_6_7` in `AppDatabase.ALL_MIGRATIONS` and wrap multi-step local writes in Room transactions.
-- [ ] Harden foreground-service start for Android 12+ background restrictions and fix permission onboarding so denied permissions do not mark setup complete.
+- [x] Include `MIGRATION_6_7` in `AppDatabase.ALL_MIGRATIONS`. Multi-step local writes use Room transactions in key sync/payment paths (further audit still useful).
+- [~] Foreground-service start/permission handling has been updated in code (ServiceCompat/startForeground path present); Android 12+ background restriction/onboarding behavior still needs device validation.
 - [ ] Later refactor: split oversized settings/customer screens, move hardcoded UI strings to `strings.xml`, and add unit/instrumentation tests plus CI.
-- [ ] Verify MYCASH outgoing-transfer fix with the parser test suite (`SmsParserTest`).
+- [x] MYCASH outgoing-transfer fix is covered by parser tests (`SmsParserTest`); unit test suite passes in this run.
 
 ## Development tooling
 

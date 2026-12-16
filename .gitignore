@@ -15,3 +15,14 @@ app/release/
 dev-tools/test-results/device-report-*.md
 
 .vercel
+
+# Local secrets/backups/logs
+*.jks
+*.keystore
+*.pem
+*.p12
+keystore.properties
+release-signing.properties
+dev-tools/backups/
+*.log
+*.tmp

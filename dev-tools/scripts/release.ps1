@@ -96,7 +96,16 @@ Write-Host "Verified APK metadata: $versionName (versionCode $nextVersionCode)."
 $verifyOutput = & $apksigner.FullName verify --print-certs $ApkPath 2>&1
 if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $($verifyOutput -join [Environment]::NewLine)" }
 if (($verifyOutput -join "`n") -match 'CN=Android Debug') { throw 'APK uses the Android debug certificate. Configure the release keystore first.' }
-Write-Host "Release APK verified and signed."
+$approvedOnlineApiBaseUrl = 'https://admin-web-two-flax.vercel.app'
+$apkContainsProdUrl = & python -c "import zipfile; z=zipfile.ZipFile(r'$ApkPath'); b=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex')); print('yes' if b'$approvedOnlineApiBaseUrl' in b else 'no')" 2>$null
+if ($LASTEXITCODE -ne 0 -or ($apkContainsProdUrl | Select-Object -First 1).Trim() -ne 'yes') {
+    throw "Release APK does not contain the approved production URL ($approvedOnlineApiBaseUrl). Refusing to continue."
+}
+$apkContainsDevUrl = & python -c "import zipfile; z=zipfile.ZipFile(r'$ApkPath'); b=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex')); bad=[b'admin-nohx1tduz',b'localhost',b'127.0.0.1']; print('yes' if any(x in b for x in bad) else 'no')" 2>$null
+if (($apkContainsDevUrl | Select-Object -First 1).Trim() -eq 'yes') {
+    throw 'Release APK appears to contain a dev/local URL. Refusing to continue.'
+}
+Write-Host "Release APK verified, signed, and contains approved production URL."
 
 # --- 3. git commit + push ------------------------------------------------------
 if (-not $SkipGit) {
@@ -104,10 +113,21 @@ if (-not $SkipGit) {
     if (-not $git) { throw 'git was not found on PATH.' }
     Push-Location $ProjectRoot
     try {
-        & $git add -A -- ':!dev-tools/backups' ':!dev-tools/test-results'
+        $allowed = @(
+            'app/src','app/schemas','app/build.gradle.kts','versions.gradle.kts','build.gradle.kts','settings.gradle.kts',
+            'gradle','gradle.properties','gradlew','gradlew.bat',
+            'admin-web','database','docs','dev-tools/scripts','dev-tools/README.md',
+            'README.md','CHANGELOG.md','TASKS.md','DECISIONS.md','ARCHITECTURE.md','DATABASE.md','IMPLEMENTED_LOGIC.md','REQUIREMENTS.md','SMS_FORMATS.md','USSD_FLOW.md','AGENTS.md','.gitignore','.gitattributes','PLAN_ALIGNMENT_AUDIT.md'
+        )
+        & $git add -- $allowed
+        $staged = @(& $git diff --cached --name-only)
+        $blockedPattern = '(\.env($|\.)|local\.properties$|\.jks$|\.keystore$|\.pem$|\.p12$|google-services\.json$|keystore\.properties$|release-signing\.properties$|/backups/|/test-results/|\.log$)'
+        $blocked = @($staged | Where-Object { $_ -match $blockedPattern })
+        if ($blocked.Count -gt 0) { throw "Refusing to commit sensitive/local files: $($blocked -join ', ')" }
+        if ($staged.Count -eq 0) { throw 'There are no staged changes to commit.' }
         $commitMessage = if ($Notes) { "Release $versionName`n`n$Notes" } else { "Release $versionName" }
         & $git commit -m $commitMessage
-        if ($LASTEXITCODE -ne 0) { Write-Warning "git commit returned $LASTEXITCODE (possibly nothing to commit)." }
+        if ($LASTEXITCODE -ne 0) { throw "git commit failed with exit code $LASTEXITCODE." }
         & $git push origin main
         if ($LASTEXITCODE -ne 0) { throw 'git push failed.' }
         Write-Host "Committed and pushed ($versionName)."

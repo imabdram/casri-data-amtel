@@ -11,7 +11,7 @@ This is the **casri data amtel** Android app. Build and test commands are in `RE
 4. When adding a new SMS format, update `SMS_FORMATS.md` and add the parser to `SmsParserRegistry` / `ParserModule`.
 5. When adding or changing bundle options, update `BundleDefaults` and `REQUIREMENTS.md`.
 6. Keep the app name lowercase: **casri data amtel**.
-7. Do not add network calls for app updates; the app must remain 100% offline.
+7. Core recharge/SMS/USSD flows must work offline. Network calls are allowed only for approved features: authenticated customer sync and user-triggered update checks. Do not add unapproved/background network calls that make core operation depend on a server.
 8. Run `./gradlew testDebugUnitTest` after changing domain logic, and `./gradlew assembleDebug` after changing services or UI.
 9. If `./gradlew` wrapper download fails due to network timeouts, use the local Gradle at `/c/Users/dhom/.gradle-dl/gradle-8.7/bin/gradle`.
 10. Update `CHANGELOG.md` when making user-visible or behavior-changing modifications.

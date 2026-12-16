@@ -78,11 +78,20 @@ try {
     Write-Host "Release: $versionName ($tag)"
     Write-Host "APK: $ApkPath"
     Invoke-Git status --short
-    $stageAnswer = Read-Host 'Stage all project changes (excluding dev-tools/backups and dev-tools/test-results)? Type STAGE'
+    $stageAnswer = Read-Host 'Stage intended release changes only (explicit allowlist, excludes secrets/backups/logs)? Type STAGE'
     if ($stageAnswer -cne 'STAGE') { Write-Host 'Cancelled before staging.'; exit 0 }
 
-    Invoke-Git add -A -- ':!dev-tools/backups' ':!dev-tools/test-results'
+    $allowed = @(
+        'app/src','app/schemas','app/build.gradle.kts','versions.gradle.kts','build.gradle.kts','settings.gradle.kts',
+        'gradle','gradle.properties','gradlew','gradlew.bat',
+        'admin-web','database','docs','dev-tools/scripts','dev-tools/README.md',
+        'README.md','CHANGELOG.md','TASKS.md','DECISIONS.md','ARCHITECTURE.md','DATABASE.md','IMPLEMENTED_LOGIC.md','REQUIREMENTS.md','SMS_FORMATS.md','USSD_FLOW.md','AGENTS.md','.gitignore','.gitattributes','PLAN_ALIGNMENT_AUDIT.md'
+    )
+    Invoke-Git add -- $allowed
     $staged = @(Invoke-Git diff --cached --name-only)
+    $blockedPattern = '(\.env($|\.)|local\.properties$|\.jks$|\.keystore$|\.pem$|\.p12$|google-services\.json$|keystore\.properties$|release-signing\.properties$|(^|/)backups/|(^|/)test-results/|\.log$)'
+    $blocked = @($staged | Where-Object { $_ -match $blockedPattern })
+    if ($blocked.Count -gt 0) { throw "Refusing to commit sensitive/local files: $($blocked -join ', ')" }
     if ($staged.Count -eq 0) { throw 'There are no staged changes to commit.' }
     $staged | ForEach-Object { Write-Host "Staged: $_" }
 

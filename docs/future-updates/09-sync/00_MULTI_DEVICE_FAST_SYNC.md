@@ -1,6 +1,6 @@
 # Multi-device sync and fast synchronization
 
-Status: **Customer-only synchronization is implemented; multi-entity sync, cross-phone recharge routing, conflict hardening, and production rollout remain pending**
+Status: **Customer-only synchronization is implemented; multi-entity sync, cross-phone recharge routing, and production/device validation remain pending. PIN masking/encryption, raw-SMS cleanup, and latest-edit-wins code paths exist but need full validation**
 
 ## Open questions before implementation
 
@@ -19,7 +19,7 @@ Settled choices: one operator per account; up to two authorized phones; Room-fir
 - Customer-only login, device enrollment/revocation, Room outbox/cursor sync, manual/pull-to-refresh sync, and WorkManager background sync are implemented.
 - The admin website has operator/device management and account APIs; operator-facing customer views/editing and website recharge requests remain future work.
 - The explicit Amtel “not on this device” role and WorkManager background sync are implemented; full verification and production rollout remain pending.
-- USSD callback timeout/recovery, PIN display/encryption fixes, latest-edit-wins payload changes, and 30-day raw-SMS cleanup are agreed in Decision 23 and pending implementation.
+- PIN masking/encryption, latest-edit-wins payload fields, and 30-day raw-SMS cleanup are implemented in code; USSD timeout/recovery and end-to-end cross-device/production validation remain pending.
 
 ## Goal
 

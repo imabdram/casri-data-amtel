@@ -1,6 +1,6 @@
 # App database synchronization implementation plan
 
-Status: **Customer-only synchronization is implemented (Room v7 outbox/cursor, authenticated API, WorkManager background sync); other entity types, latest-edit-wins hardening, website editing, and production rollout remain pending**
+Status: **Customer-only synchronization is implemented (Room v7 outbox/cursor, authenticated API, WorkManager background sync). Decision 23 latest-edit-wins/PIN+raw-SMS hardening items are partially implemented in app code; production rollout, website editing, and full device validation remain pending**
 
 ## Open questions before implementation
 
@@ -20,7 +20,7 @@ These are the remaining decisions to answer before the sync design is ready to b
 
 Already settled: one operator per account; at most two authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
 
-Implementation snapshot (2026-12-15): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Customer conflicts currently use the earlier local-wins rule; Decision 23 changes this to latest-edit-wins using `updatedAt` plus version/sequence tie-break. Raw SMS bodies are not synced and are planned to be cleared locally after 30 days. The Amtel PIN is never displayed or synced and is planned to be encrypted at rest.
+Implementation snapshot (2026-12-15, updated): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Latest-edit-wins (`updatedAt` + version/sequence tie-break) and PIN masking/encryption + 30-day raw-SMS cleanup are implemented in code paths, but full cross-device/production validation is still pending.
 
 ## Outcome
 

@@ -19,7 +19,7 @@ Status: **account login, admin/operator creation, device registration/revocation
 - The admin website can list an operator's registered devices and revoke one; revoked devices show Needs attention in the app and require sign-in again. SIM subscription IDs are never exposed.
 - Schema migration `0003_password_change_required.sql` adds force-change flags to admin and operator mappings. Password hashes remain in Better Auth's Neon Auth tables.
 - Neon development email/password auth has email verification disabled and public sign-up disabled. First-admin bootstrap privately enables sign-up only while creating the first identity, disables it immediately, assigns the admin role, and sets the force-change flag.
-- The online Preview is protected by Vercel login and uses the Neon development branch. Production has not been migrated or deployed.
+- The online Preview is protected by Vercel login and uses the Neon development branch. Production `admin-web` is deployed (https://admin-web-two-flax.vercel.app) and production auth/admin bootstrap have been configured; verify production DB migration/rollout status before relying on sync in production.
 
 ## Account ownership and devices
 
@@ -40,7 +40,7 @@ Status: **account login, admin/operator creation, device registration/revocation
 ## Remaining work
 
 1. Verify Android customer sync, latest-edit-wins conflicts, device revocation, and WorkManager background sync on real devices.
-2. Deploy the admin site to Production after production schema migration and environment configuration.
+2. Verify production schema migration, environment configuration, and sync rollout before enabling full production sync operations.
 3. Create the first admin using the private bootstrap script and a locally entered initial password.
 4. Verify on Preview that admin/operator first-login changes gate all privileged endpoints, then build the Android release with the deployed API URL.
 5. Add admin-managed password reset, session revocation, and audit history before broader rollout.

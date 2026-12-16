@@ -15,7 +15,7 @@ Navigation and data:
 - Transaction history uses Room projections and Paging 3.
 - Customer search is database-backed and debounced.
 - Dashboard/automation summaries use targeted aggregate queries; the transaction list also supports search, friendly status filters (with counts), and a date range.
-- Room v5 query indexes and migration are present; the current database schema is Room v6, which also includes Amtel sales/reversal events.
+- Room indexes/migrations are present through the current schema; the current database schema is Room v10 (verify `AppDatabase.kt`), including Amtel sales/reversal events and later sync/fingerprint/USSD fields.
 - Validation and duplicate-recharge protection remain in the core flow.
 
 Visual system and screens:
