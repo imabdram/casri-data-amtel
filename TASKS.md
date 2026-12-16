@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Added foreground-freshness sync: immediate upload after a local customer mutation when online, stale-gated pull on app resume, bounded 20-second refresh on the visible Customers screen, duplicate-run protection via the sync mutex, and clearer pending/uploading/downloading/offline messages. Added JVM policy and Customers ViewModel tests; the pull-to-refresh Compose tests compile.
+- [ ] Two-phone latency measurement and conflict/delete/revocation verification on physical devices (no devices connected).
 - [x] Rebuilt first-run onboarding as a user-led recharge setup checklist in the required order (overlay → Amtel SIM → payment SMS SIM → Amtel PIN), with overlay/SIM/PIN state refresh, encrypted PIN saving, no-PIN interactive option, and process-safe resume from persisted settings. Added JVM setup-state tests and compiled Compose/PIN persistence tests.
 - [ ] Device verification of the new onboarding steps (overlay return refresh, SIM list, PIN save) and connected instrumentation tests (no device connected).
 - [x] Implemented administrator-assisted operator password recovery: an admin-only route validates and resets an existing operator's Better Auth password, sets `password_change_required`, revokes sessions when supported, and restores the flag if the provider fails. Added 13 mocked server tests, admin UI confirmation/pending/result feedback, and docs.

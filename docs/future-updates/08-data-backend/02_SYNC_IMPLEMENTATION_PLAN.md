@@ -168,3 +168,7 @@ Before upload implementation, enumerate fields against Room entities and approve
 - [Neon/PostgreSQL sync overview](01_NEON_POSTGRESQL_SYNC.md)
 - [Fast sync and interface placement](../09-sync/00_MULTI_DEVICE_FAST_SYNC.md)
 - [Privacy and data deletion](../07-privacy/00_PRIVACY_AND_DATA_DELETION.md)
+
+## Foreground freshness update (2026-12-17)
+
+Immediate upload is triggered by the outbox observer when online and the session is eligible; WorkManager remains the fallback. Resume performs a stale-gated pull (15 seconds), and the visible Customers screen performs a bounded 20-second refresh. All triggers share the repository sync mutex, so rapid local changes cannot create concurrent sync loops. Practical latency for two active online phones is a few seconds; it is not a same-second guarantee under offline, suspension, force-stop, background restriction, or server/network failure.

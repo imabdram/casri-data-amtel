@@ -11,6 +11,7 @@ import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
@@ -103,6 +104,12 @@ class CustomersViewModel @Inject constructor(
 
     fun syncNow() {
         viewModelScope.launch { customerSyncRepository.syncNow() }
+    }
+
+    /** Refreshes only when the last successful sync is stale; safe to call on open and on a timer. */
+    fun refreshIfStale() {
+        if (!CustomerSyncRefreshPolicy.shouldRefresh(syncState.value, System.currentTimeMillis())) return
+        syncNow()
     }
 
     fun saveCustomer(customer: CustomerEntity, onSaved: () -> Unit = {}) {

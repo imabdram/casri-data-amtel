@@ -88,7 +88,7 @@ These are goals to validate, not current performance claims. Agree on a represen
 
 1. Measure SMS receive-to-local-result latency with sanitized simulated input and ensure database/parse work stays off the main thread.
 2. Profile backup import/export, JSON conversion, and large data mapping; keep them off the main thread and provide progress for long work.
-3. Confirm background sync (when implemented) uses bounded batches and cannot delay SMS handling, UI queries, or local bundle sending.
+3. Confirm sync uses bounded batches and cannot delay SMS handling, UI queries, or local bundle sending. Foreground refresh is stale-gated on resume and runs every 20 seconds only while the Customers screen is visible; WorkManager handles background/offline retries.
 4. Verify USSD queue timing and safeguards remain intact; speed up UI feedback without bypassing the countdown, sequential queue, timeout, SIM selection, or duplicate checks.
 5. Measure idle/battery impact with Master Switch on and off; avoid unnecessary polling and keep realtime mechanisms scoped to future online features.
 6. Purge raw SMS text older than 30 days from transactions and unknown payments while keeping structured records, and measure the database-size impact.

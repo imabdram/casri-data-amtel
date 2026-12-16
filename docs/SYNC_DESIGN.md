@@ -49,3 +49,14 @@ Every synced record should have a stable UUID, `created_at`, `updated_at`, and `
 - Require explicit operator review for conflicts and possible duplicates.
 
 No network dependency or server implementation should be added until the privacy model, authentication, retention, and operator workflow are approved.
+
+## Foreground freshness (implemented 2026-12-17)
+
+The customer-only sync path is no longer limited to the 15-minute WorkManager interval while the app is active:
+
+- A local customer create/update/delete commits the Room row and outbox event atomically, then the outbox observer starts an immediate foreground sync if the phone is online with an eligible session. The local customer is visible immediately; a failed immediate sync keeps the outbox event for WorkManager retry.
+- The sync mutex makes concurrent triggers (outbox observer, connectivity change, resume, pull-to-refresh, active refresh, worker) collapse into one running sync.
+- App resume triggers a pull only when the last successful sync is at least 15 seconds old. The Customers screen re-checks every 20 seconds while it is visible and stops when it is paused or leaves composition. There is no unrestricted background polling.
+- WorkManager (unique one-time with `ExistingWorkPolicy.KEEP`, plus the 15-minute periodic fallback) remains the offline/restart path.
+
+Practical expectation: two online phones with the app active see a new customer within a few seconds (bounded by the 20-second active check plus request time). Same-second delivery is not guaranteed when a phone is offline, Android suspends the app, the other phone is force-stopped or background-restricted, or the network/server is unavailable.

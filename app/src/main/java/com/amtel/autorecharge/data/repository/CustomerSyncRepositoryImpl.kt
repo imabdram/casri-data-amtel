@@ -15,6 +15,7 @@ import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncAttempt
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.sync.CustomerSyncTriggerPolicy
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -90,11 +91,11 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 val message = when {
                     attention != null -> attention
                     syncError != null -> syncError
-                    !online -> "Offline. Customer records remain available on this phone."
+                    !online -> "Waiting for connection. Customer records remain available on this phone."
                     eligibleSession == null -> "Sign in to an active account to sync customer records."
                     running -> "Syncing customer records…"
-                    pending > 0 -> "Customer changes are waiting to sync."
-                    hasMoreRemote -> "More customer updates are being downloaded."
+                    pending > 0 -> "Saved on this phone. Customer changes are waiting to upload."
+                    hasMoreRemote -> "Downloading customer updates…"
                     syncState?.lastSuccessfulSyncAt != null -> "Customer records are synced."
                     else -> "Ready to sync customer records."
                 }
@@ -131,6 +132,16 @@ class CustomerSyncRepositoryImpl @Inject constructor(
             }.collect { (pending, session) ->
                 if (session != null && !session.passwordChangeRequired && session.deviceId.isNotBlank()) {
                     if (pending > 0 || stateDao.get() == null) workScheduler.enqueueSync()
+                    // Immediate foreground upload after a local mutation; WorkManager stays the
+                    // offline/background fallback. The sync mutex rejects duplicate concurrent runs.
+                    if (CustomerSyncTriggerPolicy.shouldTriggerUpload(
+                            pending = pending,
+                            online = connectivityMonitor.online.value,
+                            sessionEligible = true
+                        )
+                    ) {
+                        syncAutomatically()
+                    }
                 }
             }
         }

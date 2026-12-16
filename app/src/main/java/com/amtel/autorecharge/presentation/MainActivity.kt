@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
 import com.amtel.autorecharge.presentation.navigation.AppNavHost
 import com.amtel.autorecharge.presentation.navigation.Screen
@@ -45,6 +46,7 @@ import com.amtel.autorecharge.presentation.onboarding.OnboardingSetupState
 import com.amtel.autorecharge.presentation.onboarding.OnboardingSimOption
 import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
 import com.amtel.autorecharge.presentation.onboarding.PermissionOnboardingScreen
+import com.amtel.autorecharge.presentation.sync.ForegroundCustomerSync
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
 import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -60,6 +62,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var settings: SettingsDataStore
 
+    @Inject
+    lateinit var customerSyncRepository: CustomerSyncRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -73,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 SettingsDataStore.ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             CasriDataAmtelTheme(darkTheme = darkTheme) {
+                ForegroundCustomerSync(customerSyncRepository)
                 val context = LocalContext.current
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
