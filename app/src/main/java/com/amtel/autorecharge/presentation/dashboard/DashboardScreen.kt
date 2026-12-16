@@ -90,7 +90,7 @@ fun DashboardScreen(
         ) {
             CasriScreenHeader(
                 title = "Casri Data Amtel",
-                subtitle = "Autmatic Recharge Controler"
+                subtitle = "Automatic Recharge Controller"
             )
 
             Column(
