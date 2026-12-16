@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+val approvedOnlineApiBaseUrl = "https://admin-web-two-flax.vercel.app"
 val onlineApiBaseUrl = providers.gradleProperty("ONLINE_API_BASE_URL")
     .orElse(providers.environmentVariable("ONLINE_API_BASE_URL"))
     .getOrElse("")
@@ -25,6 +26,13 @@ if (onlineApiBaseUrl.isNotBlank()) {
             onlineApiUri.rawFragment == null
     ) {
         "ONLINE_API_BASE_URL must be a public HTTPS base URL without embedded credentials, query parameters, or fragments."
+    }
+}
+val requestedGradleTasks = gradle.startParameter.taskNames.map { it.lowercase() }
+val isReleaseBuildRequested = requestedGradleTasks.any { "release" in it }
+if (isReleaseBuildRequested) {
+    require(onlineApiBaseUrl == approvedOnlineApiBaseUrl) {
+        "Release builds require ONLINE_API_BASE_URL=$approvedOnlineApiBaseUrl (blank or wrong URLs are not allowed)."
     }
 }
 

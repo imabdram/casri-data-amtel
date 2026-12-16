@@ -57,6 +57,14 @@ if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $($verifyOu
 if (($verifyOutput -join "`n") -match 'CN=Android Debug') {
     throw 'APK uses the Android debug certificate. Configure the real release signing key first.'
 }
+$apkContainsProdUrl = & python -c "import zipfile; z=zipfile.ZipFile(r'$ApkPath'); b=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex')); print('yes' if b'$approvedOnlineApiBaseUrl' in b else 'no')" 2>$null
+if ($LASTEXITCODE -ne 0 -or ($apkContainsProdUrl | Select-Object -First 1).Trim() -ne 'yes') {
+    throw "Release APK does not contain the approved production URL ($approvedOnlineApiBaseUrl). Refusing to publish."
+}
+$apkContainsDevUrl = & python -c "import zipfile; z=zipfile.ZipFile(r'$ApkPath'); b=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex')); bad=[b'admin-nohx1tduz',b'localhost',b'127.0.0.1']; print('yes' if any(x in b for x in bad) else 'no')" 2>$null
+if (($apkContainsDevUrl | Select-Object -First 1).Trim() -eq 'yes') {
+    throw 'Release APK appears to contain a dev/local URL. Refusing to publish.'
+}
 
 Push-Location $ProjectRoot
 try {

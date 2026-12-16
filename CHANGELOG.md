@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Fixed the Settings Amtel PIN field race so stale async saves/emissions cannot overwrite rapid edits; PIN validation and encrypted storage remain unchanged. Release builds now fail unless `ONLINE_API_BASE_URL` is exactly the approved production URL (debug builds may leave it blank).
+
 - Stored transaction USSD codes now keep only a `PIN` placeholder; the exact code is rebuilt at dispatch from the current PIN, so queued and retried recharges use PIN changes immediately. Room migration 9→10 masks legacy PIN-bearing transaction rows. The Amtel PIN setting is saved immediately, and additional formatter/migration tests cover the masked form.
 - Hardened admin operator creation: Neon Auth requests now time out after 15 seconds, create failures return clear 502/504/409/503 responses instead of leaving "Creating…" indefinitely, partial Better Auth users are removed if the app mapping fails, and safe status-only errors are logged. A client-side request timeout was added as a second guard. Production auth configuration was verified and the Better Auth admin endpoint is functional, so no sign-up-based fallback provisioning is used.
 - Raw SMS cleanup now runs at app start and periodically every 24 hours through a local-only WorkManager worker, clearing bodies older than 30 days from transactions and unknown payments while keeping their rows and structured fields.

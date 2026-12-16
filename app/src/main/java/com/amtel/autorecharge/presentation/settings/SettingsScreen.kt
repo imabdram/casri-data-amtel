@@ -73,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -669,9 +670,22 @@ private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
 }
 
 @Composable
-private fun PinSection(
+internal fun PinSection(
     state: SettingsViewModel.SettingsState,
     viewModel: SettingsViewModel
+) {
+    PinSectionContent(
+        pin = state.pin,
+        pinError = state.pinError,
+        onPinChange = viewModel::setPin
+    )
+}
+
+@Composable
+internal fun PinSectionContent(
+    pin: String,
+    pinError: String?,
+    onPinChange: (String) -> Unit
 ) {
     SettingsSection(
         title = "Amtel PIN",
@@ -679,17 +693,21 @@ private fun PinSection(
         subtitle = "Used to send silent USSD recharges",
         initiallyExpanded = false
     ) {
-        var pin by remember(state.pin) { mutableStateOf(state.pin) }
+        var localPin by remember { mutableStateOf(pin) }
+        var isFocused by remember { mutableStateOf(false) }
+        LaunchedEffect(pin, isFocused) {
+            if (!isFocused) localPin = pin
+        }
         var pinVisible by remember { mutableStateOf(false) }
         OutlinedTextField(
-            value = pin,
+            value = localPin,
             onValueChange = {
-                pin = it
-                viewModel.setPin(it)
+                localPin = it
+                onPinChange(it)
             },
             label = { Text("Amtel PIN") },
             singleLine = true,
-            isError = state.pinError != null,
+            isError = pinError != null,
             visualTransformation = if (pinVisible) {
                 VisualTransformation.None
             } else {
@@ -709,9 +727,11 @@ private fun PinSection(
                 }
             },
             supportingText = {
-                Text(state.pinError ?: "Leave empty to dial USSD without PIN.")
+                Text(pinError ?: "Leave empty to dial USSD without PIN.")
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused }
         )
     }
 }

@@ -52,6 +52,8 @@
 
 ## Pending
 
+- [x] Fixed Settings PIN input race (local editing state + debounced save) and added an instrumentation UI test for rapid edits; connected run still required on a device.
+- [x] Added release-only ONLINE_API_BASE_URL guard (must be approved production URL) and publish-time APK URL verification in release scripts.
 - [x] Generated `app/schemas/com.amtel.autorecharge.data.local.AppDatabase/8.json` (genuine Room-exported schema, not hand-written) from a temporary detached worktree at commit `f59cdd2`: in the temp worktree only, set `AppDatabase` to version 8, omitted `PaymentFingerprintClaimEntity`/its DAO and the temporary v8-only compile references in `ProcessIncomingSmsUseCase`/`CustomerAccountSwitchCleaner`, removed `MIGRATION_8_9`, copied `local.properties`, ran `.\gradlew.bat :app:kspDebugKotlin --console=plain` (BUILD SUCCESSFUL), copied the generated `8.json` back, then removed the worktree. Verified: JSON version 8, includes `customers.serverSequence` and `transactions.sentAt`, excludes `payment_fingerprint_claims`; 7/9/10 schemas unchanged. Version 8 was never committed separately; this restores the 7→8/8→9 migration-test schema asset.
 - [ ] Visually review the new red/crimson theme across light/dark screens and recharge overlay.
 - [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the action bars now apply navigation/tappable insets and the dialog resizes for the IME, but no A17 check has been made.
