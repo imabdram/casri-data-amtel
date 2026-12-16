@@ -3,6 +3,7 @@ package com.amtel.autorecharge.domain.parser
 import com.amtel.autorecharge.domain.model.ParsedSms
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -175,5 +176,63 @@ class SmsParserTest {
         assertNotNull(result)
         assertEquals("SAHAL_TIX_999999", result?.uniqueKey)
         assertEquals("907000000", result?.payingNumber)
+    }
+
+    @Test
+    fun `outgoing SAHAL transfer is ignored`() {
+        val body = "[SAHAL] Tix: 7681697197, \$ 10.5 ayaad u dirtay CABDIRAXMAAN AXMED MAXAMUUD(6290450) Tar 16/12/26 19:35:28, Haraagaagu waa \$0."
+
+        assertNull(registry.parse("898", body))
+        assertNull(registry.parseByProvider("SAHAL", "898", body))
+    }
+
+    @Test
+    fun `parse received SAHAL sample with newline and seconds in timestamp`() {
+        val body = "[SAHAL] Tix: 7682296901, Waxaad \$0.5 ka heshay  XALIIMO  XAASHI AXMED (907729902)\n Tar: 16/12/26 23:15:34, Haraagaagu waa \$7.1 Warbixinta Dhaqdhaqaaqa SAHAL kahel WAAFI http://onelink.to/waafi"
+        val result = registry.parse("898", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("SAHAL", result?.provider)
+        assertEquals("SAHAL_TIX_7682296901", result?.uniqueKey)
+        assertEquals("907729902", result?.payingNumber)
+        assertEquals(0.5, result?.amount ?: 0.0, 0.001)
+        assertEquals(7.1, result?.balance ?: 0.0, 0.001)
+        assertTrue(result?.senderName?.startsWith("XALIIMO") == true)
+        assertNotNull(result?.providerEventTimestamp)
+    }
+
+    @Test
+    fun `parse received EVCPlus sample with bare number and lowercase balance`() {
+        val body = "[-EVCPLUS-] waxaad \$0.49 ka heshay 0618803822, Tar: 16/12/26 07:37:41 haraagagu waa \$2.54.\nLa soo deg App-ka WAAFI http://onelink.to/waafi"
+        val result = registry.parse("EVCPlus", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("EVC", result?.provider)
+        assertEquals("618803822", result?.payingNumber)
+        assertEquals(0.49, result?.amount ?: 0.0, 0.001)
+        assertEquals(2.54, result?.balance ?: 0.0, 0.001)
+        assertTrue(result?.uniqueKey?.startsWith("EVC_618803822_0.49_") == true)
+    }
+
+    @Test
+    fun `outgoing MYCASH transfer with ayaad uwareejisay is ignored`() {
+        val body = "-MYCASH- USD 1.50 ayaad uwareejisay FARDOWSO CABDISHAKUUR MIRE (+252717961195) Tariikhda: On 16 Dec 2026 at 06:02PM Haraagaagu waa USD6.48."
+
+        assertNull(registry.parse("MYCASH", body))
+        assertNull(registry.parseByProvider("MYCASH", "MYCASH", body))
+    }
+
+    @Test
+    fun `parse received MYCASH sample`() {
+        val body = "-MYCASH- waxaad USD 10.00 ka heshay CABDIRAXMAAN AXMED MAXAMUD +252716290450 Tariikhda: On 16 Dec 2026 at 07:43PM Haraagaagu waa USD11.98."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("MYCASH", result?.provider)
+        assertEquals("CABDIRAXMAAN AXMED MAXAMUD", result?.senderName)
+        assertEquals("716290450", result?.payingNumber)
+        assertEquals(10.0, result?.amount ?: 0.0, 0.001)
+        assertEquals(11.98, result?.balance ?: 0.0, 0.001)
+        assertTrue(result?.uniqueKey?.startsWith("MYCASH_716290450_10.0_") == true)
     }
 }

@@ -2,6 +2,7 @@
 
 ## Completed
 
+- [x] Expanded SMS parser coverage for real-world SAHAL/EVC/MYCASH samples (outgoing `u dirtay`/`uwareejisay` ignore rules, bare EVC payer number and lowercase `ka heshay`/`Haraagagu` wording, received MYCASH `USD 10.00`); updated `SMS_FORMATS.md` and parser tests.
 - [x] Removed the redundant Automation screen and navigation route; automation readiness stays on Dashboard/Settings and background services are unchanged.
 - [x] Added a final confirmation dialog before Customer Details manual recharges queue USSD (customer name, Amtel number, plan, amount; cancel queues nothing; confirm is single-shot). JVM ViewModel tests pass and the Compose dialog test compiles; device UI verification remains for the user.
 - [x] Unified automation readiness across Dashboard, Settings, and Automation through one pure evaluator (`AutomationReadiness`) plus an Android runtime provider; Dashboard no longer reports "Ready" when CALL_PHONE, overlay (when enabled), notifications (API 33+), battery optimization, or the Amtel SIM are missing. Added 11 JVM unit tests; UI/device verification remains for the user.

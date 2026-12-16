@@ -13,6 +13,8 @@ class SahalSmsParser : SmsParser {
     }
 
     override fun parse(sender: String, body: String): ParsedSms? {
+        // Outgoing transfers must never create a customer payment or recharge.
+        if (OUTGOING_PATTERN.containsMatchIn(body)) return null
         val amount = extractAmount(body) ?: return null
         val payingNumber = extractPayingNumber(body) ?: return null
         val normalizedNumber = PhoneNormalizer.normalize(payingNumber)
@@ -47,7 +49,7 @@ class SahalSmsParser : SmsParser {
     }
 
     private fun extractAmount(body: String): Double? {
-        val regex = Regex("""\$([0-9]+(?:\.[0-9]+)?)""")
+        val regex = Regex("""\$\s*([0-9]+(?:\.[0-9]+)?)""")
         val matches = regex.findAll(body).map { it.groupValues[1].toDoubleOrNull() }.filterNotNull().toList()
         return matches.firstOrNull()
     }
@@ -58,12 +60,18 @@ class SahalSmsParser : SmsParser {
     }
 
     private fun extractName(body: String): String? {
-        val regex = Regex("""ka\s*heshay\s+([A-Za-z\s]+?)(?:\s*\(|\s+via|\s*,)""")
+        val regex = Regex(
+            """ka\s*heshay\s+([A-Za-z\s]+?)(?:\s*\(|\s+via|\s*,)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.trim()
     }
 
     private fun extractBalance(body: String): Double? {
-        val regex = Regex("""Haraaga(?:agu|adu)\s+waa\s+\$?([0-9]+(?:\.[0-9]+)?)""")
+        val regex = Regex(
+            """Haraaga(?:agu|adu)\s+waa\s+\$?([0-9]+(?:\.[0-9]+)?)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
@@ -75,5 +83,9 @@ class SahalSmsParser : SmsParser {
     private fun extractTimestamp(body: String): String {
         val regex = Regex("""Tar:\s*([0-9]{2}/[0-9]{2}/[0-9]{2}\s+[0-9]{2}:[0-9]{2})""")
         return regex.find(body)?.groupValues?.get(1) ?: ""
+    }
+
+    private companion object {
+        val OUTGOING_PATTERN = Regex("""\bu\s+dirtay\b""", RegexOption.IGNORE_CASE)
     }
 }

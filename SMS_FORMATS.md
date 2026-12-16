@@ -30,6 +30,14 @@ Same rules; normalization drops `252`.
 ```
 No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 
+### Outgoing transfer — ignore
+```
+[SAHAL] Tix: 7681697197, $ 10.5 ayaad u dirtay CABDIRAXMAAN AXMED MAXAMUUD(6290450) Tar 16/12/26 19:35:28, Haraagaagu waa $0.
+```
+- Messages containing `u dirtay` are outgoing transfers and must be ignored.
+- They must never create a payment, unknown payment, or recharge.
+- Incoming messages may contain `Tar:` with seconds and line breaks; those do not change provider matching.
+
 ## MYCASH (`MYCASH`)
 
 ### Sample
@@ -45,6 +53,18 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 
 **Duplicate key:** `MYCASH_<normNumber>_<amount>_<dateTimeString>_<balance>`.
 
+### Second received sample
+```
+-MYCASH- waxaad USD 10.00 ka heshay CABDIRAXMAAN AXMED MAXAMUD +252716290450 Tariikhda: On 16 Dec 2026 at 07:43PM Haraagaagu waa USD11.98.
+```
+- Amount is `USD 10.00`, payer is `CABDIRAXMAAN AXMED MAXAMUD`, number `+252716290450` normalizes to `716290450`, and balance is `USD11.98`.
+
+### Outgoing transfer — ignore
+```
+-MYCASH- USD 1.50 ayaad uwareejisay FARDOWSO CABDISHAKUUR MIRE (+252717961195) Tariikhda: On 16 Dec 2026 at 06:02PM Haraagaagu waa USD6.48.
+```
+- `uwareejisay` / `ayaad uwareejisay` marks an outgoing transfer and must be ignored.
+
 ### Merchant payment variant
 ```
 -MYCASH- USD <amount> ka heshay ganacsade <MERCHANT NAME> +<payer number> Tariikhda: On <date> at <time> Haraagaagu:waa USD<balance>.
@@ -57,13 +77,23 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 
 ## EVC (`192` / `EVCPlus`)
 
+### Sample — bare payer number and lowercase balance
+```
+[-EVCPLUS-] waxaad $0.49 ka heshay 0618803822, Tar: 16/12/26 07:37:41 haraagagu waa $2.54.
+La soo deg App-ka WAAFI http://onelink.to/waafi
+```
+- Amount can follow `waxaad $<amount> ka heshay` as well as `$<amount> ayaad ka heshay`.
+- Payer number can be bare after `ka heshay`; `0618803822` normalizes to `618803822`.
+- Balance matching accepts `Haraagaagu` or `Haraagagu`, optional `:`, and is case-insensitive.
+- If no payer name is present, the normalized payer number is used as the sender name.
+
 ### Sample
 ```
 [EVCPlus] $0.1 ayaad ka Heshay FARDOWSA CABDIRAXMAAN MIRE (252907102026) via Sahal mfs, Haraagaagu waa $5.05.
 ```
-- Amount follows `$` and precedes `ayaad ka`.
+- Amount follows `$` and precedes `ayaad ka` or `ka heshay`.
 - Payer name follows `ka Heshay`.
-- Payer number inside parentheses.
+- Payer number is inside parentheses or bare after `ka heshay`.
 - Balance follows `Haraagaagu waa $`.
 
 **Duplicate key:** `EVC_<normNumber>_<amount>_<dateTimeString>_<balance>`.

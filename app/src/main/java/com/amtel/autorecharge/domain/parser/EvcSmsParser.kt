@@ -38,22 +38,34 @@ class EvcSmsParser : SmsParser {
     }
 
     private fun extractAmount(body: String): Double? {
-        val regex = Regex("""\$([0-9]+(?:\.[0-9]+)?)\s*ayaad\s*ka""")
+        val regex = Regex(
+            """\$\s*([0-9]+(?:\.[0-9]+)?)\s*(?:ayaad\s*)?ka\s*heshay""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
     private fun extractPayingNumber(body: String): String? {
-        val regex = Regex("""\(([+]?[0-9]{9,15})\)""")
-        return regex.find(body)?.groupValues?.get(1)?.trim()
+        val parenthesized = Regex("""\(([+]?[0-9]{9,15})\)""")
+            .find(body)?.groupValues?.get(1)
+        if (parenthesized != null) return parenthesized.trim()
+        return Regex("""ka\s*heshay\s+([+]?[0-9]{9,15})\b""", RegexOption.IGNORE_CASE)
+            .find(body)?.groupValues?.get(1)?.trim()
     }
 
     private fun extractName(body: String): String? {
-        val regex = Regex("""ka\s+Heshay\s+([A-Za-z\s]+?)(?:\s*\(|\s*,|\s+via)""")
+        val regex = Regex(
+            """ka\s*heshay\s+([A-Za-z\s]+?)(?:\s*\(|\s*,|\s+via)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.trim()
     }
 
     private fun extractBalance(body: String): Double? {
-        val regex = Regex("""Haraagaagu\s+waa\s+\$?([0-9]+(?:\.[0-9]+)?)""")
+        val regex = Regex(
+            """Haraaga(?:a)?gu\s*:?\s*waa\s*:?\s*\$?([0-9]+(?:\.[0-9]+)?)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
