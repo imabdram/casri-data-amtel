@@ -2,6 +2,7 @@
 
 ## Completed
 
+- [x] Reviewed and verified PIN privacy/dispatch seams with JVM tests (raw PIN never persisted/queued; retries rebuild from current PIN); unit tests and debug/release builds passed, device/instrumentation tests still pending user validation.
 - [x] Project skeleton: Gradle 8.7 wrapper, Kotlin 2.0, Compose, Room, Hilt, DataStore, Kotlinx Serialization
 - [x] `versions.gradle.kts` single source for `versionCode` / `versionName`
 - [x] App name set to lowercase `casri data amtel` in manifest and resources

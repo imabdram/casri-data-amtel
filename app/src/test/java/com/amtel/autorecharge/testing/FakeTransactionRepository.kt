@@ -1,0 +1,128 @@
+package com.amtel.autorecharge.testing
+
+import androidx.paging.PagingSource
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.model.TransactionListItem
+import com.amtel.autorecharge.data.local.model.TransactionStatusCounts
+import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
+import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.repository.TransactionRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+open class FakeTransactionRepository : TransactionRepository {
+
+    val inserted = mutableListOf<TransactionEntity>()
+    val statusUpdates = mutableListOf<Triple<Long, TransactionStatus, String?>>()
+    val ussdUpdates = mutableListOf<Pair<Long, String>>()
+    val markedSent = mutableListOf<Pair<Long, Long>>()
+
+    var sending: List<TransactionEntity> = emptyList()
+    var sent: List<TransactionEntity> = emptyList()
+    var queued: List<TransactionEntity> = emptyList()
+
+    override fun getAll(): Flow<List<TransactionEntity>> = MutableStateFlow(inserted.toList())
+    override fun searchHistory(
+        search: String,
+        filter: TransactionHistoryFilter,
+        fromTimestamp: Long,
+        toTimestamp: Long
+    ): PagingSource<Int, TransactionListItem> = error("Not used by these tests")
+
+    override fun observeStatusCounts(): Flow<TransactionStatusCounts> = error("Not used by these tests")
+    override suspend fun getQueued(): List<TransactionEntity> = queued
+    override suspend fun getSending(): List<TransactionEntity> = sending
+    override suspend fun getSent(): List<TransactionEntity> = sent
+
+    override suspend fun setSentAtIfMissing(id: Long, sentAt: Long) {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index >= 0 && inserted[index].sentAt == null) {
+            inserted[index] = inserted[index].copy(sentAt = sentAt)
+        }
+    }
+
+    override fun getSince(startOfDay: Long): Flow<List<TransactionEntity>> =
+        MutableStateFlow(inserted.toList())
+
+    override fun observeTodayStats(startOfDay: Long): Flow<TransactionRepository.DashboardStats> =
+        MutableStateFlow(TransactionRepository.DashboardStats(0, 0.0, 0, 0))
+
+    override suspend fun getById(id: Long): TransactionEntity? = inserted.firstOrNull { it.id == id }
+    override suspend fun getByUniqueKey(key: String): TransactionEntity? =
+        inserted.firstOrNull { it.uniqueKey == key }
+
+    override suspend fun getByFingerprint(fingerprint: String): TransactionEntity? =
+        inserted.firstOrNull { fingerprint.isNotBlank() && it.fingerprint == fingerprint }
+
+    override suspend fun getByConfirmationRef(ref: String): TransactionEntity? =
+        inserted.firstOrNull { it.amtelConfirmationRef == ref }
+
+    override suspend fun findRecentFailedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity? = null
+
+    override suspend fun findPendingByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double
+    ): TransactionEntity? =
+        inserted.firstOrNull {
+            it.rechargeNumber == rechargeNumber && it.amount == amount &&
+                it.status in setOf(TransactionStatus.SENDING, TransactionStatus.SENT)
+        }
+
+    override suspend fun findRecentManualRecharge(
+        customerId: Long,
+        payingNumber: String,
+        since: Long
+    ): TransactionEntity? = null
+
+    override suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double> = 0 to 0.0
+    override fun getActionNeededCount(): Flow<Int> = MutableStateFlow(0)
+    override fun observeQueueLength(): Flow<Int> = MutableStateFlow(0)
+    override fun observeLastSuccessfulRecharge(): Flow<TransactionRepository.LastSuccessfulRecharge?> =
+        MutableStateFlow(null)
+
+    override suspend fun insert(transaction: TransactionEntity): Long {
+        val id = if (transaction.id > 0) transaction.id else (inserted.maxOfOrNull { it.id } ?: 0) + 1
+        inserted += transaction.copy(id = id)
+        return id
+    }
+
+    override suspend fun update(transaction: TransactionEntity) {
+        val index = inserted.indexOfFirst { it.id == transaction.id }
+        if (index >= 0) inserted[index] = transaction
+    }
+
+    override suspend fun updateStatus(id: Long, status: TransactionStatus, errorMessage: String?) {
+        statusUpdates += Triple(id, status, errorMessage)
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            inserted[index] = inserted[index].copy(
+                status = status,
+                errorMessage = errorMessage,
+                sentAt = if (status == TransactionStatus.QUEUED) null else inserted[index].sentAt
+            )
+        }
+    }
+
+    override suspend fun markSent(id: Long, sentAt: Long) {
+        markedSent += id to sentAt
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index >= 0) inserted[index] = inserted[index].copy(status = TransactionStatus.SENT, sentAt = sentAt)
+    }
+
+    override suspend fun updateUssdCode(id: Long, ussdCode: String) {
+        ussdUpdates += id to ussdCode
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index >= 0) inserted[index] = inserted[index].copy(ussdCode = ussdCode)
+    }
+
+    override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean = false
+
+    override suspend fun confirm(id: Long, ref: String) {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index >= 0) inserted[index] = inserted[index].copy(amtelConfirmationRef = ref)
+    }
+}

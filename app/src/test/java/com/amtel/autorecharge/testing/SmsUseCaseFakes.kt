@@ -1,0 +1,112 @@
+package com.amtel.autorecharge.testing
+
+import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
+import com.amtel.autorecharge.data.local.entity.BundleEntity
+import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
+import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
+import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
+import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.CustomerRepository
+import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
+import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
+import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+
+class FakeCustomerRepository(private val customer: CustomerEntity?) : CustomerRepository {
+    override fun getAll(): Flow<List<CustomerEntity>> = MutableStateFlow(listOfNotNull(customer))
+    override suspend fun getAllIncludingDeleted(): List<CustomerEntity> = listOfNotNull(customer)
+    override suspend fun getById(id: Long): CustomerEntity? = customer?.takeIf { it.id == id }
+    override suspend fun findBySyncId(syncId: String): CustomerEntity? =
+        customer?.takeIf { it.syncId == syncId }
+
+    override suspend fun findByNumber(number: String): CustomerEntity? =
+        customer?.takeIf { it.payingNumber == number }
+
+    override suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity? =
+        customer?.takeIf { it.id != excludeId && (it.payingNumber == number || it.payingNumber2 == number) }
+
+    override fun search(query: String): Flow<List<CustomerEntity>> = flowOf(emptyList())
+    override fun observeRechargeSummaries(): Flow<List<CustomerRechargeSummary>> =
+        MutableStateFlow(emptyList())
+
+    override fun observeCount(): Flow<Int> = MutableStateFlow(0)
+    override suspend fun save(customer: CustomerEntity, queueSync: Boolean): Long = error("Not used")
+    override suspend fun update(customer: CustomerEntity) = Unit
+    override suspend fun delete(customer: CustomerEntity) = Unit
+    override suspend fun count(): Int = 0
+}
+
+class FakeExternalRechargeRepository : ExternalRechargeRepository {
+    val recorded = mutableListOf<ExternalRechargeEntity>()
+
+    override suspend fun record(recharge: ExternalRechargeEntity): Long {
+        recorded += recharge
+        return recorded.size.toLong()
+    }
+
+    override suspend fun findRecent(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): ExternalRechargeEntity? = null
+
+    override suspend fun findRecentForNumber(
+        rechargeNumber: String,
+        since: Long
+    ): ExternalRechargeEntity? = null
+
+    override suspend fun findLatestByNumberAndAmount(
+        rechargeNumber: String,
+        amount: Double
+    ): ExternalRechargeEntity? = null
+}
+
+class FakeAmtelSalesEventRepository : AmtelSalesEventRepository {
+    override suspend fun record(event: AmtelSalesEventEntity): Long = 1L
+    override fun observeTodaySales(startOfDay: Long): Flow<Double> = MutableStateFlow(0.0)
+}
+
+class FakeUnknownPaymentRepository : UnknownPaymentRepository {
+    val inserted = mutableListOf<UnknownPaymentEntity>()
+
+    override fun getActive(): Flow<List<UnknownPaymentEntity>> = MutableStateFlow(inserted.toList())
+    override fun getActiveCount(): Flow<Int> = MutableStateFlow(inserted.size)
+
+    override suspend fun getByUniqueKey(key: String): UnknownPaymentEntity? =
+        inserted.firstOrNull { it.uniqueKey == key }
+
+    override suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity? =
+        inserted.firstOrNull { fingerprint.isNotBlank() && it.fingerprint == fingerprint }
+
+    override suspend fun insert(payment: UnknownPaymentEntity): Long {
+        val id = (inserted.maxOfOrNull { it.id } ?: 0) + 1
+        inserted += payment.copy(id = id)
+        return id
+    }
+
+    override suspend fun update(payment: UnknownPaymentEntity) = Unit
+    override suspend fun dismiss(id: Long) = Unit
+    override suspend fun delete(id: Long) = Unit
+}
+
+class FakeIgnoredNumberRepository : IgnoredNumberRepository {
+    override fun getAll(): Flow<List<IgnoredNumberEntity>> = MutableStateFlow(emptyList())
+    override suspend fun getByNumber(number: String): IgnoredNumberEntity? = null
+    override suspend fun insert(entity: IgnoredNumberEntity) = Unit
+    override suspend fun delete(entity: IgnoredNumberEntity) = Unit
+}
+
+class FakeBundleRepository : BundleRepository {
+    override fun getAll(): Flow<List<BundleEntity>> = flowOf(emptyList())
+    override fun getForPlan(plan: PlanType): Flow<List<BundleEntity>> = flowOf(emptyList())
+    override suspend fun isValidAmount(plan: PlanType, amount: Double): Boolean = true
+    override suspend fun update(bundle: BundleEntity) = Unit
+    override suspend fun delete(bundle: BundleEntity) = Unit
+    override suspend fun seedDefaultsIfEmpty() = Unit
+}

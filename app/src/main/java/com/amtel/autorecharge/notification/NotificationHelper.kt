@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.amtel.autorecharge.R
+import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.presentation.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -16,7 +17,7 @@ import javax.inject.Singleton
 @Singleton
 class NotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context
-) {
+) : SmsNotifier {
 
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -71,7 +72,7 @@ class NotificationHelper @Inject constructor(
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
-    fun showPaymentNotification(title: String, message: String, action: String? = null) {
+    override fun showPaymentNotification(title: String, message: String, action: String?) {
         if (!canNotify()) return
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -92,7 +93,7 @@ class NotificationHelper @Inject constructor(
         notificationManager.notify(title.hashCode(), notification)
     }
 
-    fun showAlert(title: String, message: String) {
+    override fun showAlert(title: String, message: String) {
         if (!canNotify()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERT)
             .setContentTitle(title)

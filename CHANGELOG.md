@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Added JVM-testable PIN privacy/dispatch seams and focused unit tests proving manual and SMS recharges never persist or queue the raw PIN, and that queued retries rebuild the USSD code from the current PIN at dispatch time.
 - Fixed the Settings Amtel PIN field race so stale async saves/emissions cannot overwrite rapid edits; PIN validation and encrypted storage remain unchanged. Release builds now fail unless `ONLINE_API_BASE_URL` is exactly the approved production URL (debug builds may leave it blank).
 - Guarded USSD queue startup/recovery so a recovery failure is logged and the FIFO consumer loop still starts (SupervisorJob + CancellationException rethrow).
 - Removed the API-31-only `ForegroundServiceStartNotAllowedException` reference from the foreground-service start path. Android 8-11 no longer carry a direct verifier/reference risk; platform rejections are handled through safe runtime exception handling.

@@ -2,6 +2,7 @@ package com.amtel.autorecharge.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -26,6 +27,7 @@ import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import org.json.JSONObject
 import java.util.UUID
@@ -47,7 +49,7 @@ import java.util.UUID
     exportSchema = true
 )
 @TypeConverters(Converters::class)
-abstract class AppDatabase : RoomDatabase() {
+abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
     abstract fun customerDao(): CustomerDao
     abstract fun customerSyncOutboxDao(): CustomerSyncOutboxDao
     abstract fun customerSyncStateDao(): CustomerSyncStateDao
@@ -58,6 +60,36 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun externalRechargeDao(): ExternalRechargeDao
     abstract fun amtelSalesEventDao(): AmtelSalesEventDao
     abstract fun paymentFingerprintClaimDao(): PaymentFingerprintClaimDao
+
+    override suspend fun <T> runInTransaction(block: suspend () -> T): T =
+        withTransaction { block() }
+
+    override suspend fun findTransactionByUniqueKey(key: String): TransactionEntity? =
+        transactionDao().getByUniqueKey(key)
+
+    override suspend fun findTransactionByFingerprint(fingerprint: String): TransactionEntity? =
+        transactionDao().getByFingerprint(fingerprint)
+
+    override suspend fun findUnknownByUniqueKey(key: String): UnknownPaymentEntity? =
+        unknownPaymentDao().getByUniqueKey(key)
+
+    override suspend fun findUnknownByFingerprint(fingerprint: String): UnknownPaymentEntity? =
+        unknownPaymentDao().getByFingerprint(fingerprint)
+
+    override suspend fun findIgnoredNumber(number: String): Boolean =
+        ignoredNumberDao().getByNumber(number) != null
+
+    override suspend fun insertTransaction(transaction: TransactionEntity): Long =
+        transactionDao().insert(transaction)
+
+    override suspend fun insertUnknownPayment(payment: UnknownPaymentEntity): Long =
+        unknownPaymentDao().insert(payment)
+
+    override suspend fun insertFingerprintClaim(claim: PaymentFingerprintClaimEntity): Long =
+        paymentFingerprintClaimDao().insert(claim)
+
+    override suspend fun deleteFingerprintClaim(fingerprint: String) =
+        paymentFingerprintClaimDao().delete(fingerprint)
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {

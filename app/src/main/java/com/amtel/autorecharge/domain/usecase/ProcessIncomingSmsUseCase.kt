@@ -1,8 +1,5 @@
 package com.amtel.autorecharge.domain.usecase
 
-import androidx.room.withTransaction
-import com.amtel.autorecharge.data.local.AppDatabase
-import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
@@ -19,13 +16,11 @@ import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
-import com.amtel.autorecharge.notification.NotificationHelper
-import com.amtel.autorecharge.service.UssdQueueManager
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 class ProcessIncomingSmsUseCase @Inject constructor(
-    private val database: AppDatabase,
+    private val database: IncomingSmsDatabaseOps,
     private val customerRepository: CustomerRepository,
     private val transactionRepository: TransactionRepository,
     private val externalRechargeRepository: ExternalRechargeRepository,
@@ -33,9 +28,9 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
-    private val settings: SettingsDataStore,
-    private val ussdQueueManager: UssdQueueManager,
-    private val notificationHelper: NotificationHelper
+    private val settings: RechargeSettings,
+    private val ussdQueueManager: RechargeQueue,
+    private val notificationHelper: SmsNotifier
 ) {
 
     suspend operator fun invoke(parsed: ParsedSms) {
@@ -210,30 +205,30 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     private suspend fun insertUnknownIfNew(payment: UnknownPaymentEntity): Long =
-        database.withTransaction {
+        database.runInTransaction {
             if (isDuplicate(payment.uniqueKey, payment.fingerprint)) {
                 -1L
-            } else if (database.ignoredNumberDao().getByNumber(payment.payingNumber) != null) {
+            } else if (database.findIgnoredNumber(payment.payingNumber)) {
                 -1L
             } else if (!claimFingerprint(payment.fingerprint, payment.timestamp)) {
                 -1L
             } else {
-                val id = database.unknownPaymentDao().insert(payment)
+                val id = database.insertUnknownPayment(payment)
                 if (id == -1L) releaseFingerprintClaim(payment.fingerprint)
                 id
             }
         }
 
     private suspend fun insertTransactionIfNew(transaction: TransactionEntity): Long =
-        database.withTransaction {
+        database.runInTransaction {
             if (isDuplicate(transaction.uniqueKey, transaction.fingerprint)) {
                 -1L
-            } else if (database.ignoredNumberDao().getByNumber(transaction.payingNumber) != null) {
+            } else if (database.findIgnoredNumber(transaction.payingNumber)) {
                 -1L
             } else if (!claimFingerprint(transaction.fingerprint, transaction.timestamp)) {
                 -1L
             } else {
-                val id = database.transactionDao().insert(transaction)
+                val id = database.insertTransaction(transaction)
                 if (id == -1L) releaseFingerprintClaim(transaction.fingerprint)
                 id
             }
@@ -241,24 +236,22 @@ class ProcessIncomingSmsUseCase @Inject constructor(
 
     private suspend fun claimFingerprint(fingerprint: String, createdAt: Long): Boolean {
         if (fingerprint.isBlank()) return true
-        return database.paymentFingerprintClaimDao().insert(
+        return database.insertFingerprintClaim(
             PaymentFingerprintClaimEntity(fingerprint = fingerprint, createdAt = createdAt)
         ) != -1L
     }
 
     private suspend fun releaseFingerprintClaim(fingerprint: String) {
         if (fingerprint.isBlank()) return
-        database.paymentFingerprintClaimDao().delete(fingerprint)
+        database.deleteFingerprintClaim(fingerprint)
     }
 
     private suspend fun isDuplicate(uniqueKey: String, fingerprint: String): Boolean {
-        val transactionDao = database.transactionDao()
-        val unknownPaymentDao = database.unknownPaymentDao()
-        return transactionDao.getByUniqueKey(uniqueKey) != null ||
-            unknownPaymentDao.getByUniqueKey(uniqueKey) != null ||
+        return database.findTransactionByUniqueKey(uniqueKey) != null ||
+            database.findUnknownByUniqueKey(uniqueKey) != null ||
             (fingerprint.isNotBlank() &&
-                (transactionDao.getByFingerprint(fingerprint) != null ||
-                    unknownPaymentDao.getByFingerprint(fingerprint) != null))
+                (database.findTransactionByFingerprint(fingerprint) != null ||
+                    database.findUnknownByFingerprint(fingerprint) != null))
     }
 
     private suspend fun handleConfirmation(confirmation: ParsedSms.AmtelConfirmation) {

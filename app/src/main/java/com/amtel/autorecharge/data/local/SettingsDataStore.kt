@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) {
+) : RechargeSettings {
 
     private val dataStore = context.dataStore
 
@@ -67,16 +68,16 @@ class SettingsDataStore @Inject constructor(
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
     }
 
-    val masterSwitch: Flow<Boolean> = dataStore.data
+    override val masterSwitch: Flow<Boolean> = dataStore.data
         .map { it[Keys.MASTER_SWITCH] ?: true }
 
-    val amtelPin: Flow<String> = dataStore.data
+    override val amtelPin: Flow<String> = dataStore.data
         .map { decryptPin(it[Keys.AMTEL_PIN].orEmpty()) }
 
-    val amtelSubscriptionId: Flow<Int> = dataStore.data
+    override val amtelSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.AMTEL_SUBSCRIPTION_ID] ?: -1 }
 
-    val amtelSimNotOnDevice: Flow<Boolean> = dataStore.data
+    override val amtelSimNotOnDevice: Flow<Boolean> = dataStore.data
         .map { it[Keys.AMTEL_SIM_NOT_ON_DEVICE] ?: false }
 
     val paymentSmsSubscriptionId: Flow<Int> = dataStore.data
@@ -85,10 +86,10 @@ class SettingsDataStore @Inject constructor(
     val latestEvcBalance: Flow<Double?> = dataStore.data
         .map { it[Keys.LATEST_EVC_BALANCE] }
 
-    val ussdDelayMs: Flow<Int> = dataStore.data
+    override val ussdDelayMs: Flow<Int> = dataStore.data
         .map { it[Keys.USSD_DELAY_MS] ?: 6000 }
 
-    val externalReviewWindowMs: Flow<Int> = dataStore.data
+    override val externalReviewWindowMs: Flow<Int> = dataStore.data
         .map { it[Keys.EXTERNAL_REVIEW_WINDOW_MS] ?: DEFAULT_EXTERNAL_REVIEW_WINDOW_MS }
 
     val sahalSenders: Flow<List<String>> = dataStore.data
@@ -111,7 +112,7 @@ class SettingsDataStore @Inject constructor(
     val lastBackupAt: Flow<Long?> = dataStore.data
         .map { it[Keys.LAST_BACKUP_AT] }
 
-    val overlayEnabled: Flow<Boolean> = dataStore.data
+    override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
 
     suspend fun setMasterSwitch(enabled: Boolean) {
@@ -140,7 +141,7 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] = id }
     }
 
-    suspend fun setLatestEvcBalance(balance: Double) {
+    override suspend fun setLatestEvcBalance(balance: Double) {
         dataStore.edit { it[Keys.LATEST_EVC_BALANCE] = balance }
     }
 

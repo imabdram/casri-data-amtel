@@ -1,0 +1,134 @@
+package com.amtel.autorecharge.testing
+
+import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import com.amtel.autorecharge.domain.model.RechargeRequest
+import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
+import com.amtel.autorecharge.domain.usecase.RechargeQueue
+import com.amtel.autorecharge.domain.usecase.RechargeSettings
+import com.amtel.autorecharge.domain.usecase.SmsNotifier
+import com.amtel.autorecharge.domain.usecase.UssdDispatcher
+import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
+import kotlinx.coroutines.flow.MutableStateFlow
+
+const val SYNTHETIC_PIN = "2468"
+
+open class FakeRechargeSettings(pin: String = SYNTHETIC_PIN) : RechargeSettings {
+    override val masterSwitch = MutableStateFlow(true)
+    override val amtelPin = MutableStateFlow(pin)
+    override val amtelSubscriptionId = MutableStateFlow(1)
+    override val amtelSimNotOnDevice = MutableStateFlow(false)
+    override val ussdDelayMs = MutableStateFlow(0)
+    override val overlayEnabled = MutableStateFlow(false)
+    override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
+
+    override suspend fun setLatestEvcBalance(balance: Double) = Unit
+
+    fun setPin(value: String) {
+        amtelPin.value = value
+    }
+}
+
+class FakeRechargeQueue : RechargeQueue {
+    val requests = mutableListOf<RechargeRequest>()
+
+    override fun enqueue(request: RechargeRequest) {
+        requests += request
+    }
+}
+
+class FakeSmsNotifier : SmsNotifier {
+    val payments = mutableListOf<Triple<String, String, String?>>()
+    val alerts = mutableListOf<Pair<String, String>>()
+
+    override fun showPaymentNotification(title: String, message: String, action: String?) {
+        payments += Triple(title, message, action)
+    }
+
+    override fun showAlert(title: String, message: String) {
+        alerts += title to message
+    }
+}
+
+data class FakeDispatch(
+    val ussdCode: String,
+    val subscriptionId: Int,
+    val silent: Boolean
+)
+
+class FakeUssdDispatcher : UssdDispatcher {
+    val calls = mutableListOf<FakeDispatch>()
+
+    override suspend fun dispatch(
+        ussdCode: String,
+        subscriptionId: Int,
+        silent: Boolean
+    ): Result<Unit> {
+        calls += FakeDispatch(ussdCode, subscriptionId, silent)
+        return Result.success(Unit)
+    }
+}
+
+class FakeRechargeOverlayController : RechargeOverlayController {
+    var cancelled: Boolean = false
+
+    override suspend fun awaitCancel(
+        request: RechargeRequest,
+        displayUssdCode: String,
+        durationMs: Long
+    ): Boolean = cancelled
+}
+
+class FakeIncomingSmsDatabaseOps : IncomingSmsDatabaseOps {
+    val transactions = mutableListOf<TransactionEntity>()
+    val unknownPayments = mutableListOf<UnknownPaymentEntity>()
+    val fingerprintClaims = mutableListOf<PaymentFingerprintClaimEntity>()
+
+    override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
+
+    override suspend fun findTransactionByUniqueKey(key: String): TransactionEntity? =
+        transactions.firstOrNull { it.uniqueKey == key }
+
+    override suspend fun findTransactionByFingerprint(fingerprint: String): TransactionEntity? =
+        transactions.firstOrNull { fingerprint.isNotBlank() && it.fingerprint == fingerprint }
+
+    override suspend fun findUnknownByUniqueKey(key: String): UnknownPaymentEntity? =
+        unknownPayments.firstOrNull { it.uniqueKey == key }
+
+    override suspend fun findUnknownByFingerprint(fingerprint: String): UnknownPaymentEntity? =
+        unknownPayments.firstOrNull { fingerprint.isNotBlank() && it.fingerprint == fingerprint }
+
+    override suspend fun findIgnoredNumber(number: String): Boolean = false
+
+    override suspend fun insertTransaction(transaction: TransactionEntity): Long {
+        val id = (transactions.maxOfOrNull { it.id } ?: 0) + 1
+        transactions += transaction.copy(id = id)
+        return id
+    }
+
+    override suspend fun insertUnknownPayment(payment: UnknownPaymentEntity): Long {
+        val id = (unknownPayments.maxOfOrNull { it.id } ?: 0) + 1
+        unknownPayments += payment.copy(id = id)
+        return id
+    }
+
+    override suspend fun insertFingerprintClaim(claim: PaymentFingerprintClaimEntity): Long {
+        if (fingerprintClaims.any { it.fingerprint == claim.fingerprint }) return -1L
+        fingerprintClaims += claim
+        return fingerprintClaims.size.toLong()
+    }
+
+    override suspend fun deleteFingerprintClaim(fingerprint: String) {
+        fingerprintClaims.removeAll { it.fingerprint == fingerprint }
+    }
+}
+
+fun TransactionEntity.allFieldValues(): String = buildString {
+    append(uniqueKey).append('|').append(provider).append('|').append(customerId).append('|')
+    append(customerName).append('|').append(payingNumber).append('|').append(rechargeNumber).append('|')
+    append(amount).append('|').append(plan).append('|').append(ussdCode).append('|').append(status).append('|')
+    append(amtelConfirmationRef).append('|').append(errorMessage).append('|').append(rawSms).append('|')
+    append(timestamp).append('|').append(providerEventTimestamp).append('|').append(receivedAt).append('|')
+    append(fingerprint).append('|').append(sentAt)
+}
