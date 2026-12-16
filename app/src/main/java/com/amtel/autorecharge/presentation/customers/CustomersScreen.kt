@@ -61,6 +61,7 @@ import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CustomerCard
+import com.amtel.autorecharge.presentation.components.RechargeConfirmationDialog
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.formatMoney
@@ -73,6 +74,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
+    val pendingRecharge by viewModel.pendingRecharge.collectAsStateWithLifecycle()
 
     var showForm by remember { mutableStateOf(false) }
     var editingCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
@@ -221,9 +223,20 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
             bundles = state.bundles.filter { it.plan == customer.plan },
             onDismiss = { rechargeTarget = null },
             onSelect = { bundle ->
-                viewModel.manualRecharge(customer, bundle.amount)
                 rechargeTarget = null
+                viewModel.requestManualRecharge(customer, bundle.amount)
             }
+        )
+    }
+
+    pendingRecharge?.let { pending ->
+        RechargeConfirmationDialog(
+            customerName = pending.customer.name,
+            rechargeNumber = pending.customer.rechargeNumber,
+            plan = pending.plan,
+            amount = pending.amount,
+            onConfirm = viewModel::confirmManualRecharge,
+            onDismiss = viewModel::cancelManualRecharge
         )
     }
 

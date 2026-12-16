@@ -45,6 +45,9 @@ class CustomersViewModel @Inject constructor(
     val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
     private val _saveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = _saveError
+    private val _pendingRecharge = MutableStateFlow<PendingManualRecharge?>(null)
+    /** A recharge the user selected but has not confirmed yet. Never queued until confirmed. */
+    val pendingRecharge: StateFlow<PendingManualRecharge?> = _pendingRecharge
     private val searchQuery = MutableStateFlow("")
     private val planFilter = MutableStateFlow<PlanType?>(null)
 
@@ -211,11 +214,38 @@ class CustomersViewModel @Inject constructor(
         }
     }
 
+    /** Stages a manual recharge for final confirmation; does not queue anything yet. */
+    fun requestManualRecharge(customer: CustomerEntity, amount: Double) {
+        _pendingRecharge.value = PendingManualRecharge(
+            customer = customer,
+            plan = customer.plan,
+            amount = amount
+        )
+    }
+
+    /** Queues the staged recharge exactly once, then clears it. */
+    fun confirmManualRecharge() {
+        val pending = _pendingRecharge.value ?: return
+        _pendingRecharge.value = null
+        manualRecharge(pending.customer, pending.amount)
+    }
+
+    /** Dismisses the staged recharge without queueing anything. */
+    fun cancelManualRecharge() {
+        _pendingRecharge.value = null
+    }
+
     fun unignore(entity: IgnoredNumberEntity) {
         viewModelScope.launch {
             ignoredNumberRepository.delete(entity)
         }
     }
+
+    data class PendingManualRecharge(
+        val customer: CustomerEntity,
+        val plan: PlanType,
+        val amount: Double
+    )
 
     data class CustomersState(
         val customers: List<CustomerEntity> = emptyList(),

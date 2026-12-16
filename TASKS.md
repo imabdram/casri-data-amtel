@@ -2,6 +2,7 @@
 
 ## Completed
 
+- [x] Added a final confirmation dialog before Customer Details manual recharges queue USSD (customer name, Amtel number, plan, amount; cancel queues nothing; confirm is single-shot). JVM ViewModel tests pass and the Compose dialog test compiles; device UI verification remains for the user.
 - [x] Unified automation readiness across Dashboard, Settings, and Automation through one pure evaluator (`AutomationReadiness`) plus an Android runtime provider; Dashboard no longer reports "Ready" when CALL_PHONE, overlay (when enabled), notifications (API 33+), battery optimization, or the Amtel SIM are missing. Added 11 JVM unit tests; UI/device verification remains for the user.
 - [x] Reviewed and verified PIN privacy/dispatch seams with JVM tests (raw PIN never persisted/queued; retries rebuild from current PIN); unit tests and debug/release builds passed, device/instrumentation tests still pending user validation.
 - [x] Project skeleton: Gradle 8.7 wrapper, Kotlin 2.0, Compose, Room, Hilt, DataStore, Kotlinx Serialization
