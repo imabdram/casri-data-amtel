@@ -3,6 +3,7 @@
 # Unreleased
 
 - Fixed the Settings Amtel PIN field race so stale async saves/emissions cannot overwrite rapid edits; PIN validation and encrypted storage remain unchanged. Release builds now fail unless `ONLINE_API_BASE_URL` is exactly the approved production URL (debug builds may leave it blank).
+- Guarded USSD queue startup/recovery so a recovery failure is logged and the FIFO consumer loop still starts (SupervisorJob + CancellationException rethrow).
 - Hardened release/publish safety: release builds require the approved production URL, publish scripts verify the APK contains that URL (and reject dev/local URLs), and release scripts no longer use broad `git add -A` staging. The Settings About row continues to show the installed APK version from `BuildConfig.VERSION_NAME/VERSION_CODE`.
 
 - Stored transaction USSD codes now keep only a `PIN` placeholder; the exact code is rebuilt at dispatch from the current PIN, so queued and retried recharges use PIN changes immediately. Room migration 9→10 masks legacy PIN-bearing transaction rows. The Amtel PIN setting is saved immediately, and additional formatter/migration tests cover the masked form.
