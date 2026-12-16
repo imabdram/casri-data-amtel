@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.update.AppUpdate
+import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
@@ -525,6 +526,28 @@ private fun PermissionsSection(
             tone = tone,
             message = summary,
             modifier = Modifier.padding(top = CasriSpacing.Compact)
+        )
+
+        val readiness = state.automationReadiness
+        val readinessTone = when (readiness.status) {
+            AutomationReadinessStatus.READY -> CasriBannerTone.SUCCESS
+            AutomationReadinessStatus.PAUSED -> CasriBannerTone.INFO
+            AutomationReadinessStatus.ACTION_NEEDED -> CasriBannerTone.WARNING
+        }
+        val readinessMessage = when (readiness.status) {
+            AutomationReadinessStatus.READY ->
+                "Automation readiness: Ready. Automatic recharge can run."
+            AutomationReadinessStatus.PAUSED ->
+                "Automation readiness: Paused. Turn on automatic recharge to run it."
+            AutomationReadinessStatus.ACTION_NEEDED ->
+                "Automation readiness: Action needed. Missing: ${
+                    readiness.missing.joinToString { it.label }
+                }."
+        }
+        CasriBanner(
+            tone = readinessTone,
+            message = readinessMessage,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
 
         permissionItems.forEachIndexed { index, item ->

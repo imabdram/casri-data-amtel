@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.domain.automation.AutomationRequirement
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriReadiness
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
@@ -56,10 +57,28 @@ fun AutomationScreen(viewModel: AutomationViewModel) {
                     .padding(bottom = CasriSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
+                val readiness = state.readiness
                 StatusCard(
-                    title = "SMS listener",
-                    value = if (state.smsListenerActive) "Active" else "Inactive",
-                    ready = state.smsListenerActive
+                    title = "Automation readiness",
+                    value = readiness.status.label,
+                    ready = readiness.isReady
+                )
+                if (readiness.missing.isNotEmpty()) {
+                    CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
+                        Text("Missing requirements", style = MaterialTheme.typography.titleSmall)
+                        readiness.missing.forEach { requirement ->
+                            Text(
+                                "• ${requirement.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                StatusCard(
+                    title = "SMS access",
+                    value = if (AutomationRequirement.SMS_ACCESS in readiness.missing) "Not granted" else "Granted",
+                    ready = AutomationRequirement.SMS_ACCESS !in readiness.missing
                 )
                 StatusCard(
                     title = "USSD executor",
@@ -68,7 +87,7 @@ fun AutomationScreen(viewModel: AutomationViewModel) {
                         state.subscriptionId < 0 -> "Blocked: no Amtel SIM selected"
                         else -> state.ussdStatus
                     },
-                    ready = state.subscriptionId >= 0 && !state.amtelSimNotOnDevice
+                    ready = AutomationRequirement.AMTEL_SIM !in readiness.missing
                 )
                 StatusCard(
                     title = "Selected SIM",
@@ -77,8 +96,9 @@ fun AutomationScreen(viewModel: AutomationViewModel) {
                         state.subscriptionId >= 0 -> "SIM ${state.subscriptionId}"
                         else -> "No SIM selected"
                     },
-                    ready = state.subscriptionId >= 0 && !state.amtelSimNotOnDevice
+                    ready = AutomationRequirement.AMTEL_SIM !in readiness.missing
                 )
+                // Informational only: queue length does not change readiness.
                 StatusCard(
                     title = "Queue length",
                     value = "${state.queueLength}",

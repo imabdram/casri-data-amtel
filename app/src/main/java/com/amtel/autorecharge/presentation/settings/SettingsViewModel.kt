@@ -17,8 +17,10 @@ import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
+import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
+import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +35,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val application: Application,
     private val settings: SettingsDataStore,
+    private val readinessProvider: AndroidAutomationReadiness,
     private val backupUseCase: ExportImportBackupUseCase,
     private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
@@ -51,10 +54,16 @@ class SettingsViewModel @Inject constructor(
             }
             .launchIn(viewModelScope)
         settings.amtelSubscriptionId
-            .onEach { _state.value = _state.value.copy(subscriptionId = it) }
+            .onEach {
+                _state.value = _state.value.copy(subscriptionId = it)
+                refreshReadiness()
+            }
             .launchIn(viewModelScope)
         settings.amtelSimNotOnDevice
-            .onEach { _state.value = _state.value.copy(amtelSimNotOnDevice = it) }
+            .onEach {
+                _state.value = _state.value.copy(amtelSimNotOnDevice = it)
+                refreshReadiness()
+            }
             .launchIn(viewModelScope)
         settings.paymentSmsSubscriptionId
             .onEach { _state.value = _state.value.copy(paymentSmsSubscriptionId = it) }
@@ -84,7 +93,16 @@ class SettingsViewModel @Inject constructor(
             .onEach { _state.value = _state.value.copy(lastBackupAt = it) }
             .launchIn(viewModelScope)
         settings.overlayEnabled
-            .onEach { _state.value = _state.value.copy(overlayEnabled = it) }
+            .onEach {
+                _state.value = _state.value.copy(overlayEnabled = it)
+                refreshReadiness()
+            }
+            .launchIn(viewModelScope)
+        settings.masterSwitch
+            .onEach {
+                _state.value = _state.value.copy(masterSwitchOn = it)
+                refreshReadiness()
+            }
             .launchIn(viewModelScope)
         _state.value = _state.value.copy(
             versionName = BuildConfig.VERSION_NAME,
@@ -126,6 +144,20 @@ class SettingsViewModel @Inject constructor(
             batteryOptimized = !ignored,
             overlayPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
                     Settings.canDrawOverlays(application)
+        )
+        refreshReadiness()
+    }
+
+    /** Evaluates the shared readiness model from the current settings and runtime state. */
+    private fun refreshReadiness() {
+        val current = _state.value
+        _state.value = current.copy(
+            automationReadiness = readinessProvider.evaluate(
+                masterSwitchOn = current.masterSwitchOn,
+                subscriptionId = current.subscriptionId,
+                amtelSimNotOnDevice = current.amtelSimNotOnDevice,
+                overlayEnabled = current.overlayEnabled
+            )
         )
     }
 
@@ -272,6 +304,8 @@ class SettingsViewModel @Inject constructor(
         val lastSavedAt: Long? = null,
         val lastBackupAt: Long? = null,
         val overlayEnabled: Boolean = true,
+        val masterSwitchOn: Boolean = false,
+        val automationReadiness: AutomationReadiness = AutomationReadiness.UNCHECKED,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null,

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
 import com.amtel.autorecharge.presentation.components.BalanceHero
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
@@ -224,25 +225,21 @@ private fun AutomationCard(
     onToggle: (Boolean) -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val missing = buildList {
-        if (!state.smsPermissionGranted) add("SMS access")
-        if (!state.simSelected) add("Amtel SIM")
+    val readiness = state.readiness
+    val ready = readiness.isReady
+    val statusText = readiness.status.label
+    val statusColor = when (readiness.status) {
+        AutomationReadinessStatus.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
+        AutomationReadinessStatus.READY -> CasriTheme.colors.success
+        AutomationReadinessStatus.ACTION_NEEDED -> CasriTheme.colors.warning
     }
-    val ready = state.masterSwitchOn && missing.isEmpty()
-    val statusText = when {
-        !state.masterSwitchOn -> "Paused"
-        missing.isNotEmpty() -> "Action needed"
-        else -> "Ready"
-    }
-    val statusColor = when {
-        !state.masterSwitchOn -> MaterialTheme.colorScheme.onSurfaceVariant
-        missing.isEmpty() -> CasriTheme.colors.success
-        else -> CasriTheme.colors.warning
-    }
-    val description = when {
-        !state.masterSwitchOn -> "Turn on automatic recharge to process matching payments."
-        missing.isNotEmpty() -> "Missing: ${missing.joinToString()}. Finish setup to enable automatic recharge."
-        else -> "Incoming payments from trusted senders are recharged automatically."
+    val description = when (readiness.status) {
+        AutomationReadinessStatus.PAUSED ->
+            "Turn on automatic recharge to process matching payments."
+        AutomationReadinessStatus.ACTION_NEEDED ->
+            "Missing: ${readiness.missing.joinToString { it.label }}. Finish setup to enable automatic recharge."
+        AutomationReadinessStatus.READY ->
+            "Incoming payments from trusted senders are recharged automatically."
     }
 
     CasriCard {

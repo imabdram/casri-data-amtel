@@ -1,19 +1,18 @@
 package com.amtel.autorecharge.presentation.dashboard
 
-import android.Manifest
 import android.app.Application
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.ConnectivityMonitor
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +31,7 @@ class DashboardViewModel @Inject constructor(
     private val amtelSalesEventRepository: AmtelSalesEventRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val settings: SettingsDataStore,
+    private val readinessProvider: AndroidAutomationReadiness,
     connectivityMonitor: ConnectivityMonitor,
     sessionStore: OnlineSessionStore,
     private val customerSyncRepository: CustomerSyncRepository
@@ -43,20 +43,33 @@ class DashboardViewModel @Inject constructor(
 
     init {
         combine(
-            settings.masterSwitch,
             settings.latestEvcBalance,
-            settings.amtelSubscriptionId,
             unknownPaymentRepository.getActiveCount(),
             transactionRepository.getActionNeededCount()
-        ) { master, balance, subscriptionId, unknownCount, actionNeeded ->
+        ) { balance, unknownCount, actionNeeded ->
             _state.value.copy(
-                masterSwitchOn = master,
                 evcBalance = balance,
-                simSelected = subscriptionId >= 0,
                 unknownPaymentsCount = unknownCount,
                 actionNeededCount = actionNeeded
             )
         }.onEach { _state.value = it }.launchIn(viewModelScope)
+
+        combine(
+            settings.masterSwitch,
+            settings.amtelSubscriptionId,
+            settings.amtelSimNotOnDevice,
+            settings.overlayEnabled
+        ) { master, subscriptionId, notOnDevice, overlayEnabled ->
+            ReadinessSettings(master, subscriptionId, notOnDevice, overlayEnabled)
+        }.onEach { snapshot ->
+            _state.value = _state.value.copy(
+                masterSwitchOn = snapshot.masterSwitchOn,
+                subscriptionId = snapshot.subscriptionId,
+                amtelSimNotOnDevice = snapshot.amtelSimNotOnDevice,
+                overlayEnabled = snapshot.overlayEnabled
+            )
+            refreshReadiness()
+        }.launchIn(viewModelScope)
 
         transactionRepository.observeTodayStats(startOfDay())
             .onEach { stats ->
@@ -112,13 +125,17 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
-    /** Re-reads runtime permission state when the app returns to the foreground. */
+    /** Re-reads runtime permission/battery/overlay state when the app returns to the foreground. */
     fun refreshReadiness() {
-        val smsGranted = ContextCompat.checkSelfPermission(
-            application,
-            Manifest.permission.RECEIVE_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-        _state.value = _state.value.copy(smsPermissionGranted = smsGranted)
+        val current = _state.value
+        _state.value = current.copy(
+            readiness = readinessProvider.evaluate(
+                masterSwitchOn = current.masterSwitchOn,
+                subscriptionId = current.subscriptionId,
+                amtelSimNotOnDevice = current.amtelSimNotOnDevice,
+                overlayEnabled = current.overlayEnabled
+            )
+        )
     }
 
     private fun startOfDay(): Long {
@@ -140,11 +157,20 @@ class DashboardViewModel @Inject constructor(
         val failedCount: Int = 0,
         val unknownPaymentsCount: Int = 0,
         val actionNeededCount: Int = 0,
-        val smsPermissionGranted: Boolean = true,
+        val subscriptionId: Int = -1,
+        val amtelSimNotOnDevice: Boolean = false,
+        val overlayEnabled: Boolean = true,
+        val readiness: AutomationReadiness = AutomationReadiness.UNCHECKED,
         val internetAvailable: Boolean = false,
         val accountSignedIn: Boolean = false,
-        val simSelected: Boolean = false,
         val queueLength: Int = 0,
         val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null
+    )
+
+    private data class ReadinessSettings(
+        val masterSwitchOn: Boolean,
+        val subscriptionId: Int,
+        val amtelSimNotOnDevice: Boolean,
+        val overlayEnabled: Boolean
     )
 }

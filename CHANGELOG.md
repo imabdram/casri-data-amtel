@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Dashboard, Settings, and Automation now share one automation-readiness model, so "Ready" is shown only when the master switch is on and SMS access, the Amtel SIM, phone permission, required overlay permission, notifications (Android 13+), and battery optimization are all satisfied. Missing requirements are listed consistently on every screen.
 - Added JVM-testable PIN privacy/dispatch seams and focused unit tests proving manual and SMS recharges never persist or queue the raw PIN, and that queued retries rebuild the USSD code from the current PIN at dispatch time.
 - Fixed the Settings Amtel PIN field race so stale async saves/emissions cannot overwrite rapid edits; PIN validation and encrypted storage remain unchanged. Release builds now fail unless `ONLINE_API_BASE_URL` is exactly the approved production URL (debug builds may leave it blank).
 - Guarded USSD queue startup/recovery so a recovery failure is logged and the FIFO consumer loop still starts (SupervisorJob + CancellationException rethrow).

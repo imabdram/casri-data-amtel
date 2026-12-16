@@ -2,6 +2,7 @@
 
 ## Completed
 
+- [x] Unified automation readiness across Dashboard, Settings, and Automation through one pure evaluator (`AutomationReadiness`) plus an Android runtime provider; Dashboard no longer reports "Ready" when CALL_PHONE, overlay (when enabled), notifications (API 33+), battery optimization, or the Amtel SIM are missing. Added 11 JVM unit tests; UI/device verification remains for the user.
 - [x] Reviewed and verified PIN privacy/dispatch seams with JVM tests (raw PIN never persisted/queued; retries rebuild from current PIN); unit tests and debug/release builds passed, device/instrumentation tests still pending user validation.
 - [x] Project skeleton: Gradle 8.7 wrapper, Kotlin 2.0, Compose, Room, Hilt, DataStore, Kotlinx Serialization
 - [x] `versions.gradle.kts` single source for `versionCode` / `versionName`

@@ -3,7 +3,9 @@ package com.amtel.autorecharge.presentation.automation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,19 +16,36 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AutomationViewModel @Inject constructor(
-    private val settings: SettingsDataStore,
-    private val transactionRepository: TransactionRepository
+    settings: SettingsDataStore,
+    private val readinessProvider: AndroidAutomationReadiness,
+    transactionRepository: TransactionRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AutomationState())
     val state: StateFlow<AutomationState> = _state
 
     init {
-        combine(settings.amtelSubscriptionId, settings.amtelSimNotOnDevice) { subscriptionId, notOnDevice ->
-            subscriptionId to notOnDevice
+        combine(
+            settings.masterSwitch,
+            settings.amtelSubscriptionId,
+            settings.amtelSimNotOnDevice,
+            settings.overlayEnabled
+        ) { master, subscriptionId, notOnDevice, overlayEnabled ->
+            ReadinessSnapshot(master, subscriptionId, notOnDevice, overlayEnabled)
         }
-            .onEach { (subscriptionId, notOnDevice) ->
-                _state.value = _state.value.copy(subscriptionId = subscriptionId, amtelSimNotOnDevice = notOnDevice)
+            .onEach { snapshot ->
+                _state.value = _state.value.copy(
+                    masterSwitchOn = snapshot.masterSwitchOn,
+                    subscriptionId = snapshot.subscriptionId,
+                    amtelSimNotOnDevice = snapshot.amtelSimNotOnDevice,
+                    overlayEnabled = snapshot.overlayEnabled,
+                    readiness = readinessProvider.evaluate(
+                        masterSwitchOn = snapshot.masterSwitchOn,
+                        subscriptionId = snapshot.subscriptionId,
+                        amtelSimNotOnDevice = snapshot.amtelSimNotOnDevice,
+                        overlayEnabled = snapshot.overlayEnabled
+                    )
+                )
             }
             .launchIn(viewModelScope)
 
@@ -42,11 +61,20 @@ class AutomationViewModel @Inject constructor(
     }
 
     data class AutomationState(
+        val masterSwitchOn: Boolean = false,
         val subscriptionId: Int = -1,
         val amtelSimNotOnDevice: Boolean = false,
-        val smsListenerActive: Boolean = true,
+        val overlayEnabled: Boolean = true,
+        val readiness: AutomationReadiness = AutomationReadiness.UNCHECKED,
         val ussdStatus: String = "Idle",
         val lastSuccessfulRecharge: com.amtel.autorecharge.domain.repository.TransactionRepository.LastSuccessfulRecharge? = null,
         val queueLength: Int = 0
+    )
+
+    private data class ReadinessSnapshot(
+        val masterSwitchOn: Boolean,
+        val subscriptionId: Int,
+        val amtelSimNotOnDevice: Boolean,
+        val overlayEnabled: Boolean
     )
 }
