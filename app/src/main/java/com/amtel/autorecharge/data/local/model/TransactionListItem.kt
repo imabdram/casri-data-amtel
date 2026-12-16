@@ -13,5 +13,6 @@ data class TransactionListItem(
     val amount: Double,
     val plan: PlanType,
     val status: TransactionStatus,
-    val timestamp: Long
+    val timestamp: Long,
+    val errorMessage: String? = null
 )

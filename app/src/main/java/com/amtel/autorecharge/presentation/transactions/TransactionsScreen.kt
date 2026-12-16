@@ -67,6 +67,7 @@ import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.StatusBadge
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.components.TransactionRow
+import com.amtel.autorecharge.presentation.components.attention
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import com.amtel.autorecharge.presentation.format.displayWithCode
@@ -187,7 +188,19 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                             val tx = transactions[index] ?: return@items
                             TransactionRow(
                                 transaction = tx,
-                                onClick = { viewModel.selectTransaction(tx.id) }
+                                onClick = { viewModel.selectTransaction(tx.id) },
+                                onRetry = if (tx.attention().canRetry) {
+                                    {
+                                        confirmAction = ConfirmRecharge(
+                                            title = "Retry recharge?",
+                                            message = "Queue ${formatMoney(tx.amount)} for ${tx.rechargeNumber} again?",
+                                            confirmLabel = "Retry",
+                                            onConfirm = { viewModel.retry(tx.id) }
+                                        )
+                                    }
+                                } else {
+                                    null
+                                }
                             )
                         }
                         when (val append = transactions.loadState.append) {
@@ -319,7 +332,8 @@ private fun TransactionEntity.toListItem(): TransactionListItem = TransactionLis
     amount = amount,
     plan = plan,
     status = status,
-    timestamp = timestamp
+    timestamp = timestamp,
+    errorMessage = errorMessage
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

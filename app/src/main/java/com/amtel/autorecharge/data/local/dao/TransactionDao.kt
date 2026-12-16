@@ -21,7 +21,7 @@ interface TransactionDao {
      */
     @Query(
         """
-        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp
+        SELECT id, customerId, customerName, payingNumber, rechargeNumber, amount, plan, status, timestamp, errorMessage
         FROM transactions
         WHERE timestamp >= :fromTimestamp
           AND timestamp <= :toTimestamp
