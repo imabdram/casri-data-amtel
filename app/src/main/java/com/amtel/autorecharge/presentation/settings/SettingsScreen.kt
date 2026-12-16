@@ -294,22 +294,33 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                SimCardSection(
-                    state = state,
-                    menuExpanded = simMenuExpanded,
-                    onMenuExpandedChange = { simMenuExpanded = it },
-                    onSelectSim = viewModel::setSubscriptionId,
-                    onNotOnDeviceChange = viewModel::setAmtelSimNotOnDevice
-                )
-
-                PaymentSmsSimSection(
-                    state = state,
-                    menuExpanded = paymentSimMenuExpanded,
-                    onMenuExpandedChange = { paymentSimMenuExpanded = it },
-                    onSelectSim = viewModel::setPaymentSmsSubscriptionId
-                )
-
-                PinSection(state = state, viewModel = viewModel)
+                SettingsSection(
+                    title = "SIM Card",
+                    icon = Icons.Outlined.SimCard,
+                    subtitle = "Amtel SIM, payment SMS SIM, and Amtel PIN",
+                    initiallyExpanded = false
+                ) {
+                    SimCardContent(
+                        state = state,
+                        menuExpanded = simMenuExpanded,
+                        onMenuExpandedChange = { simMenuExpanded = it },
+                        onSelectSim = viewModel::setSubscriptionId,
+                        onNotOnDeviceChange = viewModel::setAmtelSimNotOnDevice
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    PaymentSmsSimContent(
+                        state = state,
+                        menuExpanded = paymentSimMenuExpanded,
+                        onMenuExpandedChange = { paymentSimMenuExpanded = it },
+                        onSelectSim = viewModel::setPaymentSmsSubscriptionId
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    PinSectionContent(
+                        pin = state.pin,
+                        pinError = state.pinError,
+                        onPinChange = viewModel::setPin
+                    )
+                }
 
                 PermissionsSection(
                     state = state,
@@ -347,7 +358,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SimCardSection(
+private fun SimCardContent(
     state: SettingsViewModel.SettingsState,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
@@ -355,26 +366,11 @@ private fun SimCardSection(
     onNotOnDeviceChange: (Boolean) -> Unit
 ) {
     val selectedSim = state.simList.find { it.id == state.subscriptionId }
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionIcon(Icons.Outlined.SimCard)
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("SIM Card", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Used for automatic USSD recharge operations.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
         ExposedDropdownMenuBox(
             expanded = menuExpanded,
             onExpandedChange = onMenuExpandedChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = CasriSpacing.Compact)
+            modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
                 value = when {
@@ -421,13 +417,10 @@ private fun SimCardSection(
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (selectedSim != null && !state.amtelSimNotOnDevice) CasriTheme.colors.success
-            else CasriTheme.colors.warning,
-            modifier = Modifier.padding(top = CasriSpacing.Tight)
+            else CasriTheme.colors.warning
         )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = CasriSpacing.Compact),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -446,9 +439,9 @@ private fun SimCardSection(
     }
 }
 
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun PaymentSmsSimSection(
+@Composable
+private fun PaymentSmsSimContent(
     state: SettingsViewModel.SettingsState,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
@@ -460,12 +453,7 @@ private fun PaymentSmsSimSection(
         SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this device"
         else -> selected?.label ?: "Select payment SMS SIM"
     }
-    SettingsSection(
-        title = "Payment SMS SIM",
-        icon = Icons.AutoMirrored.Outlined.Message,
-        subtitle = "Choose the SIM that receives Sahal, MyCash, and EVC messages",
-        initiallyExpanded = false
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
         ExposedDropdownMenuBox(
             expanded = menuExpanded,
             onExpandedChange = onMenuExpandedChange,
@@ -504,8 +492,7 @@ private fun PaymentSmsSimSection(
                 else -> "The selected SIM is not currently available."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = CasriSpacing.Tight)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -716,70 +703,51 @@ private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
 }
 
 @Composable
-internal fun PinSection(
-    state: SettingsViewModel.SettingsState,
-    viewModel: SettingsViewModel
-) {
-    PinSectionContent(
-        pin = state.pin,
-        pinError = state.pinError,
-        onPinChange = viewModel::setPin
-    )
-}
-
-@Composable
 internal fun PinSectionContent(
     pin: String,
     pinError: String?,
     onPinChange: (String) -> Unit
 ) {
-    SettingsSection(
-        title = "Amtel PIN",
-        icon = Icons.Outlined.Lock,
-        subtitle = "Used to send silent USSD recharges",
-        initiallyExpanded = false
-    ) {
-        var localPin by remember { mutableStateOf(pin) }
-        var isFocused by remember { mutableStateOf(false) }
-        LaunchedEffect(pin, isFocused) {
-            if (!isFocused) localPin = pin
-        }
-        var pinVisible by remember { mutableStateOf(false) }
-        OutlinedTextField(
-            value = localPin,
-            onValueChange = {
-                localPin = it
-                onPinChange(it)
-            },
-            label = { Text("Amtel PIN") },
-            singleLine = true,
-            isError = pinError != null,
-            visualTransformation = if (pinVisible) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            trailingIcon = {
-                IconButton(onClick = { pinVisible = !pinVisible }) {
-                    Icon(
-                        imageVector = if (pinVisible) {
-                            Icons.Outlined.VisibilityOff
-                        } else {
-                            Icons.Outlined.Visibility
-                        },
-                        contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
-                    )
-                }
-            },
-            supportingText = {
-                Text(pinError ?: "Leave empty to dial USSD without PIN.")
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { isFocused = it.isFocused }
-        )
+    var localPin by remember { mutableStateOf(pin) }
+    var isFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(pin, isFocused) {
+        if (!isFocused) localPin = pin
     }
+    var pinVisible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = localPin,
+        onValueChange = {
+            localPin = it
+            onPinChange(it)
+        },
+        label = { Text("Amtel PIN") },
+        singleLine = true,
+        isError = pinError != null,
+        visualTransformation = if (pinVisible) {
+            VisualTransformation.None
+        } else {
+            PasswordVisualTransformation()
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        trailingIcon = {
+            IconButton(onClick = { pinVisible = !pinVisible }) {
+                Icon(
+                    imageVector = if (pinVisible) {
+                        Icons.Outlined.VisibilityOff
+                    } else {
+                        Icons.Outlined.Visibility
+                    },
+                    contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
+                )
+            }
+        },
+        supportingText = {
+            Text(pinError ?: "Leave empty to dial USSD without PIN.")
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused }
+    )
 }
 
 @Composable
