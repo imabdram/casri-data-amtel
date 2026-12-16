@@ -3,7 +3,7 @@
 #
 #  1. Bumps versionCode/versionName in versions.gradle.kts.
 #  2. Builds and verifies the signed release APK.
-#  3. git add + commit + push (main).
+#  3. git add + commit + push (current branch).
 #  4. Creates a GitHub Release and uploads the APK asset.
 #  5. Installs the release APK on a connected USB device.
 #
@@ -108,9 +108,19 @@ if (($apkContainsDevUrl | Select-Object -First 1).Trim() -eq 'yes') {
 Write-Host "Release APK verified, signed, and contains approved production URL."
 
 # --- 3. git commit + push ------------------------------------------------------
-if (-not $SkipGit) {
+$ReleaseBranch = $null
+if (-not $SkipGit -or -not $SkipUpload) {
     $git = (Get-Command git -ErrorAction SilentlyContinue).Source
     if (-not $git) { throw 'git was not found on PATH.' }
+    Push-Location $ProjectRoot
+    try {
+        $ReleaseBranch = (& $git rev-parse --abbrev-ref HEAD).Trim()
+    } finally { Pop-Location }
+    if ([string]::IsNullOrWhiteSpace($ReleaseBranch) -or $ReleaseBranch -eq 'HEAD') {
+        throw 'Could not detect the current git branch (detached HEAD?). Check out a branch before releasing.'
+    }
+}
+if (-not $SkipGit) {
     Push-Location $ProjectRoot
     try {
         $allowed = @(
@@ -128,9 +138,9 @@ if (-not $SkipGit) {
         $commitMessage = if ($Notes) { "Release $versionName`n`n$Notes" } else { "Release $versionName" }
         & $git commit -m $commitMessage
         if ($LASTEXITCODE -ne 0) { throw "git commit failed with exit code $LASTEXITCODE." }
-        & $git push origin main
+        & $git push origin $ReleaseBranch
         if ($LASTEXITCODE -ne 0) { throw 'git push failed.' }
-        Write-Host "Committed and pushed ($versionName)."
+        Write-Host "Committed and pushed ($versionName) to $ReleaseBranch."
     } finally { Pop-Location }
 }
 
@@ -146,7 +156,7 @@ if (-not $SkipUpload) {
     if ([string]::IsNullOrWhiteSpace($token)) { throw 'No GitHub credential found. Push once (or store a PAT) so git credential manager has a token.' }
 
     $headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'casri-data-amtel' }
-    $body = @{ tag_name = $Tag; name = $Tag; body = if ($Notes) { $Notes } else { "Release $Tag for casri data amtel" }; target_commitish = 'main' } | ConvertTo-Json
+    $body = @{ tag_name = $Tag; name = $Tag; body = if ($Notes) { $Notes } else { "Release $Tag for casri data amtel" }; target_commitish = $ReleaseBranch } | ConvertTo-Json
 
     $existing = try { Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Repository/releases/tags/$Tag" -Headers $headers } catch { $null }
     if ($existing) { throw "Release $Tag already exists on $Repository; bump the version again instead of overwriting." }

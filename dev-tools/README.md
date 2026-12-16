@@ -51,7 +51,19 @@ Do not uninstall just to get past the certificate error without accepting data l
 
 For a two-step release, run `build-release.ps1` first. It bumps the app version and builds/verifies the signed APK without changing Git or publishing anything. Then run `git-release.ps1`; review the listed changes and type `STAGE`, `COMMIT`, and `PUSH` at its prompts. It stages all project changes except `dev-tools/backups` and `dev-tools/test-results`, commits and pushes the current branch, then creates the matching GitHub Release and uploads the APK. Use `-SkipGitHubRelease` if you only want to commit and push source. The script verifies that the APK metadata matches `versions.gradle.kts` and refuses debug-signed APKs.
 
-`release.ps1` remains available as the all-in-one build, commit/push, GitHub publish, and USB install pipeline. It bumps the version before building and installs only when a device is connected; use `-SkipInstall` to omit installation. Its GitHub upload uses the HTTPS credential available through Git Credential Manager. `publish-github-release.ps1` builds and uploads with `gh` (authenticate with `gh auth login`) but neither commits/pushes source nor installs on a device.
+`release.ps1` remains available as the all-in-one build, commit/push, GitHub publish, and USB install pipeline. It bumps the version before building and installs only when a device is connected; use `-SkipInstall` to omit installation. It detects the current Git branch and uses it for both `git push` and the GitHub release target (it fails on a detached HEAD and never force-pushes or defaults to `main`). Its GitHub upload uses the HTTPS credential available through Git Credential Manager. `publish-github-release.ps1` builds and uploads with `gh` (authenticate with `gh auth login`) but neither commits/pushes source nor installs on a device.
+
+Safe workflow for `feature/offline-customer-sync` (do not use `release.ps1` to publish from this branch):
+
+```powershell
+# 1. Bump version and build/verify the signed APK (no Git, no publish)
+.\dev-tools\scripts\build-release.ps1
+
+# 2. Commit, push the current branch, and publish the GitHub Release
+.\dev-tools\scripts\git-release.ps1
+```
+
+`git-release.ps1` pushes the current branch only; it never pushes `main` or force-pushes. `release.ps1` is intended for the mainline all-in-one flow.
 
 To see the detailed device error outside the release pipeline, use:
 
