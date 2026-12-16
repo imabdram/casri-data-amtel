@@ -102,4 +102,39 @@ class UssdFormatterTest {
             )
         )
     }
+
+    @Test
+    fun `buildMaskedForStorage never embeds the actual pin`() {
+        assertEquals(
+            "*918*717277574*2*5*PIN#",
+            UssdFormatter.buildMaskedForStorage(
+                PlanType.BULAAL,
+                "717277574",
+                2.5,
+                hasPin = true
+            )
+        )
+        assertEquals(
+            "*918*717277574*1#",
+            UssdFormatter.buildMaskedForStorage(
+                PlanType.BULAAL,
+                "717277574",
+                1.0,
+                hasPin = false
+            )
+        )
+    }
+
+    @Test
+    fun `maskForDisplay preserves an already masked stored pin`() {
+        assertEquals(
+            "*918*717277574*2*5*PIN#",
+            UssdFormatter.maskForDisplay(
+                PlanType.BULAAL,
+                "717277574",
+                2.5,
+                "*918*717277574*2*5*PIN#"
+            )
+        )
+    }
 }

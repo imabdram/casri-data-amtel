@@ -55,7 +55,7 @@ Room remains the offline source of truth. A future Neon/PostgreSQL service may s
 Transaction history uses Room projections and Paging 3 rather than loading full transaction entities or raw SMS text into memory. Full entities remain available for validation, duplicate protection, retry, confirmation, and audit actions. Performance changes require before/after measurements on the same physical device.
 ## Decision 17: Primary navigation keeps Customers visible
 
-The primary bottom navigation is Dashboard, Customers, Transactions, and Settings. Automation is not a bottom-navigation destination; its recharge behavior remains owned by the background service and existing dashboard/settings controls. Customers and Unknown Payments remain available through dashboard actions where appropriate.
+The primary bottom navigation is Dashboard, Unknown, Customers, Transactions, and Settings. Automation is not a bottom-navigation destination; its recharge behavior remains owned by the background service and existing dashboard/settings controls.
 
 ## Decision 18: User-triggered GitHub updates
 
@@ -73,7 +73,7 @@ Every public release intended as an in-place update must use the same release si
 
 Room remains the source of truth. Every customer mutation writes a versioned outbox event in the same Room transaction; the v6-to-v7 migration gives existing customers stable UUIDs and queues one initial upsert each. Server events are account-scoped and device-authenticated; sync payloads contain only the customer allowlist, and sync never invokes recharge or USSD logic. Device enrollment retains the existing four ready/not-ready capability flags for Amtel sending and payment-SMS roles; it does not transmit SIM subscription IDs.
 
-When a remote event is older than the local row, it is ignored. If a local event is still pending and a newer remote version arrives, the local data is preserved and rebased to `max(localVersion, remoteVersion) + 1`, then queued again; this favored unsynced local edits over silent data loss. **Change agreed 2026-12-15 (Decision 23): customer conflicts use latest-edit-wins via `updatedAt`, with `entityVersion` or server sequence as tie-break; this supersedes the local-wins behavior above and is pending implementation.** Remote events and their cursor are applied in one Room transaction. Deletes are tombstones.
+When a remote event is older than the local row, it is ignored. If a local event is still pending and a newer remote version arrives, the local data is preserved and rebased to `max(localVersion, remoteVersion) + 1`, then queued again; this favored unsynced local edits over silent data loss. **Change agreed 2026-12-15 (Decision 23): customer conflicts use latest-edit-wins via `updatedAt`, with `entityVersion` or server sequence as tie-break; this supersedes the local-wins behavior above. Implemented in `CustomerSyncRoomApplier` with tests covering latest-edit-wins and pending-edit rebasing.** Remote events and their cursor are applied in one Room transaction. Deletes are tombstones.
 
 Signing out retains local data. Switching to a different account requires confirmation; confirmation clears the previous account's customers, transactions, unknown payments, ignored numbers, external recharge records, Amtel sales events, and sync outbox before activating the new account, while keeping device settings and bundle configuration local. Switching is blocked until queued/sending USSD work and transactions awaiting confirmation have finished. Backups preserve stable customer sync UUIDs and versions; restoring a previously unseen customer creates one current-state outbox event, while repeated restores skip existing rows and do not add more events.
 
@@ -85,7 +85,7 @@ Customer background sync uses unique WorkManager work constrained to a connected
 
 ## Decision 23: Safety, privacy, and latest-edit synchronization fixes (agreed 2026-12-15)
 
-- Transaction details must never display a raw PIN; stored USSD codes are masked for display and the Amtel PIN is encrypted at rest. Raw SMS bodies in transactions and unknown payments are cleared after 30 days while the transaction/payment facts remain.
+- Transaction details must never display a raw PIN; stored transaction USSD codes keep only a masked `PIN` placeholder and the Amtel PIN setting is encrypted at rest. The exact USSD code is rebuilt at dispatch from the current PIN. Raw SMS bodies in transactions and unknown payments are cleared after 30 days while the transaction/payment facts remain.
 - USSD sending requires a valid selected Amtel SIM and the master switch on. The explicit “Amtel SIM is not on this device” role and an unselected SIM both block sending; the queue must never fall back to the phone’s default SIM.
 - The SMS receiver remains continuously available; USSD callbacks must time out, and SENDING/SENT work and confirmation timeouts must recover after process restart.
 - Duplicate-payment detection is atomic at the database level, and the fingerprint must not collapse distinct payments when the SMS has no timestamp.

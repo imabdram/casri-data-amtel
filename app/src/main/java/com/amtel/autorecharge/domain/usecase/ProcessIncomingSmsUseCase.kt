@@ -106,8 +106,13 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         if (!customer.isEnabled) return
 
         val isValidAmount = bundleRepository.isValidAmount(customer.plan, payment.amount)
-        val pin = settings.amtelPin.first()
-        val ussdCode = UssdFormatter.buildUssd(customer.plan, customer.rechargeNumber, payment.amount, pin)
+        val hasPin = settings.amtelPin.first().isNotBlank()
+        val ussdCode = UssdFormatter.buildMaskedForStorage(
+            customer.plan,
+            customer.rechargeNumber,
+            payment.amount,
+            hasPin
+        )
         val reviewWindowMs = settings.externalReviewWindowMs.first().toLong()
         val recentExactExternalRecharge = externalRechargeRepository.findRecent(
             rechargeNumber = customer.rechargeNumber,

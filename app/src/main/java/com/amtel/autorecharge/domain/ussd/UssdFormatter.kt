@@ -30,6 +30,13 @@ object UssdFormatter {
         return if (pin.isNotBlank()) "$base*$pin#" else "$base#"
     }
 
+    fun buildMaskedForStorage(
+        plan: PlanType,
+        rechargeNumber: String,
+        amount: Double,
+        hasPin: Boolean
+    ): String = buildUssd(plan, rechargeNumber, amount, if (hasPin) "PIN" else "")
+
     fun maskForDisplay(
         plan: PlanType,
         rechargeNumber: String,

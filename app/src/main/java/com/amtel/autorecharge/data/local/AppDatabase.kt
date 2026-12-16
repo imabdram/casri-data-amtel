@@ -25,6 +25,8 @@ import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import org.json.JSONObject
 import java.util.UUID
 
@@ -41,7 +43,7 @@ import java.util.UUID
         CustomerSyncStateEntity::class,
         PaymentFingerprintClaimEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -277,6 +279,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val updates = mutableListOf<Pair<Long, String>>()
+                db.query(
+                    "SELECT id, plan, rechargeNumber, amount, ussdCode FROM transactions"
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        val plan = runCatching { PlanType.valueOf(cursor.getString(1)) }.getOrNull()
+                            ?: continue
+                        val masked = UssdFormatter.maskForDisplay(
+                            plan,
+                            cursor.getString(2),
+                            cursor.getDouble(3),
+                            cursor.getString(4)
+                        )
+                        if (masked != cursor.getString(4)) updates.add(id to masked)
+                    }
+                }
+                updates.forEach { (id, masked) ->
+                    db.execSQL(
+                        "UPDATE transactions SET ussdCode = ? WHERE id = ?",
+                        arrayOf(masked, id)
+                    )
+                }
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -285,7 +315,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
-            MIGRATION_8_9
+            MIGRATION_8_9,
+            MIGRATION_9_10
         )
     }
 }

@@ -138,6 +138,10 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.markSent(id, sentAt)
     }
 
+    override suspend fun updateUssdCode(id: Long, ussdCode: String) = withContext(Dispatchers.IO) {
+        transactionDao.updateUssdCode(id, ussdCode)
+    }
+
     override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean =
         withContext(Dispatchers.IO) {
             transactionDao.failIfAwaitingConfirmationTimedOut(id, sentAt) > 0

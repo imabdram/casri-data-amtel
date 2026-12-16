@@ -216,6 +216,9 @@ interface TransactionDao {
     )
     suspend fun markSent(id: Long, sentAt: Long)
 
+    @Query("UPDATE transactions SET ussdCode = :ussdCode WHERE id = :id")
+    suspend fun updateUssdCode(id: Long, ussdCode: String)
+
     @Query(
         """
         UPDATE transactions

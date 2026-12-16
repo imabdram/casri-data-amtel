@@ -28,10 +28,11 @@ On Windows, run the bootstrap script with a process-only execution policy overri
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-.\dev-tools\scripts\bootstrap-neon-admin.ps1
+# Production first administrator:
+.\dev-tools\scripts\bootstrap-neon-admin.ps1 -Branch production -AdminOrigin "https://admin-web-two-flax.vercel.app"
 ```
 
-This override ends when the PowerShell window closes; it does not change the saved machine or user policy. The script prompts locally for the owner-chosen initial password without echoing it, creates the Better Auth identity, disables public sign-up, grants the admin role, and sets `password_change_required`. The admin must change that initial password on first sign-in. Admin-created operators also receive an admin-set initial password and must change it before their account can access APIs or register a phone. Better Auth hashes/stores credentials in Neon Auth; app-owned tables store only the change-required flag. Email verification and password setup/reset emails are disabled.
+This override ends when the PowerShell window closes; it does not change the saved machine or user policy. The script defaults to the development branch; always pass the intended branch and the matching trusted origin (`AdminOrigin` is required and old Preview URLs are not used). It prompts locally for the owner-chosen initial password without echoing it, creates the Better Auth identity, disables public sign-up, grants the admin role, and sets `password_change_required`. The admin must change that initial password on first sign-in. Admin-created operators also receive an admin-set initial password and must change it before their account can access APIs or register a phone. Better Auth hashes/stores credentials in Neon Auth; app-owned tables store only the change-required flag. Email verification and password setup/reset emails are disabled.
 
 ## Operator creation
 

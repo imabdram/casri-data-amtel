@@ -174,4 +174,44 @@ class MigrationTest {
         }
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion9To10AndMasksStoredUssdPins() {
+        helper.createDatabase(TEST_DB, 9).apply {
+            execSQL(
+                """
+                INSERT INTO transactions
+                    (uniqueKey, provider, customerName, payingNumber, rechargeNumber, amount, plan,
+                     ussdCode, status, rawSms, timestamp, receivedAt, fingerprint)
+                VALUES
+                    ('legacy-pin', 'MANUAL', 'Test', '710000001', '710000002', 2.5, 'BULAAL',
+                     '*918*710000002*2*5*1234#', 'FAILED', '', 1000, 1000, ''),
+                    ('legacy-no-pin', 'MANUAL', 'Test', '710000003', '710000004', 1.0, 'TANAAD_ZONE_2',
+                     '*970*710000004*1#', 'FAILED', '', 2000, 2000, '')
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            10,
+            true,
+            AppDatabase.MIGRATION_9_10
+        )
+        migrated.query(
+            "SELECT ussdCode FROM transactions WHERE uniqueKey = 'legacy-pin'"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("*918*710000002*2*5*PIN#", cursor.getString(0))
+        }
+        migrated.query(
+            "SELECT ussdCode FROM transactions WHERE uniqueKey = 'legacy-no-pin'"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("*970*710000004*1#", cursor.getString(0))
+        }
+        migrated.close()
+    }
 }

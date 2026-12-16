@@ -37,6 +37,7 @@
 - [x] Declared network-state access required by the Dashboard's connectivity status monitor to avoid launch-time permission failure.
 - [x] Fixed nullable transaction-reference handling in `AmtelConfirmParser` so all confirmation types require a valid reference.
 - [x] Audited app documentation against implemented logic; documented signing-certificate mismatch behavior, release pipeline ordering, and uninstall data-loss implications.
+- [x] Final audit: transaction USSD codes now store only a PIN placeholder, the exact code is rebuilt at dispatch using the current PIN, Room migration 9→10 masks legacy PIN-bearing rows, and PIN changes save immediately. Added formatter and migration coverage and refreshed architecture/database/decision docs.
 
 ## In Progress
 
@@ -51,6 +52,7 @@
 
 ## Pending
 
+- [ ] Generate `app/schemas/com.amtel.autorecharge.data.local.AppDatabase/8.json` from a temporary version-8 state: start from commit `f59cdd2`, set `AppDatabase` to version 8, omit `PaymentFingerprintClaimEntity` and its DAO/use-case references, run `gradlew :app:kspDebugKotlin`, then copy the generated `8.json` into `app/schemas`. Version 8 was never committed separately; the 7→8 and 8→9 migration tests currently need this file.
 - [ ] Visually review the new red/crimson theme across light/dark screens and recharge overlay.
 - [ ] Verify on the Samsung A17 that the Add Customer Save/Cancel bar remains visible with the keyboard open; the action bars now apply navigation/tappable insets and the dialog resizes for the IME, but no A17 check has been made.
 - [ ] Update and run Add Customer instrumentation coverage for explicit plan selection and strict payer/Amtel number formats. Latest connected run (2026-12-14) had four AddCustomerFormTest failures; the latest edits have only had a debug build, not test coverage.
@@ -89,7 +91,7 @@
 - [x] Phase 1 development foundation: verified the Neon project/region, rotated credentials, enabled Managed Better Auth on a separate development branch, and applied versioned app schema migrations 0001 and 0002. Production branch was left unchanged.
 - [x] Phase 2 local implementation foundation: created the protected Next.js `admin-web/` app, username/email login resolver, admin-set initial passwords with forced first-login changes, protected account APIs, and customer sync API.
 - [x] Phase 2 Git connection: created the `sales-qardho/admin-web` Vercel project, set its Git root directory to `admin-web/`, and connected `imabdram/casri-data-amtel` (`main`) for push-triggered deployments.
-- [x] Phase 2 Preview: deployed the forced first-login password change flow to https://admin-nohx1tduz-sales-qardho.vercel.app using Neon development credentials only; Vercel build is Ready and `/api/health` returned `ok`.
+- [x] Phase 2 Preview: deployed the forced first-login password change flow to a Vercel Preview using Neon development credentials only; Vercel build is Ready and `/api/health` returned `ok`.
 - [x] Phase 2 Production: production Neon migrations (0001-0003) are applied, production Vercel environment/auth configuration is in place, the production admin was bootstrapped, and the site is live at https://admin-web-two-flax.vercel.app.
 - [x] Phase 3 Android customer sync implementation: Room v7 migration/backfill, atomic customer outbox, authenticated upload/pull, cursor-safe apply, version conflicts/tombstones, account switching (confirmed switch clears all local business records; queued, sending, or awaiting-confirmation recharge work blocks switching), backup fields, sync status, and shared pull-to-refresh are implemented. Added Android and server tests; Android unit tests, debug APK assembly, and Android test APK compilation pass.
 - [ ] Run Android instrumentation tests when an authorized device is available; none was connected during this task. Server contract tests (6/6) and the admin-web TypeScript check were reported passing.

@@ -24,12 +24,14 @@ Without PIN: `*<prefix>*<rechargeNumber>*<formattedAmount>#`
 
 Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
 
+The exact string is assembled at dispatch using the current Amtel PIN. Stored transaction records keep only a PIN-masked template such as `*918*717277574*2*5*PIN#` (or the no-PIN form), so the PIN is not persisted in transaction rows.
+
 ## Execution Workflow
 
 Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled “Amtel SIM is not on this device” flag. A missing selection and an explicitly unavailable SIM are separate Settings states, but both prevent any USSD/phone call; queued requests are marked failed with a reason instead of falling through to Android's default SIM.
 
 1. `ProcessIncomingSmsUseCase` inserts a `QUEUED` transaction and enqueues `RechargeRequest`.
-2. `UssdQueueManager` consumes from a FIFO `Channel`.
+2. `UssdQueueManager` consumes from a FIFO `Channel`, reads the current PIN, rebuilds the exact USSD code, and updates the transaction's stored code to its PIN-masked form.
 3. If enabled (default), before dialing `RechargeOverlayService` shows customer name, Amtel recharge number, amount, and PIN-masked USSD code with a 5-second countdown. Cancel changes the transaction to `DISMISSED`. If the overlay is enabled but permission is missing, the request fails; disabling the overlay avoids that permission requirement.
 4. If PIN is set:
    - `TelephonyManager.createForSubscriptionId(amtelSubId).sendUssdRequest(ussdCode, callback, handler)`

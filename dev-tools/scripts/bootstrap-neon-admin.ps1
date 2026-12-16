@@ -1,7 +1,8 @@
 param(
     [string]$ProjectId = "purple-block-45921644",
     [string]$Branch = "development",
-    [string]$AdminOrigin = "https://admin-nohx1tduz-sales-qardho.vercel.app"
+    [Parameter(Mandatory = $true)]
+    [string]$AdminOrigin
 )
 
 $ErrorActionPreference = "Stop"

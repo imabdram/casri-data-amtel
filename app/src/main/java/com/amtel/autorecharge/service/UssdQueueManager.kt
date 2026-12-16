@@ -120,12 +120,19 @@ class UssdQueueManager @Inject constructor(
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
         val overlayEnabled = settings.overlayEnabled.first()
+        val ussdCode = UssdFormatter.buildUssd(
+            request.plan,
+            request.rechargeNumber,
+            request.amount,
+            pin
+        )
         val displayUssdCode = UssdFormatter.maskForDisplay(
             request.plan,
             request.rechargeNumber,
             request.amount,
-            request.ussdCode
+            ussdCode
         )
+        transactionRepository.updateUssdCode(request.transactionId, displayUssdCode)
 
         if (overlayEnabled && showOverlayAndAwaitCancel(request, displayUssdCode, OVERLAY_COUNTDOWN_MS)) {
             transactionRepository.updateStatus(
@@ -150,9 +157,9 @@ class UssdQueueManager @Inject constructor(
         }
 
         val result = if (pin.isNotBlank()) {
-            executeSilentUssd(request.ussdCode, currentSubscriptionId)
+            executeSilentUssd(ussdCode, currentSubscriptionId)
         } else {
-            executeInteractiveUssd(request.ussdCode, currentSubscriptionId)
+            executeInteractiveUssd(ussdCode, currentSubscriptionId)
         }
 
         if (result.isSuccess) {

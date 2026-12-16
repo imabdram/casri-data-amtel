@@ -53,7 +53,7 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 6. Versioned releases (`versionCode` / `versionName` in `versions.gradle.kts`).
 7. Room schema export and explicit migrations.
 8. ProGuard/R8 enabled for release builds.
-9. Safety/privacy: the Amtel PIN is never displayed in transaction details, notifications, or logs and is encrypted at rest; raw SMS bodies older than 30 days are cleared locally while structured records remain; USSD requires a valid selected Amtel SIM and master switch on, and has timeout/recovery behavior.
+9. Safety/privacy: the Amtel PIN is never displayed in transaction details, notifications, or logs and is encrypted at rest; stored transaction USSD codes use only a `PIN` placeholder and the exact code is rebuilt at dispatch; raw SMS bodies older than 30 days are cleared locally while structured records remain; USSD requires a valid selected Amtel SIM and master switch on, and has timeout/recovery behavior.
 
 ## Online Requirements (partially implemented)
 
@@ -75,4 +75,4 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`
 - `SYSTEM_ALERT_WINDOW`
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (user-facing background reliability setting)
-- `INTERNET` (optional user-triggered GitHub release check only; core workflows remain offline)
+- `INTERNET` (optional user-triggered GitHub release check and account/customer synchronization; core workflows remain offline)

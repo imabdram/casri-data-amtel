@@ -18,8 +18,13 @@ class ExecuteRechargeUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(customer: CustomerEntity, amount: Double): Long {
-        val pin = settings.amtelPin.first()
-        val ussdCode = UssdFormatter.buildUssd(customer.plan, customer.rechargeNumber, amount, pin)
+        val hasPin = settings.amtelPin.first().isNotBlank()
+        val ussdCode = UssdFormatter.buildMaskedForStorage(
+            customer.plan,
+            customer.rechargeNumber,
+            amount,
+            hasPin
+        )
 
         val transaction = TransactionEntity(
             uniqueKey = "MANUAL_${customer.rechargeNumber}_${amount}_${System.currentTimeMillis()}",

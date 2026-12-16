@@ -1,6 +1,6 @@
 # Database
 
-Room database version **9**, schema exported to `app/schemas`.
+Room database version **10**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -68,7 +68,7 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | rechargeNumber | String | Amtel number |
 | amount | Double | Payment amount |
 | plan | PlanType | Plan used |
-| ussdCode | String | Exact USSD string dialed |
+| ussdCode | String | PIN-masked USSD template; the exact code is rebuilt at dispatch from the current PIN |
 | status | TransactionStatus | QUEUED, SENDING, SENT, CONFIRMED, FAILED, INVALID_AMOUNT, MANUAL_REVIEW, DISMISSED |
 | amtelConfirmationRef | String? | From 913 SMS |
 | errorMessage | String? | Failure reason |
@@ -143,7 +143,7 @@ Unmatched 913 confirmations are recorded here. A later matching payment within t
 
 Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
 
-Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
 The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. New sync requests contain customer records only; transactions, payments, raw SMS, and USSD queue state are not synchronized.
 
@@ -158,7 +158,7 @@ Transaction history uses a lightweight projection and Paging 3; raw SMS text is 
 ## Local retention and secret handling (agreed 2026-12-15; raw-SMS cleanup implemented)
 
 - Raw SMS bodies in `transactions` and `unknown_payments` are cleared after 30 days while the structured payment/transaction rows remain. `RawSmsCleanupScheduler` enqueues a unique one-time `RawSmsCleanupWorker` run at app start and unique periodic work every 24 hours; the worker clears both tables in one Room transaction and leaves rows and structured fields untouched.
-- The Amtel PIN is stored encrypted at rest and must never be rendered in transaction details or notifications; stored USSD codes are masked for display.
+- The Amtel PIN setting is stored encrypted at rest with Android Keystore AES-GCM. Transaction USSD codes store a literal `PIN` placeholder when a PIN is used; the exact USSD code is rebuilt at dispatch from the current PIN. The PIN is never rendered in transaction details or notifications.
 - The Amtel “not on this device” state is a separate DataStore role from unselected; no new Room schema is required for it.
 
 ## Type Converters

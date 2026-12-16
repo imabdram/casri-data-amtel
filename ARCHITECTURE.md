@@ -16,7 +16,7 @@ Android receivers and services → domain use cases / USSD queue
 
 - **Presentation:** Compose screens and ViewModels expose `StateFlow`; transaction history is paged from Room using a projection that omits raw SMS and USSD payloads.
 - **Domain:** models, SMS parsers, phone and USSD formatting, and incoming/manual recharge use cases.
-- **Data:** Room v7 entities/DAOs, explicit schema migrations, DataStore settings, repositories, versioned JSON backup, and the optional GitHub release checker.
+- **Data:** Room v10 entities/DAOs, explicit schema migrations, DataStore settings, repositories, versioned JSON backup, and the optional GitHub release checker.
 - **Android services:** `SmsBroadcastReceiver`, `BootReceiver`, `AutoRechargeForegroundService`, `UssdQueueManager`, and `RechargeOverlayService`.
 - **Dependency injection:** Hilt modules in `di/` provide the database, repositories, and parser registry.
 
@@ -40,9 +40,9 @@ ViewModels combine Room flows and DataStore settings into screen state. Customer
 
 ### Customer sync
 
-Room remains authoritative and works offline. Customer create/update/delete operations write the customer row and a versioned outbox event atomically. The authenticated sync repository uploads at most 100 events per request, then applies pulled events and advances the account/device cursor in one Room transaction. Retries reuse persisted event IDs; deletes are tombstones. Current code rebases unsynced local edits; Decision 23 changes this to latest-edit-wins using `updatedAt` plus version/sequence tie-break and is pending implementation. Sync is customer-only and is never connected to the recharge or USSD queue.
+Room remains authoritative and works offline. Customer create/update/delete operations write the customer row and a versioned outbox event atomically. The authenticated sync repository uploads at most 100 events per request, then applies pulled events and advances the account/device cursor in one Room transaction. Retries reuse persisted event IDs; deletes are tombstones. Customer conflicts use latest-edit-wins via `updatedAt`, with `entityVersion` or server-sequence tie-break. Sync is customer-only and is never connected to the recharge or USSD queue.
 
-Decision 23 safety fixes (pending implementation): never display a raw PIN; encrypt the Amtel PIN at rest; clear raw SMS bodies after 30 days; block USSD unless a valid Amtel SIM is selected and the master switch is on; add USSD callback timeout and durable recovery; make duplicate-payment protection atomic; and use `MIGRATION_6_7` in the shared migration list.
+Decision 23 safety fixes are implemented: the PIN is encrypted at rest and masked in stored transaction USSD codes; raw SMS bodies are cleared after 30 days; USSD requires a valid selected Amtel SIM and the master switch; callbacks time out and work recovers after process death; duplicate-payment protection is atomic through `payment_fingerprint_claims`; and `MIGRATION_6_7` is part of the shared migration list. The exact USSD code is rebuilt at dispatch from the current PIN.
 
 Dashboard, Customers, and Transactions use the same incremental sync repository for pull-to-refresh. Search, filters, and stable list keys remain owned by their screens. Signing out preserves local data; switching accounts requires confirmation before clearing the previous account's customers, transactions, payment review data, and outbox. Account switching waits until queued/sending USSD work and transactions awaiting confirmation have finished, and does not change SIM or bundle settings.
 

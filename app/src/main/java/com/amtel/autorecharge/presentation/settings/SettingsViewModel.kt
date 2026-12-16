@@ -146,9 +146,10 @@ class SettingsViewModel @Inject constructor(
     fun setPin(pin: String) {
         val error = AmtelPinRules.validationError(pin)
         pendingWrites["pin"]?.cancel()
+        pendingWrites.remove("pin")
         _state.value = _state.value.copy(pinError = error)
         if (error != null) return
-        scheduleWrite("pin") { settings.setAmtelPin(pin) }
+        viewModelScope.launch { settings.setAmtelPin(pin) }
     }
 
     fun setSubscriptionId(id: Int) {
