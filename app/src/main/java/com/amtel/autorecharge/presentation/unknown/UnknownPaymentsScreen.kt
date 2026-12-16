@@ -1,16 +1,20 @@
 package com.amtel.autorecharge.presentation.unknown
 
-import com.amtel.autorecharge.presentation.customers.AddEditCustomerForm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -27,21 +31,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
-import com.amtel.autorecharge.presentation.components.CasriBanner
-import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
-import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.presentation.customers.AddEditCustomerForm
+import com.amtel.autorecharge.presentation.format.RelativeDayGroup
 import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.formatRelativeTime
+import com.amtel.autorecharge.presentation.format.relativeDayGroup
+import com.amtel.autorecharge.presentation.format.startOfDay
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
-import java.util.Calendar
+
+internal enum class UnknownPaymentFilter {
+    TODAY,
+    ALL
+}
 
 @Composable
 fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
@@ -49,6 +61,10 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var selectedPayment by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
     var ignoreCandidate by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
+    // Single source of truth for the Today/All filter, shared by the header and the list.
+    var selectedFilter by remember { mutableStateOf(UnknownPaymentFilter.TODAY) }
+    val now = remember { System.currentTimeMillis() }
+    val todayCount = state.payments.count { it.timestamp >= startOfDay(now) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -62,15 +78,18 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
         ) {
             CasriScreenHeader(
                 title = "Unknown payments",
-                subtitle = if (state.payments.isEmpty()) {
-                    "Nothing needs attention"
-                } else {
-                    "${state.payments.size} payment(s) not matched to a customer"
-                }
+                subtitle = unknownPaymentsSubtitle(
+                    allCount = state.payments.size,
+                    todayCount = todayCount,
+                    filter = selectedFilter
+                )
             )
 
             UnknownPaymentsList(
                 payments = state.payments,
+                selectedFilter = selectedFilter,
+                onFilterChange = { selectedFilter = it },
+                now = now,
                 onAddCustomer = { selectedPayment = it },
                 onDismiss = viewModel::dismiss,
                 onIgnore = { ignoreCandidate = it }
@@ -119,27 +138,33 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     }
 
     ignoreCandidate?.let { payment ->
-        AlertDialog(
-            onDismissRequest = { ignoreCandidate = null },
-            title = { Text("Ignore this number?") },
-            text = {
-                Text(
-                    "Payments from ${payment.payingNumber} will be ignored and no longer matched to " +
-                        "a customer. You can undo this later in Customers → Ignored."
-                )
+        IgnoreNumberDialog(
+            payment = payment,
+            onConfirm = {
+                viewModel.ignore(payment)
+                ignoreCandidate = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.ignore(payment)
-                        ignoreCandidate = null
-                    }
-                ) { Text("Ignore", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { ignoreCandidate = null }) { Text("Cancel") }
-            }
+            onDismiss = { ignoreCandidate = null }
         )
+    }
+}
+
+/** Header subtitle for the currently selected filter. */
+internal fun unknownPaymentsSubtitle(
+    allCount: Int,
+    todayCount: Int,
+    filter: UnknownPaymentFilter
+): String {
+    if (allCount == 0) return "Nothing needs attention"
+    val count = if (filter == UnknownPaymentFilter.TODAY) todayCount else allCount
+    if (filter == UnknownPaymentFilter.TODAY && count == 0) {
+        return "No payments need review today"
+    }
+    val suffix = if (filter == UnknownPaymentFilter.TODAY) " today" else ""
+    return if (count == 1) {
+        "1 payment needs review$suffix"
+    } else {
+        "$count payments need review$suffix"
     }
 }
 
@@ -148,46 +173,46 @@ internal fun UnknownPaymentsList(
     payments: List<UnknownPaymentEntity>,
     onAddCustomer: (UnknownPaymentEntity) -> Unit,
     onDismiss: (UnknownPaymentEntity) -> Unit,
-    onIgnore: (UnknownPaymentEntity) -> Unit
+    onIgnore: (UnknownPaymentEntity) -> Unit,
+    selectedFilter: UnknownPaymentFilter = UnknownPaymentFilter.TODAY,
+    onFilterChange: (UnknownPaymentFilter) -> Unit = {},
+    now: Long = System.currentTimeMillis()
 ) {
-    var selectedFilter by remember { mutableStateOf(UnknownPaymentFilter.TODAY) }
-    val visiblePayments = remember(payments, selectedFilter) {
-        when (selectedFilter) {
-            UnknownPaymentFilter.TODAY -> {
-                val startOfDay = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                payments.filter { it.timestamp >= startOfDay }
-            }
-            UnknownPaymentFilter.ALL -> payments
-        }
+    val startOfToday = startOfDay(now)
+    val todayPayments = payments.filter { it.timestamp >= startOfToday }
+    val visiblePayments = when (selectedFilter) {
+        UnknownPaymentFilter.TODAY -> todayPayments
+        UnknownPaymentFilter.ALL -> payments
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CasriSegmentedControl(
             options = listOf(
-                CasriSegment(UnknownPaymentFilter.TODAY, "Today"),
-                CasriSegment(UnknownPaymentFilter.ALL, "All")
+                CasriSegment(UnknownPaymentFilter.TODAY, "Today (${todayPayments.size})"),
+                CasriSegment(UnknownPaymentFilter.ALL, "All (${payments.size})")
             ),
             selected = selectedFilter,
-            onSelect = { selectedFilter = it },
+            onSelect = onFilterChange,
             modifier = Modifier.padding(horizontal = CasriSpacing.Section)
         )
 
         if (visiblePayments.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CasriEmptyState(
-                    icon = Icons.Default.Warning,
-                    title = if (payments.isEmpty()) "No unknown payments" else "No payments today",
-                    description = if (payments.isEmpty()) {
-                        "Payments that cannot be matched to a customer appear here."
-                    } else {
-                        "Switch to All to see older unknown payments."
-                    }
-                )
+                if (payments.isEmpty()) {
+                    CasriEmptyState(
+                        icon = Icons.Default.Warning,
+                        title = "No unknown payments",
+                        description = "Payments that cannot be matched to a customer appear here."
+                    )
+                } else {
+                    CasriEmptyState(
+                        icon = Icons.Default.Warning,
+                        title = "No payments today",
+                        description = "Older unknown payments are waiting in All.",
+                        actionLabel = "Show all",
+                        onAction = { onFilterChange(UnknownPaymentFilter.ALL) }
+                    )
+                }
             }
         } else {
             LazyColumn(
@@ -200,57 +225,111 @@ internal fun UnknownPaymentsList(
                 ),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                items(visiblePayments, key = { it.id }) { payment ->
-                    UnknownPaymentCard(
-                        payment = payment,
-                        onAddCustomer = { onAddCustomer(payment) },
-                        onDismiss = { onDismiss(payment) },
-                        onIgnore = { onIgnore(payment) }
-                    )
+                if (selectedFilter == UnknownPaymentFilter.ALL) {
+                    RelativeDayGroup.entries.forEach { group ->
+                        val grouped = visiblePayments.filter {
+                            relativeDayGroup(it.timestamp, now) == group
+                        }
+                        if (grouped.isNotEmpty()) {
+                            item(key = "group_${group.name}") {
+                                Text(
+                                    text = group.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
+                                        top = CasriSpacing.Micro,
+                                        bottom = CasriSpacing.Micro
+                                    )
+                                )
+                            }
+                            items(grouped, key = { it.id }) { payment ->
+                                UnknownPaymentCard(
+                                    payment = payment,
+                                    now = now,
+                                    onAddCustomer = { onAddCustomer(payment) },
+                                    onDismiss = { onDismiss(payment) },
+                                    onIgnore = { onIgnore(payment) }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(visiblePayments, key = { it.id }) { payment ->
+                        UnknownPaymentCard(
+                            payment = payment,
+                            now = now,
+                            onAddCustomer = { onAddCustomer(payment) },
+                            onDismiss = { onDismiss(payment) },
+                            onIgnore = { onIgnore(payment) }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private enum class UnknownPaymentFilter {
-    TODAY,
-    ALL
+@Composable
+internal fun IgnoreNumberDialog(
+    payment: UnknownPaymentEntity,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ignore future payments from this number?") },
+        text = {
+            Text(
+                "Payments from ${payment.payingNumber} will no longer appear for review. " +
+                    "You can undo this later in Customers → Ignored."
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Ignore number", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnknownPaymentCard(
     payment: UnknownPaymentEntity,
+    now: Long,
     onAddCustomer: () -> Unit,
     onDismiss: () -> Unit,
     onIgnore: () -> Unit
 ) {
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = payment.senderName,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = payment.payingNumber,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+    CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = payment.senderName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(CasriSpacing.Compact))
             Text(
                 text = formatMoney(payment.amount),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End
             )
         }
         Text(
-            text = "Received ${formatDateTime(payment.timestamp)}",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = CasriSpacing.Tight)
+            text = "Payment number ${payment.payingNumber}",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = CasriSpacing.Micro)
+        )
+        Text(
+            text = formatRelativeTime(payment.timestamp, now),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         CasriPrimaryButton(
             text = "Add customer",
@@ -259,13 +338,23 @@ private fun UnknownPaymentCard(
                 .fillMaxWidth()
                 .padding(top = CasriSpacing.Tight)
         )
-        Row(
+        FlowRow(
             modifier = Modifier.padding(top = CasriSpacing.Micro),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            TextButton(onClick = onIgnore) { Text("Ignore number") }
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("Dismiss this payment") }
+            TextButton(
+                onClick = onIgnore,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("Ignore future payments from this number") }
         }
+        Text(
+            text = "Dismiss removes this item only. Ignore stops future payments from this number.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
-

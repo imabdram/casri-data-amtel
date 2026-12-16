@@ -2,6 +2,7 @@ package com.amtel.autorecharge.presentation.format
 
 import com.amtel.autorecharge.domain.model.PlanType
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -25,6 +26,41 @@ fun formatShortDay(timestamp: Long): String =
 
 fun formatTime(timestamp: Long): String =
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+/** Device-local start of the day containing [timestamp]. */
+fun startOfDay(timestamp: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = timestamp
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+enum class RelativeDayGroup(val label: String) {
+    TODAY("Today"),
+    YESTERDAY("Yesterday"),
+    EARLIER("Earlier")
+}
+
+/** Classifies [timestamp] into a device-local day group relative to [now]. */
+fun relativeDayGroup(timestamp: Long, now: Long): RelativeDayGroup {
+    val today = startOfDay(now)
+    return when (startOfDay(timestamp)) {
+        today -> RelativeDayGroup.TODAY
+        startOfDay(today - 1) -> RelativeDayGroup.YESTERDAY
+        else -> RelativeDayGroup.EARLIER
+    }
+}
+
+/** Short relative time, e.g. "Today · 09:59", "Yesterday · 18:04", "14 Dec · 09:59". */
+fun formatRelativeTime(timestamp: Long, now: Long): String {
+    val time = formatTime(timestamp)
+    return when (relativeDayGroup(timestamp, now)) {
+        RelativeDayGroup.TODAY -> "Today · $time"
+        RelativeDayGroup.YESTERDAY -> "Yesterday · $time"
+        RelativeDayGroup.EARLIER -> "${formatShortDay(timestamp)} · $time"
+    }
+}
 
 fun PlanType.displayName(): String = when (this) {
     PlanType.BULAAL -> "Bulaal"
