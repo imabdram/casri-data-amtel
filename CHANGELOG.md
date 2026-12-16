@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- First-run onboarding now guides recharge setup in a fixed order: overlay permission, Amtel SIM (or the explicit not-on-device role), payment SMS SIM, and an optional Amtel PIN saved through the encrypted settings store. Every action is user-triggered, state refreshes after returning from Android settings, and the checklist resumes from persisted settings after process death. No USSD or recharge is started during onboarding.
 - Administrators can now reset an existing operator's password from the admin website. The operator's current password stops working, existing sessions are revoked where Better Auth supports it, and the next sign-in requires choosing a new password before any privileged API or device enrollment. No email is sent; the admin shares the initial password privately.
 - Expanded SMS parser coverage and rules: outgoing SAHAL transfers containing `u dirtay` are ignored, EVC messages with bare payer numbers and lowercase `ka heshay`/`Haraagagu` wording parse correctly, and the received MYCASH/`USD 10.00` and outgoing `ayaad uwareejisay` examples are covered by tests.
 - Removed the redundant Automation screen and its navigation route; automation readiness remains on Dashboard and Settings, and background recharge services are unchanged.

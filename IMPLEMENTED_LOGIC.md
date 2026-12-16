@@ -60,6 +60,7 @@ This document describes behavior that is present in `app/src/main`. It is the im
 
 - SMS receive/read permissions support incoming-payment processing. `CALL_PHONE` supports USSD/call placement; phone-state access supports SIM/subscription selection; notification permission supports alerts; overlay permission supports the countdown; boot permission supports restart. Android foreground-service special-use metadata is declared for the automation service.
 - Dashboard master switch starts/stops `AutoRechargeForegroundService`. The service is sticky and instantiates the queue manager. `BootReceiver` restarts it after boot only when the stored master switch is on. Android may still restrict background execution or require permissions/settings on the device.
+- First-run onboarding (`MainActivity`) is a tap-driven checklist. It reads overlay access, detected SIM subscriptions (requires `READ_PHONE_STATE`), and the stored Amtel SIM, payment SMS SIM, overlay setting, and encrypted PIN. Steps are ordered overlay → Amtel SIM → payment SMS SIM → Amtel PIN; state refreshes on `ON_RESUME` after returning from Android settings. Continue later or a complete checklist sets `startup_permission_request.completed`, while the optional sign-in prompt uses the separate `account_prompt_seen` flag. Setup is derived from persisted settings, so it survives process death, and PIN input is saved only when valid through `SettingsDataStore` (never queued or logged). Onboarding never touches the USSD queue.
 
 ## Updates, release signing, and USB installation
 
