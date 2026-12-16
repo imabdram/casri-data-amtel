@@ -322,19 +322,26 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     )
                 }
 
-                PermissionsSection(
-                    state = state,
-                    onAllow = { launchPermissions(listOf(it)) },
-                    onOpenSettings = ::openAppSettings,
-                    onRequestAll = ::requestAllMissing
-                )
-
-                BackgroundOperationSection(
-                    state = state,
-                    onOverlayEnabledChange = viewModel::setOverlayEnabled,
-                    onOpenOverlaySettings = ::openOverlaySettings,
-                    onOpenBatterySettings = ::openBatterySettings
-                )
+                SettingsSection(
+                    title = "Permissions & background",
+                    icon = Icons.Outlined.Security,
+                    subtitle = "App permissions, overlay, and battery optimization",
+                    initiallyExpanded = false
+                ) {
+                    PermissionsContent(
+                        state = state,
+                        onAllow = { launchPermissions(listOf(it)) },
+                        onOpenSettings = ::openAppSettings,
+                        onRequestAll = ::requestAllMissing
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    BackgroundOperationContent(
+                        state = state,
+                        onOverlayEnabledChange = viewModel::setOverlayEnabled,
+                        onOpenOverlaySettings = ::openOverlaySettings,
+                        onOpenBatterySettings = ::openBatterySettings
+                    )
+                }
 
                 RechargeAutomationSection(state = state, viewModel = viewModel)
 
@@ -498,7 +505,7 @@ private fun PaymentSmsSimContent(
 }
 
 @Composable
-private fun PermissionsSection(
+private fun PermissionsContent(
     state: SettingsViewModel.SettingsState,
     onAllow: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -513,20 +520,7 @@ private fun PermissionsSection(
         state.permissions[it.permission] == SettingsViewModel.PermissionStatus.PERMANENTLY_DENIED
     }
 
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionIcon(Icons.Outlined.Security)
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("App Permissions", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Allow these permissions to let Amtel Casri Data work correctly.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
         val (tone: CasriBannerTone, summary: String) = when {
             allGranted -> CasriBannerTone.SUCCESS to "All permissions enabled."
             anyPermanent -> CasriBannerTone.ERROR to "Action required: some permissions are permanently disabled."
@@ -908,26 +902,13 @@ private fun AppearanceSection(
 }
 
 @Composable
-private fun BackgroundOperationSection(
+private fun BackgroundOperationContent(
     state: SettingsViewModel.SettingsState,
     onOverlayEnabledChange: (Boolean) -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenBatterySettings: () -> Unit
 ) {
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionIcon(Icons.Outlined.Settings)
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Background Operation", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Keeps automatic recharge reliable in the background.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
