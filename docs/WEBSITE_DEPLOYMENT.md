@@ -16,7 +16,7 @@ Each website should have its own `package.json`, framework configuration, and bu
 
 ## Create the Vercel projects
 
-**Current status (2026-12-15):** The `admin-web` Vercel project is created under the `sales-qardho` team, rooted at `admin-web/`, and connected to `imabdram/casri-data-amtel` on GitHub with `main` as the production branch. The latest protected Preview is `https://admin-nohx1tduz-sales-qardho.vercel.app`, deployed with Neon development settings; its health endpoint returned `ok`. It supports admin-set initial passwords and forces users to change them at first sign-in. Production has not been deployed. Configure production environment values and apply/review production schema migrations before promoting.
+**Current status (2026-12-16):** The `admin-web` Vercel project is created under the `sales-qardho` team, rooted at `admin-web/`, and connected to `imabdram/casri-data-amtel` on GitHub with `main` as the production branch. Production is deployed at `https://admin-web-two-flax.vercel.app` with production Neon settings, production migrations applied, and the first administrator bootstrapped. Preview uses Neon development settings. Operator creation now uses a 15-second auth-service timeout and a 25-second browser timeout, returns clear error responses, and cleans up a Better Auth user if the app mapping fails.
 
 1. Push the repository to GitHub, GitLab, or Bitbucket and make sure the website folders are committed.
 2. In Vercel, choose **Add New → Project** and import the repository.

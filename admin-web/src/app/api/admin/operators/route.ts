@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   currentAuthCookies,
   isSameOriginRequest,
+  NeonAuthTimeoutError,
   neonAuthRequest,
   requireAdmin,
 } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 export async function GET(request: NextRequest) {
   if (!(await requireAdmin(request))) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -51,7 +53,6 @@ export async function POST(request: NextRequest) {
 
   const cookies = currentAuthCookies(request);
   let authUserId: string | undefined;
-  let accountId: string | undefined;
   try {
     const created = await neonAuthRequest("admin/create-user", {
       method: "POST",
@@ -60,23 +61,56 @@ export async function POST(request: NextRequest) {
       body: { email, name: name || username, password: initialPassword, role: "user" },
     });
     const result = await created.json().catch(() => null);
-    authUserId = result?.user?.id ?? result?.id;
-    if (!created.ok || typeof authUserId !== "string") {
+    if (!created.ok) {
+      console.error(`[admin/operators] managed-auth create-user rejected request with status ${created.status}`);
       return NextResponse.json({ error: "The account could not be created. Check the managed-auth admin configuration." }, { status: 502 });
     }
-
-    const [account] = await sql<{ id: string }[]>`insert into app.accounts default values returning id`;
-    accountId = account.id;
-    await sql`
-      insert into app.account_members (auth_user_id, account_id, email, username, status, password_change_required)
-      values (${authUserId}, ${accountId}, ${email}, ${username}, 'invited', true)
-    `;
-    return NextResponse.json({ ok: true, message: "Operator created. They must change the initial password at first sign-in." }, { status: 201 });
-  } catch {
-    if (authUserId) {
-      await neonAuthRequest("admin/remove-user", { method: "POST", cookies, headers: { Origin: request.nextUrl.origin }, body: { userId: authUserId } }).catch(() => undefined);
+    const createdUserId = result?.user?.id ?? result?.id;
+    if (typeof createdUserId !== "string") {
+      console.error("[admin/operators] managed-auth create-user returned no user id");
+      return NextResponse.json({ error: "The account could not be created. Check the managed-auth admin configuration." }, { status: 502 });
     }
-    if (accountId) await sql`delete from app.accounts where id = ${accountId}`.catch(() => undefined);
+    authUserId = createdUserId;
+
+    await sql.begin(async (transaction) => {
+      const [account] = await transaction<{ id: string }[]>`insert into app.accounts default values returning id`;
+      if (!account?.id) throw new Error("Account insert returned no id");
+      await transaction`
+        insert into app.account_members (auth_user_id, account_id, email, username, status, password_change_required)
+        values (${createdUserId}, ${account.id}, ${email}, ${username}, 'invited', true)
+      `;
+    });
+    return NextResponse.json({ ok: true, message: "Operator created. They must change the initial password at first sign-in." }, { status: 201 });
+  } catch (error) {
+    if (authUserId) {
+      try {
+        const cleanup = await neonAuthRequest("admin/remove-user", {
+          method: "POST",
+          cookies,
+          headers: { Origin: request.nextUrl.origin },
+          body: { userId: authUserId },
+        });
+        if (!cleanup.ok) {
+          console.error(`[admin/operators] cleanup remove-user failed with status ${cleanup.status}`);
+        }
+      } catch (cleanupError) {
+        console.error(
+          `[admin/operators] cleanup remove-user failed: ${cleanupError instanceof Error ? cleanupError.name : "UnknownError"}`,
+        );
+      }
+    }
+    if (error instanceof NeonAuthTimeoutError) {
+      console.error("[admin/operators] managed-auth request timed out");
+      return NextResponse.json(
+        { error: "The managed authentication service did not respond in time. Check the operator list before retrying." },
+        { status: 504 },
+      );
+    }
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code === "23505") {
+      return NextResponse.json({ error: "That username or email is already in use." }, { status: 409 });
+    }
+    console.error(`[admin/operators] operator provisioning failed: ${error instanceof Error ? error.name : "UnknownError"}`);
     return NextResponse.json({ error: "Account creation failed. Check the managed-auth configuration and try again." }, { status: 503 });
   }
 }

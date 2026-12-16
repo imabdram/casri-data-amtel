@@ -33,6 +33,10 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 This override ends when the PowerShell window closes; it does not change the saved machine or user policy. The script prompts locally for the owner-chosen initial password without echoing it, creates the Better Auth identity, disables public sign-up, grants the admin role, and sets `password_change_required`. The admin must change that initial password on first sign-in. Admin-created operators also receive an admin-set initial password and must change it before their account can access APIs or register a phone. Better Auth hashes/stores credentials in Neon Auth; app-owned tables store only the change-required flag. Email verification and password setup/reset emails are disabled.
 
+## Operator creation
+
+Creating an operator calls the branch's Better Auth admin endpoint (`admin/create-user`) with a 15-second timeout. The route validates username, email, and initial password, creates the Better Auth identity, then inserts `app.accounts` and `app.account_members` in one database transaction with `password_change_required = true`. If the database step fails, the Better Auth user is removed. Failures return 502 (upstream rejected the request), 504 (upstream timed out), 409 (username or email collision), or 503 (other provisioning failure). Server logs contain only HTTP status codes and error names — never cookies, tokens, passwords, emails, or connection strings. The browser request also has a 25-second timeout so a stalled request cannot leave the UI in "Creating…".
+
 ## Vercel deployment
 
 Set the server environment variables in Vercel: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `AUTH_RATE_LIMIT_SECRET`, and optionally `ADMIN_SESSION_COOKIE`. Use the production Neon endpoint only in Vercel Production; use development values in Preview. Keep credentials out of `NEXT_PUBLIC_*` variables. The Vercel project is already linked to GitHub and a protected Preview is deployed.

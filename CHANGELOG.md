@@ -2,6 +2,7 @@
 
 # Unreleased
 
+- Hardened admin operator creation: Neon Auth requests now time out after 15 seconds, create failures return clear 502/504/409/503 responses instead of leaving "Creating…" indefinitely, partial Better Auth users are removed if the app mapping fails, and safe status-only errors are logged. A client-side request timeout was added as a second guard. Production auth configuration was verified and the Better Auth admin endpoint is functional, so no sign-up-based fallback provisioning is used.
 - Raw SMS cleanup now runs at app start and periodically every 24 hours through a local-only WorkManager worker, clearing bodies older than 30 days from transactions and unknown payments while keeping their rows and structured fields.
 - Added an explicit “Amtel SIM is not on this device” setting, distinct from no SIM selection; both states block USSD until a valid Amtel SIM is selected. Device registration reports the updated readiness flag without sending SIM subscription IDs.
 - Added admin-only operator device listing and revocation to manage the two-device limit. Revoked devices are rejected by sync and shown as Needs attention in the app; the admin API does not expose SIM subscription IDs.

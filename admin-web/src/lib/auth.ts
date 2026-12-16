@@ -8,6 +8,15 @@ export type OperatorPrincipal = { id: string; email: string; username: string; a
 
 const cookieName = process.env.ADMIN_SESSION_COOKIE || "casri_admin_session";
 
+export const NEON_AUTH_REQUEST_TIMEOUT_MS = 15_000;
+
+export class NeonAuthTimeoutError extends Error {
+  constructor(path: string) {
+    super(`Managed auth request timed out: ${path}`);
+    this.name = "NeonAuthTimeoutError";
+  }
+}
+
 export function authBaseUrl() {
   const value = process.env.NEON_AUTH_BASE_URL?.trim();
   if (!value) throw new Error("Neon Managed Better Auth is not configured.");
@@ -80,7 +89,13 @@ function requestCookies(request: NextRequest): AuthCookieMap {
 
 export async function neonAuthRequest(
   path: string,
-  options: { cookies?: AuthCookieMap; method?: string; body?: unknown; headers?: HeadersInit } = {},
+  options: {
+    cookies?: AuthCookieMap;
+    method?: string;
+    body?: unknown;
+    headers?: HeadersInit;
+    timeoutMs?: number;
+  } = {},
 ) {
   const headers = new Headers({ accept: "application/json" });
   new Headers(options.headers).forEach((value, key) => headers.set(key, value));
@@ -88,13 +103,25 @@ export async function neonAuthRequest(
     headers.set("cookie", authCookieHeader(options.cookies));
   }
   if (options.body !== undefined) headers.set("content-type", "application/json");
-  return fetch(`${authBaseUrl()}/${path.replace(/^\//, "")}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    cache: "no-store",
-    redirect: "manual",
-  });
+
+  const timeoutMs = options.timeoutMs ?? NEON_AUTH_REQUEST_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(`${authBaseUrl()}/${path.replace(/^\//, "")}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: "no-store",
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new NeonAuthTimeoutError(path);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function getAuthUserFromCookies(cookies: AuthCookieMap, origin?: string): Promise<AuthUser | null> {
