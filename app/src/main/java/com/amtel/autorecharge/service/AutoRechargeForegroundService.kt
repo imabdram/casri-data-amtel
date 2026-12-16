@@ -1,10 +1,8 @@
 package com.amtel.autorecharge.service
 
 import android.app.Service
-import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
@@ -44,13 +42,11 @@ class AutoRechargeForegroundService : Service() {
             return try {
                 ContextCompat.startForegroundService(context, intent)
                 true
-            } catch (error: ForegroundServiceStartNotAllowedException) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Log.w(TAG, "Android rejected the foreground service start.", error)
-                }
-                false
             } catch (error: SecurityException) {
                 Log.w(TAG, "Foreground service start is missing a required permission.", error)
+                false
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Foreground service start rejected: ${error.javaClass.simpleName}")
                 false
             }
         }
