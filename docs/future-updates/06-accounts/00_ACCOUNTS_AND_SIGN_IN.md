@@ -43,4 +43,4 @@ Status: **account login, admin/operator creation, device registration/revocation
 2. Verify production schema migration, environment configuration, and sync rollout before enabling full production sync operations.
 3. Create the first admin using the private bootstrap script and a locally entered initial password.
 4. Verify on Preview that admin/operator first-login changes gate all privileged endpoints, then build the Android release with the deployed API URL.
-5. Add admin-managed password reset, session revocation, and audit history before broader rollout.
+5. Admin-managed password reset and session revocation are implemented (`POST /api/admin/operators/{operatorId}/password`); audit history remains before broader rollout.

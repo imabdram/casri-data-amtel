@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:mobile-sync": "node --test test/mobile-sync-contract.test.mjs",
+    "test:operator-reset": "node --test test/operator-password-reset.test.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:bootstrap-admin": "node scripts/bootstrap-admin.mjs"
   },

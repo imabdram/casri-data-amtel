@@ -57,6 +57,10 @@ export default function Home() {
   const [devicesByOperator, setDevicesByOperator] = useState<Record<string, RegisteredDevice[]>>({});
   const [expandedOperatorId, setExpandedOperatorId] = useState<string | null>(null);
   const [loadingDevicesFor, setLoadingDevicesFor] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<Operator | null>(null);
+  const [resetForm, setResetForm] = useState({ initialPassword: "", confirmPassword: "" });
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [login, setLogin] = useState({ identifier: "", password: "" });
@@ -121,6 +125,50 @@ export default function Home() {
       setError(cause instanceof Error ? cause.message : "Could not create the operator.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  function openResetPassword(operator: Operator) {
+    setResetTarget(operator);
+    setResetForm({ initialPassword: "", confirmPassword: "" });
+    setResetError("");
+  }
+
+  function closeResetPassword() {
+    if (resetBusy) return;
+    setResetTarget(null);
+    setResetForm({ initialPassword: "", confirmPassword: "" });
+    setResetError("");
+  }
+
+  async function resetOperatorPassword(event: FormEvent) {
+    event.preventDefault();
+    if (!resetTarget || resetBusy) return;
+    setResetError("");
+    if (resetForm.initialPassword !== resetForm.confirmPassword) {
+      setResetError("The initial passwords do not match.");
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const result = await request<{ message: string }>(
+        `/api/admin/operators/${encodeURIComponent(resetTarget.id)}/password`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            initialPassword: resetForm.initialPassword,
+            confirmInitialPassword: resetForm.confirmPassword,
+          }),
+        },
+      );
+      setNotice(result.message);
+      setResetTarget(null);
+      setResetForm({ initialPassword: "", confirmPassword: "" });
+      await loadDashboard();
+    } catch (cause) {
+      setResetError(cause instanceof Error ? cause.message : "Could not reset the password.");
+    } finally {
+      setResetBusy(false);
     }
   }
 
@@ -276,11 +324,11 @@ export default function Home() {
               <div className="table-scroll"><table><thead><tr><th>OPERATOR</th><th>STATUS</th><th>DEVICES</th><th>CREATED</th><th /></tr></thead><tbody>{operators.map((operator) => (
                 <Fragment key={operator.id}>
                   <tr key={operator.id}>
-                    <td><div className="person-cell"><span className="person-avatar">{operator.username.slice(0, 1).toUpperCase()}</span><span><strong>{operator.username}</strong><small>{operator.email}</small></span></div></td>
+                    <td><div className="person-cell"><span className="person-avatar">{operator.username.slice(0, 1).toUpperCase()}</span><span><strong>{operator.username}</strong><small>{operator.email}{operator.passwordChangeRequired ? " · password change required" : ""}</small></span></div></td>
                     <td><span className={`status-pill ${operator.status}`}>{operator.status}</span></td>
                     <td>{operator.activeDevices} / 2</td>
                     <td>{new Date(operator.createdAt).toLocaleDateString()}</td>
-                    <td><button className="button secondary-button" onClick={() => void toggleDevices(operator.id)} aria-expanded={expandedOperatorId === operator.id}>{expandedOperatorId === operator.id ? "Hide devices" : "Manage devices"}</button></td>
+                    <td><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="button secondary-button" onClick={() => void toggleDevices(operator.id)} aria-expanded={expandedOperatorId === operator.id}>{expandedOperatorId === operator.id ? "Hide devices" : "Manage devices"}</button><button className="button secondary-button" onClick={() => openResetPassword(operator)}>Reset password</button></div></td>
                   </tr>
                   {expandedOperatorId === operator.id && (
                     <tr key={`${operator.id}-devices`}>
@@ -314,6 +362,7 @@ export default function Home() {
         </div>
       </section>
 
+          {resetTarget && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeResetPassword(); }}><form className="modal" onSubmit={resetOperatorPassword}><button className="modal-close" type="button" disabled={resetBusy} onClick={() => closeResetPassword()}>×</button><span className="eyebrow">PASSWORD RECOVERY</span><h2>Reset password</h2><p className="muted">Set a new initial password for <strong>{resetTarget.username}</strong>. Their current password will stop working, and their next sign-in will require choosing a new password.</p><label>New initial password<input type="password" autoComplete="new-password" value={resetForm.initialPassword} onChange={(event) => setResetForm({ ...resetForm, initialPassword: event.target.value })} required minLength={10} maxLength={128} /></label><label>Confirm initial password<input type="password" autoComplete="new-password" value={resetForm.confirmPassword} onChange={(event) => setResetForm({ ...resetForm, confirmPassword: event.target.value })} required minLength={10} maxLength={128} /></label>{resetError && <div className="message error-message" role="alert">{resetError}</div>}<div className="modal-actions"><button className="button secondary-button" type="button" disabled={resetBusy} onClick={() => closeResetPassword()}>Cancel</button><button className="button primary-button" disabled={resetBusy || resetForm.initialPassword.length < 10 || resetForm.initialPassword !== resetForm.confirmPassword}>{resetBusy ? "Resetting…" : "Reset password"}</button></div></form></div>}
           {showCreate && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCreateOperator(); }}><form className="modal" onSubmit={createOperator}><button className="modal-close" type="button" onClick={() => closeCreateOperator()}>×</button><span className="eyebrow">OPERATOR ACCESS</span><h2>Create operator</h2><p className="muted">Set an initial password and give it to the operator privately. They must change it at first sign-in.</p><label>Username<input autoComplete="off" value={operatorForm.username} onChange={(event) => setOperatorForm({ ...operatorForm, username: event.target.value })} required minLength={3} maxLength={32} /></label><label>Email<input type="email" autoComplete="email" value={operatorForm.email} onChange={(event) => setOperatorForm({ ...operatorForm, email: event.target.value })} required /></label><label>Display name <span className="optional">OPTIONAL</span><input autoComplete="name" value={operatorForm.name} onChange={(event) => setOperatorForm({ ...operatorForm, name: event.target.value })} maxLength={100} /></label><label>Initial password<input type="password" autoComplete="new-password" value={operatorForm.initialPassword} onChange={(event) => setOperatorForm({ ...operatorForm, initialPassword: event.target.value })} required minLength={10} maxLength={128} /></label><label>Confirm initial password<input type="password" autoComplete="new-password" value={operatorForm.confirmPassword} onChange={(event) => setOperatorForm({ ...operatorForm, confirmPassword: event.target.value })} required minLength={10} maxLength={128} /></label>{error && <div className="message error-message">{error}</div>}<div className="modal-actions"><button className="button secondary-button" type="button" onClick={() => closeCreateOperator()}>Cancel</button><button className="button primary-button" disabled={busy || operatorForm.initialPassword.length < 10}>{busy ? "Creating…" : "Create operator"}</button></div></form></div>}
     </main>
   );

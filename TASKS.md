@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Implemented administrator-assisted operator password recovery: an admin-only route validates and resets an existing operator's Better Auth password, sets `password_change_required`, revokes sessions when supported, and restores the flag if the provider fails. Added 13 mocked server tests, admin UI confirmation/pending/result feedback, and docs.
+- [ ] Physical device, Vercel Preview, and production verification of the password-reset flow (not run).
 - [x] Expanded SMS parser coverage for real-world SAHAL/EVC/MYCASH samples (outgoing `u dirtay`/`uwareejisay` ignore rules, bare EVC payer number and lowercase `ka heshay`/`Haraagagu` wording, received MYCASH `USD 10.00`); updated `SMS_FORMATS.md` and parser tests.
 - [x] Removed the redundant Automation screen and navigation route; automation readiness stays on Dashboard/Settings and background services are unchanged.
 - [x] Added a final confirmation dialog before Customer Details manual recharges queue USSD (customer name, Amtel number, plan, amount; cancel queues nothing; confirm is single-shot). JVM ViewModel tests pass and the Compose dialog test compiles; device UI verification remains for the user.

@@ -38,6 +38,14 @@ This override ends when the PowerShell window closes; it does not change the sav
 
 Creating an operator calls the branch's Better Auth admin endpoint (`admin/create-user`) with a 15-second timeout. The route validates username, email, and initial password, creates the Better Auth identity, then inserts `app.accounts` and `app.account_members` in one database transaction with `password_change_required = true`. If the database step fails, the Better Auth user is removed. Failures return 502 (upstream rejected the request), 504 (upstream timed out), 409 (username or email collision), or 503 (other provisioning failure). Server logs contain only HTTP status codes and error names — never cookies, tokens, passwords, emails, or connection strings. The browser request also has a 25-second timeout so a stalled request cannot leave the UI in "Creating…".
 
+## Operator password recovery
+
+Administrators can reset an existing operator's password from the operator table (**Reset password**). The admin enters and confirms a new initial password (10–128 characters, the same limits as operator creation), reviews a confirmation that the operator's current password will stop working, and submits. The server validates the input again.
+
+The reset route is `POST /api/admin/operators/{operatorId}/password`, admin-only and same-origin protected. It looks the target up in `app.account_members` and refuses admin or unrelated auth users. Because Better Auth and the app database cannot share a transaction, the route sets `password_change_required = true` first, calls Better Auth `admin/set-user-password`, then attempts `admin/revoke-user-sessions`. If the provider rejects or times out, the previous flag value is restored (best effort). A revoke failure does not fail the reset: the forced-change flag still blocks privileged APIs. Errors are generic and logs contain only status codes and error names.
+
+The operator signs in with the new initial password, is shown the change-password screen, and cannot sync, register a device, or call privileged APIs until the change succeeds. The admin must deliver the initial password privately (for example in person or through an already-trusted private channel); no email is sent. Session revocation is best effort: if Better Auth rejects it, old sessions remain authenticated but are blocked from privileged APIs by the server-side flag, except the change-password route.
+
 ## Vercel deployment
 
 Set the server environment variables in Vercel: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `AUTH_RATE_LIMIT_SECRET`, and optionally `ADMIN_SESSION_COOKIE`. Use the production Neon endpoint only in Vercel Production; use development values in Preview. Keep credentials out of `NEXT_PUBLIC_*` variables. The Vercel project is already linked to GitHub and a protected Preview is deployed.

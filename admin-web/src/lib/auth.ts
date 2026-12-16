@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDatabase } from "@/lib/database";
+import { operatorAccessAllowed } from "@/lib/operator-access.mjs";
 
 export type AuthCookieMap = Record<string, string>;
 export type AuthUser = { id: string; email: string; name?: string; emailVerified: boolean };
@@ -175,7 +176,7 @@ export async function requireOperator(request: NextRequest, allowPasswordChange 
     limit 1
   `;
   if (!operator) return null;
-  if (operator.passwordChangeRequired && !allowPasswordChange) return null;
+  if (!operatorAccessAllowed(operator, { allowPasswordChange })) return null;
   return operator;
 }
 
