@@ -27,7 +27,7 @@ class OnboardingSetupScreenTest {
     private fun show(
         setup: OnboardingSetupState,
         sims: List<OnboardingSimOption> = emptyList(),
-        payment: Int = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
+        payment: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
         pinDraft: String = "",
         onEnableOverlay: () -> Unit = {},
         onSelectAmtel: (Int) -> Unit = {},
@@ -127,7 +127,7 @@ class OnboardingSetupScreenTest {
             sims = listOf(OnboardingSimOption(1, "SIM 1 - Test"))
         )
 
-        composeRule.onNodeWithText("Not on this device").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Not on this phone").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("No Amtel SIM selected").assertDoesNotExist()
     }
 
@@ -137,11 +137,11 @@ class OnboardingSetupScreenTest {
         show(
             setup = OnboardingSetupState(),
             sims = listOf(OnboardingSimOption(1, "SIM 1 - Test")),
-            payment = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
+            payment = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
             onSelectPayment = { selected = it }
         )
 
-        composeRule.onNodeWithText("Any SIM").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Both SIMs").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("SIM 1 - Test").performScrollTo().performClick()
 
         assertEquals(1, selected)

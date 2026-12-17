@@ -169,7 +169,7 @@ private fun PermissionOnboardingHost(
     val overlayEnabled by settings.overlayEnabled
         .collectAsStateWithLifecycle(initialValue = true)
     val paymentSmsSubscriptionId by settings.paymentSmsSubscriptionId
-        .collectAsStateWithLifecycle(initialValue = SettingsDataStore.PAYMENT_SMS_ANY_SIM)
+        .collectAsStateWithLifecycle(initialValue = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS)
     val savedPin by settings.amtelPin
         .collectAsStateWithLifecycle(initialValue = "")
 

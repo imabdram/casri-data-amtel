@@ -2,6 +2,7 @@
 
 ## Completed
 
+- [x] Updated the SIM settings UI and behavior: detected SIMs are labeled with their name and slot, the Amtel sending SIM is validated against the current SIM list, the payment SMS source defaults once to the Amtel SIM when present (otherwise Both SIMs), Both SIMs is only offered without a detected Amtel SIM, and Not on this phone keeps SMS monitoring active. Added `SimSelectionPolicy`, readiness, and Compose label tests; the unit suite and debug build pass. Connected Compose tests were not run (no device).
 - [x] Added the Dashboard wallet-balance summary for Sahal, EVCPLUS, Zaad, and MyCash. Balances update only from trusted parsed SMS, store amount/currency/wallet/updatedAt in Room v11 (`wallet_balances`), show Unavailable instead of zero, and mark balances older than 24 hours as stale. Added classifier, summary, formatter, migration, and Compose tests. Unit suite and debug build pass; connected Compose/migration tests were not run (no device).
 - [x] Added the chunked dual-device payment-sync prompt plan under `docs/features/dual-device-payment-sync/`; implementation remains pending review and must follow prompts 00–08 in order.
 - [x] Added foreground-freshness sync: immediate upload after a local customer mutation when online, stale-gated pull on app resume, bounded 20-second refresh on the visible Customers screen, duplicate-run protection via the sync mutex, and clearer pending/uploading/downloading/offline messages. Added JVM policy and Customers ViewModel tests; the pull-to-refresh Compose tests compile.

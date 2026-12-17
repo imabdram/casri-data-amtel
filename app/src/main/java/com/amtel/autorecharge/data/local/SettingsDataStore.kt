@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
+import com.amtel.autorecharge.domain.ussd.PaymentSmsSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,7 @@ class SettingsDataStore @Inject constructor(
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
         val AMTEL_SIM_NOT_ON_DEVICE = booleanPreferencesKey("cdar_amtel_sim_not_on_device")
         val PAYMENT_SMS_SUBSCRIPTION_ID = intPreferencesKey("cdar_payment_sms_subscription_id")
+        val PAYMENT_SMS_SOURCE_CONFIGURED = booleanPreferencesKey("cdar_payment_sms_source_configured")
         val LATEST_EVC_BALANCE = doublePreferencesKey("cdar_latest_evc_balance")
         val USSD_DELAY_MS = intPreferencesKey("cdar_ussd_delay_ms")
         val EXTERNAL_REVIEW_WINDOW_MS = intPreferencesKey("cdar_external_review_window_ms")
@@ -81,7 +83,17 @@ class SettingsDataStore @Inject constructor(
         .map { it[Keys.AMTEL_SIM_NOT_ON_DEVICE] ?: false }
 
     val paymentSmsSubscriptionId: Flow<Int> = dataStore.data
-        .map { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] ?: PAYMENT_SMS_ANY_SIM }
+        .map { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] ?: PaymentSmsSource.BOTH_SIMS }
+
+    /**
+     * False until the operator (or the first-run default rule) chooses a payment SMS source.
+     * Existing installs that already saved a source are treated as configured.
+     */
+    val paymentSmsSourceConfigured: Flow<Boolean> = dataStore.data
+        .map {
+            it[Keys.PAYMENT_SMS_SOURCE_CONFIGURED]
+                ?: (it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] != null)
+        }
 
     val latestEvcBalance: Flow<Double?> = dataStore.data
         .map { it[Keys.LATEST_EVC_BALANCE] }
@@ -138,7 +150,25 @@ class SettingsDataStore @Inject constructor(
     }
 
     suspend fun setPaymentSmsSubscriptionId(id: Int) {
-        dataStore.edit { it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] = id }
+        dataStore.edit {
+            it[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] = id
+            it[Keys.PAYMENT_SMS_SOURCE_CONFIGURED] = true
+        }
+    }
+
+    /**
+     * Applies the first-run default exactly once. An existing saved source (including one from
+     * before the configured flag existed) is never overwritten.
+     */
+    suspend fun ensurePaymentSmsSourceDefault(defaultId: Int) {
+        dataStore.edit { preferences ->
+            val alreadyConfigured = preferences[Keys.PAYMENT_SMS_SOURCE_CONFIGURED]
+                ?: (preferences[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] != null)
+            if (!alreadyConfigured) {
+                preferences[Keys.PAYMENT_SMS_SUBSCRIPTION_ID] = defaultId
+                preferences[Keys.PAYMENT_SMS_SOURCE_CONFIGURED] = true
+            }
+        }
     }
 
     override suspend fun setLatestEvcBalance(balance: Double) {
@@ -236,8 +266,8 @@ class SettingsDataStore @Inject constructor(
         private const val GCM_IV_LENGTH = 12
         private const val GCM_TAG_LENGTH_BITS = 128
 
-        const val PAYMENT_SMS_NOT_ON_DEVICE = -1
-        const val PAYMENT_SMS_ANY_SIM = -2
+        const val PAYMENT_SMS_NOT_ON_DEVICE = PaymentSmsSource.NOT_ON_DEVICE
+        const val PAYMENT_SMS_BOTH_SIMS = PaymentSmsSource.BOTH_SIMS
         const val DEFAULT_EXTERNAL_REVIEW_WINDOW_MS = 30 * 60 * 1000
         const val MIN_EXTERNAL_REVIEW_WINDOW_MS = 5 * 60 * 1000
         const val MAX_EXTERNAL_REVIEW_WINDOW_MS = 60 * 60 * 1000

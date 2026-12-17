@@ -85,7 +85,7 @@ fun PermissionOnboardingScreen(
     onFinish: () -> Unit,
     setup: OnboardingSetupState = OnboardingSetupState(),
     simOptions: List<OnboardingSimOption> = emptyList(),
-    paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
+    paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
     pinDraft: String = "",
     onPinDraftChange: (String) -> Unit = {},
     onSavePin: () -> Unit = {},
@@ -159,7 +159,7 @@ fun PermissionOnboardingScreen(
             SetupStep(
                 step = OnboardingSetupStep.AMTEL_SIM,
                 statusText = when {
-                    setup.amtelSimNotOnDevice -> "Not on this device"
+                    setup.amtelSimNotOnDevice -> "Not on this phone"
                     amtelLabel != null -> "Selected: $amtelLabel"
                     else -> "No Amtel SIM selected"
                 },
@@ -210,8 +210,8 @@ fun PermissionOnboardingScreen(
 
             // 3. Payment SMS SIM
             val paymentLabel = when (paymentSmsSubscriptionId) {
-                SettingsDataStore.PAYMENT_SMS_ANY_SIM -> "Any SIM"
-                SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this device"
+                SettingsDataStore.PAYMENT_SMS_BOTH_SIMS -> "Both SIMs"
+                SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this phone"
                 else -> simOptions.firstOrNull { it.id == paymentSmsSubscriptionId }?.label
                     ?: "Selected SIM"
             }
@@ -226,9 +226,9 @@ fun PermissionOnboardingScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ChoiceRow(
-                    label = "Any SIM",
-                    selected = paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_ANY_SIM,
-                    onClick = { onSelectPaymentSim(SettingsDataStore.PAYMENT_SMS_ANY_SIM) }
+                    label = "Both SIMs",
+                    selected = paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
+                    onClick = { onSelectPaymentSim(SettingsDataStore.PAYMENT_SMS_BOTH_SIMS) }
                 )
                 simOptions.forEach { sim ->
                     ChoiceRow(
@@ -238,7 +238,7 @@ fun PermissionOnboardingScreen(
                     )
                 }
                 ChoiceRow(
-                    label = "Not on this device",
+                    label = "Not on this phone",
                     selected = paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE,
                     onClick = { onSelectPaymentSim(SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE) }
                 )
