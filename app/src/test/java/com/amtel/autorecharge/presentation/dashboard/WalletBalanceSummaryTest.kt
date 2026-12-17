@@ -5,7 +5,6 @@ import com.amtel.autorecharge.domain.model.WalletBalancePolicy
 import com.amtel.autorecharge.domain.model.WalletType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,10 +16,10 @@ class WalletBalanceSummaryTest {
         WalletBalance(wallet, amount, "USD", updatedAt)
 
     @Test
-    fun `missing balances are unavailable and never zero`() {
+    fun `missing optional wallets are hidden and MyCash remains visible`() {
         val rows = WalletBalanceSummary.rows(emptyList(), now)
 
-        assertEquals(WalletType.entries, rows.map { it.wallet })
+        assertEquals(listOf(WalletType.MYCASH), rows.map { it.wallet })
         assertTrue(rows.all { it.balance == null })
         assertTrue(rows.none { it.balance?.balance == 0.0 })
     }
@@ -62,11 +61,14 @@ class WalletBalanceSummaryTest {
 
     @Test
     fun `wallets are returned in the required display order`() {
-        val rows = WalletBalanceSummary.rows(emptyList(), now)
+        val rows = WalletBalanceSummary.rows(
+            listOf(balance(WalletType.ZAAD, 4.0, now)),
+            now
+        )
         assertEquals(
-            listOf(WalletType.SAHAL, WalletType.EVCPLUS, WalletType.ZAAD, WalletType.MYCASH),
+            listOf(WalletType.ZAAD, WalletType.MYCASH),
             rows.map { it.wallet }
         )
-        assertNull(rows.first().balance)
+        assertEquals(4.0, rows.first().balance?.balance)
     }
 }

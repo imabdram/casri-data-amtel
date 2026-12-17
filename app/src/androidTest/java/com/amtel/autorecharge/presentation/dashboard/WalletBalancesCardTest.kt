@@ -35,13 +35,11 @@ class WalletBalancesCardTest {
     }
 
     @Test
-    fun showsAllWalletsWithUnavailableInsteadOfZero() {
+    fun showsMyCashWhenOptionalWalletsAreUnavailable() {
         show(WalletBalanceSummary.rows(emptyList(), now))
 
-        WalletType.entries.forEach { wallet ->
-            composeRule.onNodeWithText(wallet.displayName).assertIsDisplayed()
-        }
-        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(WalletType.entries.size)
+        composeRule.onNodeWithText(WalletType.MYCASH.displayName).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(1)
     }
 
     @Test
@@ -80,6 +78,6 @@ class WalletBalancesCardTest {
     fun showsErrorStateWithoutInventingBalances() {
         show(rows = WalletBalanceSummary.rows(emptyList(), now), error = "Wallet balances could not be loaded.")
         composeRule.onNodeWithText("Wallet balances could not be loaded.").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(WalletType.entries.size)
+        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(1)
     }
 }

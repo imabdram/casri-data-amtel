@@ -2,6 +2,16 @@
 
 # Unreleased
 
+- Dashboard wallet balances now hide unused Sahal, EVCPLUS, and Zaad rows while always keeping MyCash visible for Amtel card top-ups. MYCASH top-up confirmations are parsed separately and subtract from the last known balance when available; they never create customer payments.
+
+- Settings Data backup is now split into separate collapsible Backup and Import customers sections. Customer CSV import includes a small Download sample action that saves a ready-to-edit UTF-8 CSV template.
+
+- Redesigned the signed-in Account screen with a compact full-name identity summary, one Sync now action, collapsible device management, and a quiet Sign out action. The authenticated operator full name is now carried from the account service into the app session.
+
+- Unknown Payments cards now show payment details before the sender name, with Add customer above side-by-side outlined Dismiss and Ignore buttons.
+
+- Transactions details no longer expose or copy the local database transaction ID. Confirmed transactions now show a copy icon beside the real Amtel confirmation reference.
+
 - Settings → Data Backup can now **import customers from CSV**. The file is UTF-8 and read through Android's document picker; required columns are `name`, `paying_number`, `recharge_number`, and `plan`, with optional `paying_number2` and `enabled`. Quoted values, plan names or USSD codes, number-format validation, and duplicate detection within the file and against existing customers are supported. A preview lists valid, skipped, and invalid rows with reasons before anything is inserted, and existing customers are never overwritten. Valid rows go through the normal customer repository, so sync/outbox behavior is preserved. JSON backup import is unchanged.
 
 - SIM settings now list detected SIMs by name and slot ("Hormuud — SIM 1"), keep the Amtel sending SIM separate from the payment SMS source, prefer the Amtel SIM as the one-time payment-source default, and offer **Both SIMs** only when no Amtel SIM is detected. **Not on this phone** no longer switches off SMS monitoring, and a stored Amtel subscription ID that is no longer present blocks sending.

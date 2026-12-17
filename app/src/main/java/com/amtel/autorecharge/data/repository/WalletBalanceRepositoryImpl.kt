@@ -38,15 +38,43 @@ class WalletBalanceRepositoryImpl @Inject constructor(
     override suspend fun recordFromPayment(payment: ParsedSms.Payment): Boolean =
         withContext(Dispatchers.IO) {
             val update = WalletBalanceClassifier.classify(payment) ?: return@withContext false
-            val updatedAt = payment.providerEventTimestamp ?: payment.timestamp
+            val topUpTotal = if (update.wallet == WalletType.MYCASH) {
+                payment.myCashTopUpAmounts.sum()
+            } else {
+                0.0
+            }
+            val updatedAt = payment.myCashTopUpTimestamp
+                ?: payment.providerEventTimestamp
+                ?: payment.timestamp
             database.withTransaction {
                 val existing = dao.get(update.wallet.name)
                 if (existing != null && existing.updatedAt > updatedAt) return@withTransaction false
                 dao.upsert(
                     WalletBalanceEntity(
                         wallet = update.wallet.name,
-                        balance = update.balance,
+                        balance = (update.balance - topUpTotal).coerceAtLeast(0.0),
                         currency = update.currency,
+                        updatedAt = updatedAt,
+                        source = WalletBalance.SOURCE_SMS
+                    )
+                )
+                true
+            }
+        }
+
+    override suspend fun recordMyCashTopUp(topUp: ParsedSms.MyCashTopUp): Boolean =
+        withContext(Dispatchers.IO) {
+            val updatedAt = topUp.providerEventTimestamp ?: topUp.timestamp
+            database.withTransaction {
+                val existing = dao.get(WalletType.MYCASH.name) ?: return@withTransaction false
+                if (existing.updatedAt >= updatedAt) return@withTransaction false
+                val amount = topUp.amounts.sum()
+                if (!amount.isFinite() || amount <= 0.0 || existing.balance < amount) {
+                    return@withTransaction false
+                }
+                dao.upsert(
+                    existing.copy(
+                        balance = existing.balance - amount,
                         updatedAt = updatedAt,
                         source = WalletBalance.SOURCE_SMS
                     )

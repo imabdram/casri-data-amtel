@@ -114,6 +114,8 @@ class FakeWalletBalanceRepository : WalletBalanceRepository {
         recorded += payment
         return true
     }
+
+    override suspend fun recordMyCashTopUp(topUp: ParsedSms.MyCashTopUp): Boolean = true
 }
 
 class FakeBundleRepository : BundleRepository {

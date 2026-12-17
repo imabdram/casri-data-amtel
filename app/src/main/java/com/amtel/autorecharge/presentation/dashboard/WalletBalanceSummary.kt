@@ -11,16 +11,17 @@ data class WalletBalanceRow(
 )
 
 /**
- * Builds one row per supported wallet. Missing wallets stay null so the UI can show
- * "Unavailable" instead of guessing zero. If the same wallet is present more than once,
- * the newest update wins.
+ * Builds rows only for wallets that have been observed, while always keeping MyCash visible
+ * because it is the wallet used for Amtel card top-ups. Missing optional wallets are omitted
+ * instead of filling the Dashboard with unavailable rows.
  */
 object WalletBalanceSummary {
     fun rows(balances: List<WalletBalance>, now: Long): List<WalletBalanceRow> {
         val latest = balances
             .groupBy { it.wallet }
             .mapValues { (_, entries) -> entries.maxByOrNull { it.updatedAt } }
-        return WalletType.entries.map { wallet ->
+        val visibleWallets = latest.keys + WalletType.MYCASH
+        return WalletType.entries.filter { it in visibleWallets }.map { wallet ->
             val entry = latest[wallet]
             WalletBalanceRow(
                 wallet = wallet,

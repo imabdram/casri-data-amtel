@@ -54,7 +54,7 @@ Historical verification snapshot (not current-tree verification):
 
 1. **On-device visual sweep not recorded** (P3). Overlay appearance, dark theme, large font scale, small screen, and TalkBack labels have not been human-verified end-to-end on the current working tree. Keyboard-open form behavior was checked on an SM-M135FU on an earlier revision; the A17 and latest form changes remain unverified.
 2. **Physical end-to-end recharge verification is pending** (P0 gate). It requires explicit human approval and non-production test data; it must not be run unattended.
-3. **EVC/ZAAD parser refinement** is pending real sample SMS (P2/P3).
+3. **ZAAD parser refinement** is pending real sample SMS (P2/P3). EVC/EVCPLUS parser coverage is complete.
 4. **Performance before/after measurements** are a separate effort and not yet a recorded defect list.
 
 ## Documentation corrections made

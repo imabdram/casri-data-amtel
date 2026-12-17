@@ -2,6 +2,16 @@
 
 ## Completed
 
+- [x] Dashboard wallet summary now shows only observed optional wallets plus always-visible MyCash; MYCASH `B1RTOP` top-up confirmations are parsed without creating payments and subtract from the last known balance when available. Added parser and display tests and updated SMS format documentation.
+
+- [x] Split Settings Data backup into separate collapsible Backup and Import customers sections, with a small Download sample action that saves a UTF-8 customer CSV template.
+
+- [x] Simplified the signed-in Account screen: full-name identity summary, single sync action, collapsible authorized devices, and bottom Sign out action; added authenticated operator full name to the mobile session payload and encrypted session storage.
+
+- [x] Updated Unknown Payments cards so payment details appear before the sender name and Dismiss/Ignore are side-by-side outlined buttons beneath Add customer.
+
+- [x] Transactions details now copy the real Amtel confirmation reference beside its label and no longer show or copy the local database transaction ID.
+
 - [x] Added Settings → Data backup → Import customers from CSV: UTF-8 CSV through the document picker; required `name`, `paying_number`, `recharge_number`, `plan` and optional `paying_number2`, `enabled`; quoted values; plan enum/display names/USSD codes; `PhoneNormalizer` + `CustomerNumberRules` validation; duplicate detection within the file and against existing customers; preview of valid/skipped/invalid rows with reasons; explicit confirmation; and insertion through `CustomerRepository.save` so sync/outbox behavior is preserved. Existing customers are never overwritten and JSON backup import is unchanged. Added parser/use-case unit tests and compiled Compose dialog tests; connected tests were not run (no device).
 
 - [x] Updated the SIM settings UI and behavior: detected SIMs are labeled with their name and slot, the Amtel sending SIM is validated against the current SIM list, the payment SMS source defaults once to the Amtel SIM when present (otherwise Both SIMs), Both SIMs is only offered without a detected Amtel SIM, and Not on this phone keeps SMS monitoring active. Added `SimSelectionPolicy`, readiness, and Compose label tests; the unit suite and debug build pass. Connected Compose tests were not run (no device).
@@ -86,7 +96,7 @@
 - [x] Polish recharge overlay: rounded card, customer/Amtel/amount/plan context, large countdown, prominent Cancel
 - [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
 - [ ] Daily-use responsiveness pass: measure and improve startup/first useful content, Add Customer readiness/save, failed-attempt discovery/actions, transaction search/first content, and long-list scrolling; see `docs/future-updates/02-performance/00_APP_PERFORMANCE_PLAN.md`
-- [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
+- [ ] Optional: add ZAAD parser refinement once real sample SMS are captured; EVCPLUS parser coverage is complete.
 - [x] Add user-triggered GitHub Release update checking and APK download link in Settings
 
 ## Done & Verified

@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
@@ -351,6 +350,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
 
 @Composable
 private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+    var devicesExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(state.signedIn, state.online, state.session?.deviceId) {
         viewModel.refreshDevices()
     }
@@ -367,29 +367,36 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
                 CasriBanner(message = state.syncState.message, tone = CasriBannerTone.WARNING)
             }
 
-            AccountDetailsCard(state, viewModel)
-            DevicesCard(state, viewModel)
+            AccountDetailsCard(state)
             CustomerSyncCard(state, viewModel)
+            DevicesCard(
+                state = state,
+                viewModel = viewModel,
+                expanded = devicesExpanded,
+                onToggleExpanded = { devicesExpanded = !devicesExpanded }
+            )
+            TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.common_sign_out))
+            }
             Spacer(Modifier.height(CasriSpacing.Compact))
         }
     }
 }
 
 @Composable
-private fun AccountDetailsCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+private fun AccountDetailsCard(state: AccountViewModel.AccountState) {
     val session = state.session
     CasriCard {
         Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-            Text(stringResource(R.string.account_card_title), style = MaterialTheme.typography.titleMedium)
-            DetailLine(stringResource(R.string.account_label_username), session?.username ?: stringResource(R.string.account_unknown))
-            DetailLine(stringResource(R.string.account_label_email), session?.email ?: stringResource(R.string.account_unknown))
-            DetailLine(
-                stringResource(R.string.account_label_status),
-                when {
-                    session?.passwordChangeRequired == true -> stringResource(R.string.account_status_password_required)
-                    state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION -> stringResource(R.string.account_status_needs_attention)
-                    else -> stringResource(R.string.account_status_active)
-                }
+            Text(
+                session?.fullName?.takeIf { it.isNotBlank() } ?: session?.username
+                    ?: stringResource(R.string.account_unknown),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                "@${session?.username ?: stringResource(R.string.account_unknown)} · ${session?.email ?: stringResource(R.string.account_unknown)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             state.message?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -397,17 +404,17 @@ private fun AccountDetailsCard(state: AccountViewModel.AccountState, viewModel: 
             state.error?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            CasriSecondaryButton(
-                text = stringResource(R.string.common_sign_out),
-                onClick = viewModel::signOut,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
 
 @Composable
-private fun DevicesCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+private fun DevicesCard(
+    state: AccountViewModel.AccountState,
+    viewModel: AccountViewModel,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit
+) {
     val session = state.session
     val currentDeviceId = session?.deviceId
     val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
@@ -436,7 +443,20 @@ private fun DevicesCard(state: AccountViewModel.AccountState, viewModel: Account
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                TextButton(onClick = onToggleExpanded) {
+                    Text(if (expanded) "Hide" else "Manage")
+                }
             }
+
+            if (!expanded) {
+                Text(
+                    if (currentRegistered) "This phone is registered" else "This phone needs registration",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (currentRegistered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
+            }
+
+            if (expanded) {
 
             if (state.devicesLoading) {
                 Row(
@@ -541,6 +561,7 @@ private fun DevicesCard(state: AccountViewModel.AccountState, viewModel: Account
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            }
         }
     }
 }
@@ -614,13 +635,6 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                 )
                 if (syncing) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    IconButton(
-                        onClick = viewModel::syncNow,
-                        enabled = sync.canSync && !syncing
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_sync_now))
-                    }
                 }
             }
             DetailLine(stringResource(R.string.account_sync_status), sync.status.label())

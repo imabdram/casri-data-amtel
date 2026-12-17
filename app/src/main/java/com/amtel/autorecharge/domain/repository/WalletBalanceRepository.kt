@@ -12,4 +12,6 @@ interface WalletBalanceRepository {
      * Returns true only when a newer, unambiguous balance was stored.
      */
     suspend fun recordFromPayment(payment: ParsedSms.Payment): Boolean
+
+    suspend fun recordMyCashTopUp(topUp: ParsedSms.MyCashTopUp): Boolean
 }

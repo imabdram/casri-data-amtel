@@ -53,7 +53,8 @@ class OnlineAuthRepository @Inject constructor(
                 accountId = login.getString("accountId"),
                 username = login.getString("username"),
                 email = login.getString("email"),
-                passwordChangeRequired = login.optBoolean("passwordChangeRequired", false)
+                passwordChangeRequired = login.optBoolean("passwordChangeRequired", false),
+                fullName = login.optString("fullName", "")
             )
             session
         }

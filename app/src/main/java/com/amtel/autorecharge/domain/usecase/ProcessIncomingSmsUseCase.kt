@@ -41,6 +41,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         when (parsed) {
             is ParsedSms.Payment -> handlePayment(parsed, masterOn)
             is ParsedSms.AmtelConfirmation -> handleConfirmation(parsed)
+            is ParsedSms.MyCashTopUp -> runCatching { walletBalanceRepository.recordMyCashTopUp(parsed) }
         }
     }
 

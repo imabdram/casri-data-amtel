@@ -23,7 +23,8 @@ data class OnlineSession(
     val username: String,
     val email: String,
     val deviceId: String = "",
-    val passwordChangeRequired: Boolean = false
+    val passwordChangeRequired: Boolean = false,
+    val fullName: String = ""
 )
 
 @Singleton
@@ -41,7 +42,7 @@ class OnlineSessionStore @Inject constructor(
 
     @Synchronized
     fun save(session: OnlineSession) {
-        val plain = listOf(session.sessionCookies, session.accountId, session.username, session.email, session.deviceId, session.passwordChangeRequired.toString()).joinToString("\n")
+        val plain = listOf(session.sessionCookies, session.accountId, session.username, session.email, session.deviceId, session.passwordChangeRequired.toString(), session.fullName).joinToString("\n")
         preferences.edit().putString(KEY_SESSION, encrypt(plain)).commit()
         _session.value = session
         _signedIn.value = true
@@ -67,7 +68,7 @@ class OnlineSessionStore @Inject constructor(
         return runCatching {
             val fields = decrypt(encrypted).split('\n', limit = 6)
             if (fields.size < 4 || fields.take(4).any { it.isBlank() }) return null
-            OnlineSession(fields[0], fields[1], fields[2], fields[3], fields.getOrElse(4) { "" }, fields.getOrElse(5) { "false" }.toBoolean())
+            OnlineSession(fields[0], fields[1], fields[2], fields[3], fields.getOrElse(4) { "" }, fields.getOrElse(5) { "false" }.toBoolean(), fields.getOrElse(6) { "" })
         }.getOrNull()
     }
 

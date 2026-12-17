@@ -199,6 +199,16 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.previewCsvImport(it) } }
 
+    val csvSampleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { sampleUri ->
+            context.contentResolver.openOutputStream(sampleUri)?.use { output ->
+                output.write(CUSTOMER_CSV_SAMPLE.toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { activity?.let(viewModel::refreshPermissions) }
@@ -361,12 +371,16 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                 BackupSection(
                     state = state,
                     onExport = { exportLauncher.launch("casri_data_amtel_backup.json") },
-                    onImport = { importLauncher.launch(arrayOf("application/json")) },
-                    onImportCsv = {
+                    onImport = { importLauncher.launch(arrayOf("application/json")) }
+                )
+
+                CustomerImportSection(
+                    onImport = {
                         csvImportLauncher.launch(
                             arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv")
                         )
-                    }
+                    },
+                    onDownloadSample = { csvSampleLauncher.launch("customers_sample.csv") }
                 )
 
                 AppearanceSection(state = state, viewModel = viewModel)
@@ -870,22 +884,14 @@ private fun RechargeAutomationSection(
 private fun BackupSection(
     state: SettingsViewModel.SettingsState,
     onExport: () -> Unit,
-    onImport: () -> Unit,
-    onImportCsv: () -> Unit
+    onImport: () -> Unit
 ) {
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionIcon(Icons.Outlined.CloudUpload)
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Data Backup", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Protect your app configuration and restore it when needed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    SettingsSection(
+        title = "Data backup",
+        icon = Icons.Outlined.CloudUpload,
+        subtitle = "Save or restore app data.",
+        initiallyExpanded = false
+    ) {
         Text(
             text = if (state.lastBackupAt != null) {
                 "Last backup: ${formatDateTime(state.lastBackupAt)}"
@@ -893,40 +899,58 @@ private fun BackupSection(
                 "No backup yet — export one to keep your data safe."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (state.lastBackupAt != null) {
-                CasriTheme.colors.success
-            } else {
-                CasriTheme.colors.warning
-            },
-            modifier = Modifier.padding(top = CasriSpacing.Compact)
+            color = if (state.lastBackupAt != null) CasriTheme.colors.success else CasriTheme.colors.warning
         )
-        Row(
-            modifier = Modifier.padding(top = CasriSpacing.Compact),
-            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
             CasriPrimaryButton(
-                text = "Export Backup",
+                text = "Export backup",
                 onClick = onExport,
                 icon = Icons.Outlined.CloudUpload,
                 modifier = Modifier.weight(1f)
             )
             CasriSecondaryButton(
-                text = "Import Backup",
+                text = "Import backup",
                 onClick = onImport,
                 icon = Icons.Outlined.CloudDownload,
                 modifier = Modifier.weight(1f)
             )
         }
-        CasriSecondaryButton(
-            text = stringResource(R.string.csv_import_action),
-            onClick = onImportCsv,
-            icon = Icons.Outlined.CloudDownload,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = CasriSpacing.Compact)
-        )
     }
 }
+
+@Composable
+private fun CustomerImportSection(
+    onImport: () -> Unit,
+    onDownloadSample: () -> Unit
+) {
+    SettingsSection(
+        title = "Import customers",
+        icon = Icons.Outlined.CloudDownload,
+        subtitle = "Add customers from a CSV file.",
+        initiallyExpanded = false
+    ) {
+        Text(
+            text = stringResource(R.string.csv_import_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CasriPrimaryButton(
+            text = stringResource(R.string.csv_import_action),
+            onClick = onImport,
+            modifier = Modifier.fillMaxWidth()
+        )
+        TextButton(
+            onClick = onDownloadSample,
+            modifier = Modifier.align(Alignment.Start)
+        ) {
+            Text("Download sample")
+        }
+    }
+}
+
+private const val CUSTOMER_CSV_SAMPLE =
+    "name,paying_number,recharge_number,plan,paying_number2,enabled\n" +
+        "Example Customer,0612345678,0618765432,Bulaal,,true\n"
 
 @Composable
 private fun AppearanceSection(

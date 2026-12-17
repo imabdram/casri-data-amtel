@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
       accountId: member.account_id,
       username: member.username,
       email: member.email,
+      fullName: user.name?.trim() || member.username,
       passwordChangeRequired: member.password_change_required,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
