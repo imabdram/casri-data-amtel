@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Customer Details now includes a Save to contacts action. It opens the native contact editor with the Amtel recharge number first, followed by the payment numbers, and uses a `yyyy-MM` plus first-two-name-words contact name.
+
 - Extended the authenticated sync envelope and Room outbox discriminator for sanitized transaction, unknown-payment, ignored-number, and external-recharge history events. Full local event creation and remote history display remain in progress; pulled records will remain read-only and cannot trigger USSD.
 
 - Account device registration no longer has a two-device limit. The Account screen and admin website continue to show all active devices, and users can remove another device when needed.

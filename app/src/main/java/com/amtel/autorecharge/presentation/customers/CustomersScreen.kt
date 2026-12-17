@@ -1,5 +1,9 @@
 package com.amtel.autorecharge.presentation.customers
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -73,6 +79,7 @@ import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.ussdCode
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import kotlinx.coroutines.delay
+import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -393,6 +400,8 @@ private fun CustomerDetailsSheet(
     onRecharge: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -410,6 +419,44 @@ private fun CustomerDetailsSheet(
                         customer.plan.displayName(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val contactIntent = Intent(
+                            ContactsContract.Intents.Insert.ACTION,
+                            ContactsContract.Contacts.CONTENT_URI
+                        ).apply {
+                            putExtra(ContactsContract.Intents.Insert.NAME, contactNameFor(customer.name))
+                            putExtra(ContactsContract.Intents.Insert.PHONE, customer.rechargeNumber)
+                            putExtra(
+                                ContactsContract.Intents.Insert.PHONE_TYPE,
+                                ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                            )
+                            putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE, customer.payingNumber)
+                            putExtra(
+                                ContactsContract.Intents.Insert.SECONDARY_PHONE_TYPE,
+                                ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                            )
+                            customer.payingNumber2?.takeIf { it.isNotBlank() }?.let { number ->
+                                putExtra(ContactsContract.Intents.Insert.TERTIARY_PHONE, number)
+                                putExtra(
+                                    ContactsContract.Intents.Insert.TERTIARY_PHONE_TYPE,
+                                    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                                )
+                            }
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(contactIntent, "Save contact"))
+                        }.onFailure { error ->
+                            if (error !is ActivityNotFoundException) throw error
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = "Save customer to contacts",
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -482,6 +529,16 @@ private fun CustomerDetailsSheet(
             }
         }
     }
+}
+
+private fun contactNameFor(customerName: String): String {
+    val shortName = customerName.trim()
+        .split(Regex("\\s+"))
+        .filter(String::isNotBlank)
+        .take(2)
+        .joinToString(" ")
+        .ifBlank { "Customer" }
+    return "${YearMonth.now()} $shortName"
 }
 
 @Composable

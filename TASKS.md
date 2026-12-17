@@ -73,6 +73,8 @@
 
 ## In Progress
 
+- [x] Added a Customer Details Save to contacts action with the Amtel number first and payment numbers after it through the native Android contact editor.
+
 - [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, two-device limit, removal confirmation, offline state); no device was connected during implementation.
 - [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
 - [x] Validate the larger payer number font and avatar-free Unknown Payments layout with a debug build.
