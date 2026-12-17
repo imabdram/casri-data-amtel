@@ -1,0 +1,29 @@
+package com.amtel.autorecharge.domain.sync
+
+import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
+import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+
+/**
+ * Pure decisions shared by the sync repository and the UI so foreground refreshes stay
+ * lightweight and cannot pile up.
+ */
+object CustomerSyncRefreshPolicy {
+
+    /** Minimum age of the last successful sync before a foreground refresh is worth starting. */
+    const val STALE_AFTER_MS = 15_000L
+
+    /** How often the Customers screen re-checks while it is actively visible. */
+    const val ACTIVE_REFRESH_INTERVAL_MS = 20_000L
+
+    fun shouldRefresh(state: CustomerSyncUiState, now: Long): Boolean {
+        if (!state.canSync || state.status == CustomerSyncStatus.SYNCING) return false
+        val last = state.lastSuccessfulSyncAt ?: return true
+        return now - last >= STALE_AFTER_MS
+    }
+}
+
+/** Decides when a local outbox change should start a foreground upload right away. */
+object CustomerSyncTriggerPolicy {
+    fun shouldTriggerUpload(pending: Int, online: Boolean, sessionEligible: Boolean): Boolean =
+        pending > 0 && online && sessionEligible
+}

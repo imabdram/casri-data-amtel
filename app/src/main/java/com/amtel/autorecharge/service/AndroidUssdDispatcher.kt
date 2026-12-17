@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
@@ -29,10 +30,28 @@ class AndroidUssdDispatcher @Inject constructor(
         ussdCode: String,
         subscriptionId: Int,
         silent: Boolean
-    ): Result<Unit> = if (silent) {
-        executeSilentUssd(ussdCode, subscriptionId)
-    } else {
-        executeInteractiveUssd(ussdCode, subscriptionId)
+    ): Result<Unit> {
+        // Never dial through a stale stored ID after a SIM is removed or moved. If phone-state
+        // access is unavailable, keep the existing dispatcher behavior and let telephony fail.
+        val activeSubscriptionIds = runCatching {
+            context.getSystemService(SubscriptionManager::class.java)
+                ?.activeSubscriptionInfoList
+                ?.map { it.subscriptionId }
+                ?.toSet()
+                ?: emptySet()
+        }.getOrNull()
+        if (activeSubscriptionIds != null && subscriptionId !in activeSubscriptionIds) {
+            return Result.failure(
+                IllegalStateException(
+                    "The selected Amtel SIM is no longer available. Select it again in Settings."
+                )
+            )
+        }
+        return if (silent) {
+            executeSilentUssd(ussdCode, subscriptionId)
+        } else {
+            executeInteractiveUssd(ussdCode, subscriptionId)
+        }
     }
 
     private suspend fun executeSilentUssd(

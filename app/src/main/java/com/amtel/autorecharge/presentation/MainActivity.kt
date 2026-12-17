@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -34,15 +36,21 @@ import androidx.navigation.compose.rememberNavController
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.ussd.AmtelPinRules
 import com.amtel.autorecharge.presentation.navigation.AppNavHost
 import com.amtel.autorecharge.presentation.navigation.Screen
 import com.amtel.autorecharge.presentation.onboarding.AccountPromptEligibility
 import com.amtel.autorecharge.presentation.onboarding.AccountSignInPromptDialog
+import com.amtel.autorecharge.presentation.onboarding.OnboardingSetupState
+import com.amtel.autorecharge.presentation.onboarding.OnboardingSimOption
 import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
 import com.amtel.autorecharge.presentation.onboarding.PermissionOnboardingScreen
+import com.amtel.autorecharge.presentation.sync.ForegroundCustomerSync
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
 import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -50,6 +58,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var sessionStore: OnlineSessionStore
+
+    @Inject
+    lateinit var settings: SettingsDataStore
+
+    @Inject
+    lateinit var customerSyncRepository: CustomerSyncRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 SettingsDataStore.ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             CasriDataAmtelTheme(darkTheme = darkTheme) {
+                ForegroundCustomerSync(customerSyncRepository)
                 val context = LocalContext.current
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
@@ -75,6 +90,9 @@ class MainActivity : ComponentActivity() {
                 }
                 var accountPromptSeen by rememberSaveable {
                     mutableStateOf(preferences.getBoolean(ACCOUNT_PROMPT_SEEN_KEY, false))
+                }
+                var pinSkipped by rememberSaveable {
+                    mutableStateOf(preferences.getBoolean(PIN_SKIPPED_KEY, false))
                 }
                 val markAccountPromptSeen = {
                     preferences.edit().putBoolean(ACCOUNT_PROMPT_SEEN_KEY, true).apply()
@@ -91,6 +109,12 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(navController = navController)
                     if (!permissionsDone) {
                         PermissionOnboardingHost(
+                            settings = settings,
+                            pinSkipped = pinSkipped,
+                            onPinSkipped = {
+                                preferences.edit().putBoolean(PIN_SKIPPED_KEY, true).apply()
+                                pinSkipped = true
+                            },
                             onFinished = {
                                 preferences.edit()
                                     .putBoolean(ONBOARDING_COMPLETED_KEY, true)
@@ -116,18 +140,44 @@ class MainActivity : ComponentActivity() {
         const val ONBOARDING_PREFERENCES = "startup_permission_request"
         const val ONBOARDING_COMPLETED_KEY = "completed"
         const val ACCOUNT_PROMPT_SEEN_KEY = "account_prompt_seen"
+        const val PIN_SKIPPED_KEY = "pin_skipped"
     }
 }
 
 /**
- * Hosts the first-run onboarding: reads the current Android state, wires user-triggered
- * launchers, and refreshes after permission dialogs or a return from system settings.
+ * Hosts the first-run onboarding: reads the current Android and stored settings state, wires
+ * user-triggered launchers, and refreshes after permission dialogs or a return from settings.
  */
 @Composable
-private fun PermissionOnboardingHost(onFinished: () -> Unit) {
+private fun PermissionOnboardingHost(
+    settings: SettingsDataStore,
+    pinSkipped: Boolean,
+    onPinSkipped: () -> Unit,
+    onFinished: () -> Unit
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(readOnboardingStatus(context)) }
-    val refresh = { status = readOnboardingStatus(context) }
+    var overlayGranted by remember { mutableStateOf(canDrawOverlays(context)) }
+    var simOptions by remember { mutableStateOf(loadSimOptions(context)) }
+    var pinDraft by rememberSaveable { mutableStateOf("") }
+
+    val amtelSubscriptionId by settings.amtelSubscriptionId
+        .collectAsStateWithLifecycle(initialValue = -1)
+    val amtelSimNotOnDevice by settings.amtelSimNotOnDevice
+        .collectAsStateWithLifecycle(initialValue = false)
+    val overlayEnabled by settings.overlayEnabled
+        .collectAsStateWithLifecycle(initialValue = true)
+    val paymentSmsSubscriptionId by settings.paymentSmsSubscriptionId
+        .collectAsStateWithLifecycle(initialValue = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS)
+    val savedPin by settings.amtelPin
+        .collectAsStateWithLifecycle(initialValue = "")
+
+    val refresh = {
+        status = readOnboardingStatus(context)
+        overlayGranted = canDrawOverlays(context)
+        simOptions = loadSimOptions(context)
+    }
 
     val smsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -150,6 +200,42 @@ private fun PermissionOnboardingHost(onFinished: () -> Unit) {
 
     PermissionOnboardingScreen(
         status = status,
+        setup = OnboardingSetupState(
+            overlayEnabled = overlayEnabled,
+            overlayGranted = overlayGranted,
+            amtelSubscriptionId = amtelSubscriptionId,
+            amtelSimNotOnDevice = amtelSimNotOnDevice,
+            paymentSmsSimChosen = true,
+            pinConfigured = savedPin.isNotBlank(),
+            pinSkipped = pinSkipped
+        ),
+        simOptions = simOptions,
+        paymentSmsSubscriptionId = paymentSmsSubscriptionId,
+        pinDraft = pinDraft,
+        onPinDraftChange = { pinDraft = it },
+        onSavePin = {
+            if (pinDraft.isNotEmpty() && AmtelPinRules.validationError(pinDraft) == null) {
+                val pin = pinDraft
+                scope.launch {
+                    settings.setAmtelPin(pin)
+                    pinDraft = ""
+                }
+            }
+        },
+        onSkipPin = {
+            pinDraft = ""
+            onPinSkipped()
+        },
+        onEnableOverlay = { openOverlaySettings(context) },
+        onSelectAmtelSim = { id ->
+            scope.launch { settings.setAmtelSubscriptionId(id) }
+        },
+        onAmtelNotOnDeviceChange = { notOnDevice ->
+            scope.launch { settings.setAmtelSimNotOnDevice(notOnDevice) }
+        },
+        onSelectPaymentSim = { id ->
+            scope.launch { settings.setPaymentSmsSubscriptionId(id) }
+        },
         onRequestSms = {
             smsLauncher.launch(
                 arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
@@ -169,6 +255,33 @@ private fun PermissionOnboardingHost(onFinished: () -> Unit) {
         onContinueLater = onFinished,
         onFinish = onFinished
     )
+}
+
+private fun canDrawOverlays(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+
+private fun openOverlaySettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:${context.packageName}")
+    )
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+    }
+}
+
+private fun loadSimOptions(context: Context): List<OnboardingSimOption> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        return emptyList()
+    }
+    val manager = context.getSystemService(SubscriptionManager::class.java)
+    return manager.activeSubscriptionInfoList?.map {
+        OnboardingSimOption(it.subscriptionId, "SIM ${it.subscriptionId} - ${it.carrierName}")
+    } ?: emptyList()
 }
 
 private fun readOnboardingStatus(context: Context): OnboardingStatus {

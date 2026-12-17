@@ -15,12 +15,20 @@ import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.data.repository.CustomerCsvFileReader
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
 import com.amtel.autorecharge.domain.automation.AutomationReadiness
+import com.amtel.autorecharge.domain.customerimport.CsvFileError
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvImportResult
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvParseResult
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvPreview
+import com.amtel.autorecharge.domain.usecase.CustomerCsvImportUseCase
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
+import com.amtel.autorecharge.domain.ussd.DetectedSim
+import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,12 +47,15 @@ class SettingsViewModel @Inject constructor(
     private val readinessProvider: AndroidAutomationReadiness,
     private val sessionStore: OnlineSessionStore,
     private val backupUseCase: ExportImportBackupUseCase,
+    private val csvImportUseCase: CustomerCsvImportUseCase,
+    private val csvFileReader: CustomerCsvFileReader,
     private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state
     private val pendingWrites = mutableMapOf<String, Job>()
+    private var csvPreviewJob: Job? = null
 
     init {
         settings.amtelPin
@@ -58,12 +69,14 @@ class SettingsViewModel @Inject constructor(
         settings.amtelSubscriptionId
             .onEach {
                 _state.value = _state.value.copy(subscriptionId = it)
+                updateAmtelDetection()
                 refreshReadiness()
             }
             .launchIn(viewModelScope)
         settings.amtelSimNotOnDevice
             .onEach {
                 _state.value = _state.value.copy(amtelSimNotOnDevice = it)
+                updateAmtelDetection()
                 refreshReadiness()
             }
             .launchIn(viewModelScope)
@@ -178,15 +191,48 @@ class SettingsViewModel @Inject constructor(
     fun loadSubscriptions() {
         if (ContextCompat.checkSelfPermission(application, android.Manifest.permission.READ_PHONE_STATE)
             != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            _state.value = _state.value.copy(simList = emptyList(), amtelSimDetected = false)
+            return
+        }
 
         val subscriptionManager = application.getSystemService(SubscriptionManager::class.java)
-        val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            subscriptionManager.activeSubscriptionInfoList?.map {
-                SimInfo(it.subscriptionId, "SIM ${it.subscriptionId} - ${it.carrierName}")
-            } ?: emptyList()
-        } else emptyList()
+        val list = runCatching {
+            subscriptionManager.activeSubscriptionInfoList
+                ?.map {
+                    DetectedSim(
+                        subscriptionId = it.subscriptionId,
+                        slotIndex = it.simSlotIndex,
+                        displayName = it.displayName?.toString().orEmpty(),
+                        carrierName = it.carrierName?.toString().orEmpty()
+                    )
+                }
+                ?.sortedBy { it.slotIndex }
+                ?: emptyList()
+        }.getOrElse { emptyList() }
+
         _state.value = _state.value.copy(simList = list)
+        updateAmtelDetection()
+        refreshReadiness()
+
+        // Default only once, and only when an Amtel SIM is actually present. With no Amtel
+        // SIM the effective source stays Both SIMs without being persisted, so selecting an
+        // Amtel SIM later can still apply the required Amtel-SIM default.
+        val current = _state.value
+        if (current.amtelSimDetected) {
+            viewModelScope.launch { settings.ensurePaymentSmsSourceDefault(current.subscriptionId) }
+        }
+    }
+
+    private fun updateAmtelDetection() {
+        val current = _state.value
+        _state.value = current.copy(
+            amtelSimDetected = SimSelectionPolicy.amtelDetected(
+                current.subscriptionId,
+                current.amtelSimNotOnDevice,
+                current.simList
+            )
+        )
     }
 
     fun setPin(pin: String) {
@@ -200,7 +246,13 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setSubscriptionId(id: Int) {
-        viewModelScope.launch { settings.setAmtelSubscriptionId(id) }
+        // Only a SIM currently reported by Android can become the Amtel sending SIM.
+        if (_state.value.simList.none { it.subscriptionId == id }) return
+        viewModelScope.launch {
+            settings.setAmtelSubscriptionId(id)
+            // One-time default: an explicit payment-source choice is never overwritten.
+            settings.ensurePaymentSmsSourceDefault(id)
+        }
     }
 
     fun setAmtelSimNotOnDevice(notOnDevice: Boolean) {
@@ -273,6 +325,65 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun previewCsvImport(uri: Uri) {
+        if (_state.value.csvPreviewLoading) return
+        _state.value = _state.value.copy(
+            csvPreviewLoading = true,
+            csvPreview = null,
+            csvFileError = null,
+            csvImportResult = null
+        )
+        csvPreviewJob?.cancel()
+        csvPreviewJob = viewModelScope.launch {
+            val text = csvFileReader.read(uri).getOrElse { error ->
+                _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvFileError = CustomerCsvParseResult.Failure(
+                        error = CsvFileError.UNREADABLE_FILE,
+                        detail = error.message
+                    )
+                )
+                return@launch
+            }
+            when (val result = csvImportUseCase.preview(text)) {
+                is CustomerCsvParseResult.Success -> _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvPreview = result.preview
+                )
+                is CustomerCsvParseResult.Failure -> _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvFileError = result
+                )
+            }
+        }
+    }
+
+    fun confirmCsvImport() {
+        val preview = _state.value.csvPreview ?: return
+        if (_state.value.csvImporting) return
+        _state.value = _state.value.copy(csvImporting = true)
+        viewModelScope.launch {
+            val result = csvImportUseCase.commit(preview)
+            _state.value = _state.value.copy(
+                csvImporting = false,
+                csvPreview = null,
+                csvImportResult = result
+            )
+        }
+    }
+
+    fun dismissCsvImport() {
+        csvPreviewJob?.cancel()
+        csvPreviewJob = null
+        _state.value = _state.value.copy(
+            csvPreviewLoading = false,
+            csvPreview = null,
+            csvFileError = null,
+            csvImporting = false,
+            csvImportResult = null
+        )
+    }
+
     fun checkForUpdates() {
         if (_state.value.updateChecking) return
         _state.value = _state.value.copy(updateChecking = true, updateMessage = null, availableUpdate = null)
@@ -301,7 +412,7 @@ class SettingsViewModel @Inject constructor(
         val pin: String = "",
         val subscriptionId: Int = -1,
         val amtelSimNotOnDevice: Boolean = false,
-        val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_ANY_SIM,
+        val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
         val ussdDelayMs: Int = 6000,
         val externalReviewWindowMs: Int = SettingsDataStore.DEFAULT_EXTERNAL_REVIEW_WINDOW_MS,
         val sahalSenders: String = "",
@@ -312,7 +423,8 @@ class SettingsViewModel @Inject constructor(
         val permissions: Map<String, PermissionStatus> = emptyMap(),
         val batteryOptimized: Boolean = false,
         val overlayPermissionGranted: Boolean = false,
-        val simList: List<SimInfo> = emptyList(),
+        val simList: List<DetectedSim> = emptyList(),
+        val amtelSimDetected: Boolean = false,
         val versionName: String = "",
         val versionCode: Int = 0,
         val lastSavedAt: Long? = null,
@@ -326,10 +438,13 @@ class SettingsViewModel @Inject constructor(
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null,
         val pinError: String? = null,
+        val csvPreviewLoading: Boolean = false,
+        val csvPreview: CustomerCsvPreview? = null,
+        val csvFileError: CustomerCsvParseResult.Failure? = null,
+        val csvImporting: Boolean = false,
+        val csvImportResult: CustomerCsvImportResult? = null,
         val onlineApiConfigured: Boolean = BuildConfig.ONLINE_API_BASE_URL.isNotBlank()
     )
-
-    data class SimInfo(val id: Int, val label: String)
 
     enum class PermissionStatus {
         GRANTED,

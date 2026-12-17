@@ -19,10 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -408,19 +411,6 @@ private fun TransactionDetailsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(transaction.customerName, style = MaterialTheme.typography.titleLarge)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Transaction ID: ${transaction.id}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = {
-                            clipboardManager.setText(AnnotatedString(transaction.id.toString()))
-                        }) {
-                            Text("Copy")
-                        }
-                    }
                     Text(
                         formatDateTime(transaction.timestamp),
                         style = MaterialTheme.typography.labelSmall,
@@ -484,7 +474,21 @@ private fun TransactionDetailsSheet(
                     )
                 )
                 DetailLine("Provider", transaction.provider.uppercase())
-                transaction.amtelConfirmationRef?.let { DetailLine("Confirmation reference", it) }
+                transaction.amtelConfirmationRef?.let { confirmationRef ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DetailLine("Confirmation reference", confirmationRef, Modifier.weight(1f))
+                        IconButton(
+                            onClick = {
+                                clipboardManager.setText(AnnotatedString(confirmationRef))
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Copy confirmation reference"
+                            )
+                        }
+                    }
+                }
                 DetailLine("Recorded", formatDateTime(transaction.receivedAt))
             }
 
@@ -568,8 +572,8 @@ private fun BundlePickerSheet(
 }
 
 @Composable
-private fun DetailLine(label: String, value: String) {
-    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+private fun DetailLine(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(vertical = 2.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

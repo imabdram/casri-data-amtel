@@ -235,4 +235,25 @@ class SmsParserTest {
         assertEquals(11.98, result?.balance ?: 0.0, 0.001)
         assertTrue(result?.uniqueKey?.startsWith("MYCASH_716290450_10.0_") == true)
     }
+
+    @Test
+    fun `parse MYCASH Amtel top up without creating a payment`() {
+        val body = "B1RTOP261217.1256.C9KDmb Confirmed On 17 Dec 2026 at 12:56PM.You top-uped USD 5.00 to +252717102026. Service charge USD 0.00."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.MyCashTopUp
+
+        assertNotNull(result)
+        assertEquals(listOf(5.0), result?.amounts)
+        assertNotNull(result?.providerEventTimestamp)
+    }
+
+    @Test
+    fun `capture MyCash top ups attached to an incoming payment`() {
+        val body = "-MYCASH- waxaad USD 0.50 ka heshay MAXAMED HARIIR SHUGRI +252717619394 Tariikhda: On 16 Dec 2026 at 06:41PM Haraagaagu waa USD6.98.B1RTOP261216.1918.tlKqZC Confirmed On 16 Dec 2026 at 07:18PM.You top-uped USD 5.00 to +252717102026. Service charge USD 0.00."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals(listOf(5.0), result?.myCashTopUpAmounts)
+        assertEquals(0.5, result?.amount ?: 0.0, 0.001)
+        assertEquals(6.98, result?.balance ?: 0.0, 0.001)
+    }
 }

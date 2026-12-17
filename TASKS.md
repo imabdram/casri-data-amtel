@@ -2,7 +2,27 @@
 
 ## Completed
 
+- [x] Dashboard wallet summary now shows only observed optional wallets plus always-visible MyCash; MYCASH `B1RTOP` top-up confirmations are parsed without creating payments and subtract from the last known balance when available. Added parser and display tests and updated SMS format documentation.
+
+- [x] Split Settings Data backup into separate collapsible Backup and Import customers sections, with a small Download sample action that saves a UTF-8 customer CSV template.
+
+- [x] Simplified the signed-in Account screen: full-name identity summary, single sync action, collapsible authorized devices, and bottom Sign out action; added authenticated operator full name to the mobile session payload and encrypted session storage.
+
+- [x] Updated Unknown Payments cards so payment details appear before the sender name and Dismiss/Ignore are side-by-side outlined buttons beneath Add customer.
+
+- [x] Transactions details now copy the real Amtel confirmation reference beside its label and no longer show or copy the local database transaction ID.
+
+- [x] Added Settings → Data backup → Import customers from CSV: UTF-8 CSV through the document picker; required `name`, `paying_number`, `recharge_number`, `plan` and optional `paying_number2`, `enabled`; quoted values; plan enum/display names/USSD codes; `PhoneNormalizer` + `CustomerNumberRules` validation; duplicate detection within the file and against existing customers; preview of valid/skipped/invalid rows with reasons; explicit confirmation; and insertion through `CustomerRepository.save` so sync/outbox behavior is preserved. Existing customers are never overwritten and JSON backup import is unchanged. Added parser/use-case unit tests and compiled Compose dialog tests; connected tests were not run (no device).
+
+- [x] Updated the SIM settings UI and behavior: detected SIMs are labeled with their name and slot, the Amtel sending SIM is validated against the current SIM list, the payment SMS source defaults once to the Amtel SIM when present (otherwise Both SIMs), Both SIMs is only offered without a detected Amtel SIM, and Not on this phone keeps SMS monitoring active. Added `SimSelectionPolicy`, readiness, and Compose label tests; the unit suite and debug build pass. Connected Compose tests were not run (no device).
+- [x] Added the Dashboard wallet-balance summary for Sahal, EVCPLUS, Zaad, and MyCash. Balances update only from trusted parsed SMS, store amount/currency/wallet/updatedAt in Room v11 (`wallet_balances`), show Unavailable instead of zero, and mark balances older than 24 hours as stale. Added classifier, summary, formatter, migration, and Compose tests. Unit suite and debug build pass; connected Compose/migration tests were not run (no device).
+- [x] Added the chunked dual-device payment-sync prompt plan under `docs/features/dual-device-payment-sync/`; implementation remains pending review and must follow prompts 00–08 in order.
+- [x] Added foreground-freshness sync: immediate upload after a local customer mutation when online, stale-gated pull on app resume, bounded 20-second refresh on the visible Customers screen, duplicate-run protection via the sync mutex, and clearer pending/uploading/downloading/offline messages. Added JVM policy and Customers ViewModel tests; the pull-to-refresh Compose tests compile.
+- [ ] Two-phone latency measurement and conflict/delete/revocation verification on physical devices (no devices connected).
+- [x] Rebuilt first-run onboarding as a user-led recharge setup checklist in the required order (overlay → Amtel SIM → payment SMS SIM → Amtel PIN), with overlay/SIM/PIN state refresh, encrypted PIN saving, no-PIN interactive option, and process-safe resume from persisted settings. Added JVM setup-state tests and compiled Compose/PIN persistence tests.
+- [ ] Device verification of the new onboarding steps (overlay return refresh, SIM list, PIN save) and connected instrumentation tests (no device connected).
 - [x] Implemented administrator-assisted operator password recovery: an admin-only route validates and resets an existing operator's Better Auth password, sets `password_change_required`, revokes sessions when supported, and restores the flag if the provider fails. Added 13 mocked server tests, admin UI confirmation/pending/result feedback, and docs.
+- [x] Refreshed online sync, account, deployment, database-plan, and UX audit documentation to distinguish implemented infrastructure from pending cross-device, production-account, and physical-device verification; marked superseded UX findings as historical.
 - [ ] Physical device, Vercel Preview, and production verification of the password-reset flow (not run).
 - [x] Expanded SMS parser coverage for real-world SAHAL/EVC/MYCASH samples (outgoing `u dirtay`/`uwareejisay` ignore rules, bare EVC payer number and lowercase `ka heshay`/`Haraagagu` wording, received MYCASH `USD 10.00`); updated `SMS_FORMATS.md` and parser tests.
 - [x] Removed the redundant Automation screen and navigation route; automation readiness stays on Dashboard/Settings and background services are unchanged.
@@ -48,6 +68,7 @@
 
 ## In Progress
 
+- [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, two-device limit, removal confirmation, offline state); no device was connected during implementation.
 - [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
 - [x] Validate the larger payer number font and avatar-free Unknown Payments layout with a debug build.
 - [x] Support both MYCASH merchant and subscriber variants, including merchant label and colon-formatted balance; parser tests added.
@@ -75,7 +96,7 @@
 - [x] Polish recharge overlay: rounded card, customer/Amtel/amount/plan context, large countdown, prominent Cancel
 - [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
 - [ ] Daily-use responsiveness pass: measure and improve startup/first useful content, Add Customer readiness/save, failed-attempt discovery/actions, transaction search/first content, and long-list scrolling; see `docs/future-updates/02-performance/00_APP_PERFORMANCE_PLAN.md`
-- [ ] Optional: add EVC/ZAAD parser refinement once real sample SMS are captured
+- [ ] Optional: add ZAAD parser refinement once real sample SMS are captured; EVCPLUS parser coverage is complete.
 - [x] Add user-triggered GitHub Release update checking and APK download link in Settings
 
 ## Done & Verified

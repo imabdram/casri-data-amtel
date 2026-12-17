@@ -3,24 +3,22 @@ package com.amtel.autorecharge.presentation.unknown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border.BorderStroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -295,7 +293,6 @@ internal fun IgnoreNumberDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnknownPaymentCard(
     payment: UnknownPaymentEntity,
@@ -307,54 +304,55 @@ private fun UnknownPaymentCard(
     CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                text = payment.senderName,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Text(
                 text = formatMoney(payment.amount),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.End
             )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = formatRelativeTime(payment.timestamp, now),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End
+            )
         }
         Text(
-            text = "Payment number ${payment.payingNumber}",
-            style = MaterialTheme.typography.bodyMedium,
+            text = payment.payingNumber,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(top = CasriSpacing.Micro)
         )
         Text(
-            text = formatRelativeTime(payment.timestamp, now),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = payment.senderName,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = CasriSpacing.Tight)
         )
         CasriPrimaryButton(
             text = "Add customer",
             onClick = onAddCustomer,
+            compact = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = CasriSpacing.Tight)
         )
-        FlowRow(
-            modifier = Modifier.padding(top = CasriSpacing.Micro),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Tight),
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            TextButton(
+            OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Dismiss this payment") }
-            TextButton(
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f)
+            ) { Text("Dismiss") }
+            OutlinedButton(
                 onClick = onIgnore,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Ignore future payments from this number") }
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f)
+            ) { Text("Ignore") }
         }
-        Text(
-            text = "Dismiss removes this item only. Ignore stops future payments from this number.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

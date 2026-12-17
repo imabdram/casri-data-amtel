@@ -28,11 +28,11 @@ Do not move an item to implementation until the affected files, risks, dependenc
   - USB regression results are recorded where device behavior matters.
 - Investigation required: Identify critical flows and affected Compose screens/services.
 
-### FEAT-003 — Refine EVC/ZAAD SMS parsing
+### FEAT-003 — Refine ZAAD SMS parsing
 
 - Size: Medium
-- Purpose: Support additional confirmed SMS formats after safe sample messages are available.
-- Status: Backlog
+- Purpose: Support additional confirmed ZAAD SMS formats after safe sample messages are available.
+- Status: Backlog. EVC/EVCPLUS parser coverage is complete; only ZAAD refinement remains.
 - Dependencies: Sanitized real samples, parser rules, parser registry, and parser tests.
 - Initial acceptance criteria:
   - New formats are documented in `SMS_FORMATS.md`.

@@ -11,7 +11,16 @@ sealed class ParsedSms {
         val uniqueKey: String,
         val timestamp: Long = System.currentTimeMillis(),
         val providerEventTimestamp: Long? = null,
-        val fingerprint: String = uniqueKey
+        val fingerprint: String = uniqueKey,
+        val myCashTopUpAmounts: List<Double> = emptyList(),
+        val myCashTopUpTimestamp: Long? = null
+    ) : ParsedSms()
+
+    data class MyCashTopUp(
+        val amounts: List<Double>,
+        val rawSms: String,
+        val timestamp: Long = System.currentTimeMillis(),
+        val providerEventTimestamp: Long? = null
     ) : ParsedSms()
 
     data class AmtelConfirmation(

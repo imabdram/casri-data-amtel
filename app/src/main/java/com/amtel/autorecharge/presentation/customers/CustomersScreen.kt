@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,11 +47,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriDangerButton
@@ -69,6 +72,7 @@ import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.ussdCode
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +81,18 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val pendingRecharge by viewModel.pendingRecharge.collectAsStateWithLifecycle()
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    // Bounded foreground refresh: only while this screen is visible, and only when stale.
+    // It stops automatically when the screen leaves composition or the app is paused.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshIfStale()
+                delay(CustomerSyncRefreshPolicy.ACTIVE_REFRESH_INTERVAL_MS)
+            }
+        }
+    }
 
     var showForm by remember { mutableStateOf(false) }
     var editingCustomer by remember { mutableStateOf<CustomerEntity?>(null) }

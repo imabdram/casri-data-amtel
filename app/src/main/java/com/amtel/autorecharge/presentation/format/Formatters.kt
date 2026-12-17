@@ -27,6 +27,22 @@ fun formatShortDay(timestamp: Long): String =
 fun formatTime(timestamp: Long): String =
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
 
+/** Short elapsed-time label, e.g. "just now", "10 min ago", "3 h ago", "14 Dec". */
+fun formatTimeAgo(timestamp: Long, now: Long): String {
+    val elapsed = (now - timestamp).coerceAtLeast(0)
+    val minutes = elapsed / 60_000
+    return when {
+        elapsed < 60_000 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        else -> formatShortDay(timestamp)
+    }
+}
+
+/** Wallet amounts always keep their currency label; no bare financial value is shown. */
+fun formatWalletAmount(currency: String, amount: Double): String =
+    "$currency " + String.format(Locale.US, "%,.2f", amount)
+
 /** Device-local start of the day containing [timestamp]. */
 fun startOfDay(timestamp: Long): Long = Calendar.getInstance().apply {
     timeInMillis = timestamp

@@ -11,24 +11,23 @@ This is the current ordered plan and status. It supersedes older email-based onb
 - Passwords are not stored or hashed in app-owned tables. `password_change_required` is only an enforcement flag.
 - Public sign-up stays disabled. Account recovery is an admin reset to a new initial password, followed by another forced change.
 
-## Current status
+## Current status (refreshed 2026-12-17)
 
 | Area | Status |
 |---|---|
-| Neon development branch | Managed Better Auth enabled; migrations `0001`, `0002`, and `0003` applied. Production branch remains unchanged. |
+| Neon development branch | Managed Better Auth enabled; migrations `0001`, `0002`, and `0003` applied. |
 | Admin website | Protected Next.js app and APIs implemented; local production build passes. |
 | Vercel/GitHub | `admin-web` project connected to `imabdram/casri-data-amtel`, root `admin-web/`, branch `main`. |
 | Vercel Preview | Latest Preview uses the development Neon environment; health endpoint returned `ok`; Preview is protected by Vercel login. Use the latest deployment URL. |
-| Android | Login, encrypted session, device enrollment/revocation, readiness status, explicit Amtel-unavailable role, customer outbox/pull sync, and WorkManager background sync implemented. Room remains authoritative; sync is customer-only and never triggers USSD. Safety/privacy fixes in Decision 23 are pending. |
-| Production | Not migrated, configured, or deployed. No admin identity has been bootstrapped. |
+| Android | Login, encrypted session, device enrollment/revocation, readiness status, explicit Amtel-unavailable role, customer outbox/pull sync, WorkManager background sync, PIN privacy, raw-SMS cleanup, atomic duplicate protection, and permission onboarding are implemented. Room remains authoritative; sync is customer-only and never triggers USSD. Cross-device, WorkManager, and physical-device verification remain pending. |
+| Production | Production Neon migrations, Vercel environment, administrator bootstrap, and the admin website deployment are recorded as complete in `TASKS.md` and `docs/WEBSITE_DEPLOYMENT.md`. Production operator creation and mobile rollout verification remain pending. |
 
 ## Ordered remaining work
 
-1. **Production database:** review and apply app migrations to the production Neon branch; configure production `DATABASE_URL`, matching Managed Better Auth URL, and rate-limit secret in Vercel Production. Keep Preview on development values.
-2. **Private first-admin bootstrap:** on Windows, follow the two-command PowerShell example in `admin-web/README.md` if the unsigned script is blocked. The execution-policy override is process-only and does not change the saved policy. The script prompts for the owner-chosen initial password without echoing it. Sign in through the protected website and change it immediately.
-3. **Android safety/privacy hardening (Decision 23):** mask/encrypt the Amtel PIN, clear raw SMS after 30 days, gate USSD on a valid Amtel SIM and the master switch, add USSD timeout/recovery, make duplicate protection atomic, add `MIGRATION_6_7` to `ALL_MIGRATIONS`, and harden foreground-service/permission onboarding.
-4. **Customer sync verification and conflict policy:** switch customer conflicts to latest-edit-wins using `updatedAt` plus version/sequence tie-break, include website edits, and verify two-device isolation, device revocation, WorkManager sync, and backups. Never sync PINs, raw SMS, or SIM subscription IDs. Transactions/payments remain later scope.
-5. **Rollout:** deploy production gradually after safety fixes and real two-device tests pass. Ordinary sync must never initiate USSD.
+1. **Preview and production verification:** verify operator creation, forced first sign-in, password change, device registration, and safe error/timeout behavior with designated test accounts before creating a real operator.
+2. **Cross-device verification:** test latest-edit-wins conflicts, account isolation, tombstones, WorkManager retry/recovery, device revocation, backups, and offline/reconnect behavior on authorized test devices.
+3. **Physical safety verification:** validate USSD timeout/recovery, foreground-service startup, SIM gating, and permission recovery on supported Android devices. Never use a real recharge during automated testing.
+4. **Rollout:** proceed only after the Preview, production-build, and authorized device checks pass. Ordinary sync must never initiate USSD.
 
 ## Fixed system boundaries
 

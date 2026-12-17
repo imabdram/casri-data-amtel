@@ -75,6 +75,15 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - The amount, payer number, date/time, and balance feed the existing MYCASH duplicate key.
 - Both merchant and subscriber numbers are normalized to the local phone-number form before customer matching.
 
+### MYCASH Amtel top-up confirmation
+```text
+B1RTOP261217.1256.C9KDmb Confirmed On 17 Dec 2026 at 12:56PM.You top-uped USD 5.00 to +252717102026. Service charge USD 0.00.
+```
+- A `B1RTOP... Confirmed ... You top-uped USD <amount>` message is a wallet top-up event, not an incoming customer payment, and must not create an Unknown Payment or recharge.
+- If a previous MYCASH balance is available, the dashboard subtracts the top-up amount from it and stores the result as the latest estimated balance.
+- When a MYCASH incoming-payment SMS and one or more top-up confirmations are concatenated, the incoming payment remains the payment event and the top-up amounts are subtracted from its reported balance.
+- Top-up-only messages cannot establish a balance when no previous MYCASH balance exists; the dashboard keeps the balance unavailable rather than guessing.
+
 ## EVC (`192` / `EVCPlus`)
 
 ### Sample — bare payer number and lowercase balance

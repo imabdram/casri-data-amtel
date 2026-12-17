@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.local.AmtelSimReadiness
 import com.amtel.autorecharge.domain.automation.AutomationReadiness
@@ -36,7 +37,11 @@ class AndroidAutomationReadiness @Inject constructor(
             AutomationReadinessInputs(
                 masterSwitchOn = masterSwitchOn,
                 smsAccessGranted = isGranted(Manifest.permission.RECEIVE_SMS),
-                amtelSimReady = AmtelSimReadiness.isReady(subscriptionId, amtelSimNotOnDevice),
+                amtelSimReady = AmtelSimReadiness.isReady(
+                    subscriptionId,
+                    amtelSimNotOnDevice,
+                    detectedSubscriptionIds()
+                ),
                 callPhoneGranted = isGranted(Manifest.permission.CALL_PHONE),
                 overlayEnabled = overlayEnabled,
                 overlayGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
@@ -52,4 +57,15 @@ class AndroidAutomationReadiness @Inject constructor(
 
     private fun isGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Null when phone-state access is unavailable; readiness then keeps the stored-ID rule. */
+    private fun detectedSubscriptionIds(): Set<Int>? {
+        if (!isGranted(Manifest.permission.READ_PHONE_STATE)) return null
+        return runCatching {
+            context.getSystemService(SubscriptionManager::class.java)
+                ?.activeSubscriptionInfoList
+                ?.map { it.subscriptionId }
+                ?.toSet()
+        }.getOrNull()
+    }
 }

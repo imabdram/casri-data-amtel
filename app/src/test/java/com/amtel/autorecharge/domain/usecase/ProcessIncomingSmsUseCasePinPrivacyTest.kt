@@ -15,6 +15,7 @@ import com.amtel.autorecharge.testing.FakeRechargeSettings
 import com.amtel.autorecharge.testing.FakeSmsNotifier
 import com.amtel.autorecharge.testing.FakeTransactionRepository
 import com.amtel.autorecharge.testing.FakeUnknownPaymentRepository
+import com.amtel.autorecharge.testing.FakeWalletBalanceRepository
 import com.amtel.autorecharge.testing.SYNTHETIC_PIN
 import com.amtel.autorecharge.testing.allFieldValues
 import kotlinx.coroutines.test.runTest
@@ -61,7 +62,8 @@ class ProcessIncomingSmsUseCasePinPrivacyTest {
             bundleRepository = FakeBundleRepository(),
             settings = settings,
             ussdQueueManager = queue,
-            notificationHelper = notifier
+            notificationHelper = notifier,
+            walletBalanceRepository = FakeWalletBalanceRepository()
         )(payment)
 
         val stored = database.transactions.single()

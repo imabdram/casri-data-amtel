@@ -6,9 +6,17 @@ Scope: Compose navigation, dashboard, Customers, Transactions, Settings, first-r
 
 This is a UX inspection, not the authoritative behavior specification. For current implemented logic and safety edge cases, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
-## Status refresh — 2026-12-14
+## Status refresh — 2026-12-17
 
-This document includes an original inspection snapshot and recommendations. The Add Customer redesign, grouped Zone 2/Zone 1 plan choices, explicit plan selection, Unknown Payments reuse of the full-screen form, and customer-number format rules have since been implemented. Do not treat superseded findings below as current defects. Current number rules accept payer prefixes 090/061/063 (10 digits) or 90/61/63 (9 digits), and Amtel prefixes 071 (10 digits) or 71 (9 digits). Latest edits still need build/test and physical-device verification; see `TASKS.md`.
+This document includes an original inspection snapshot and recommendations. The Add Customer redesign, grouped Zone 2/Zone 1 plan choices, explicit plan selection, Unknown Payments reuse of the full-screen form, customer-number format rules, user-led permission onboarding, unified automation readiness, transaction attention rows, and customer-detail recharge confirmation have since been implemented. Do not treat superseded findings below as current defects. Current number rules accept payer prefixes 090/061/063 (10 digits) or 90/61/63 (9 digits), and Amtel prefixes 071 (10 digits) or 71 (9 digits). Remaining verification is tracked in `TASKS.md`.
+
+### Current implementation baseline
+
+- First launch uses an in-app permission onboarding screen. Permission requests and battery settings are user-triggered, and users can continue later.
+- Automation readiness is evaluated through one shared model across Dashboard and Settings. The removed Automation destination is no longer part of the active navigation.
+- Customer details, transaction retry/approval, and bundle-send flows use explicit confirmation before queueing a USSD recharge.
+- Transaction rows show short attention reasons and Review/Retry actions for failed, invalid, or manual-review states.
+- Remaining work is primarily verification: updated instrumentation coverage, Samsung A17 form/inset behavior, theme/accessibility checks, physical USSD recovery checks, and online cross-device/production checks.
 
 ## Requested UX direction
 
@@ -46,21 +54,23 @@ Primary navigation is:
 
 Automation is still a background capability, but it is not a primary destination. Unknown payments remain reachable from the Dashboard quick actions.
 
-## Findings
+## Historical findings and recommendations
+
+The findings below are retained as an audit trail. Items marked resolved or superseded are not current defects. In particular, the first-run permission flow, Dashboard readiness copy, and manual recharge confirmation findings below describe the pre-redesign state. Use the current implementation baseline above and `TASKS.md` for active work.
 
 ### High priority
 
-1. **First-run permissions interrupt the first screen.**
+1. **Resolved: first-run permissions interrupt the first screen.**
    The app requests SMS, phone, notification, and battery permissions sequentially. Users may not understand why each permission is needed, and the app can appear blocked behind Android permission dialogs.
 
    Recommended change: add a short in-app permission explanation before each system request, show progress such as “Step 1 of 4,” and provide a clear recovery path in Settings when a permission is denied.
 
-2. **Master Switch meaning is not explicit enough.**
+2. **Resolved: Master Switch meaning is not explicit enough.**
    The Dashboard switch controls automatic recharge, but the label is visual-only and the supporting copy is below the balance card.
 
    Recommended change: add an explicit “Automatic recharge” label, a short description, and a confirmation warning when turning it on for the first time.
 
-3. **Manual recharge actions need stronger safety feedback.**
+3. **Resolved: manual recharge actions need stronger safety feedback.**
    “Recharge,” “Retry,” and “Approve & Send” can start the same USSD queue. The user should see the target, amount, bundle, and a final confirmation before sending.
 
    Recommended change: use a confirmation sheet with an explicit “Send recharge” action, then show queued/sending/success/failure feedback.
@@ -78,17 +88,17 @@ Automation is still a background capability, but it is not a primary destination
 
    Recommended change: add an AlertDialog explaining that history is retained but the customer mapping is removed, with Cancel as the safe default.
 
-7. **Dashboard quick actions use horizontal scrolling.**
+7. **Resolved: Dashboard quick actions use horizontal scrolling.**
    Unknown, Customers, and Transactions may not all be visible on smaller screens, and there is no visible indication that the row scrolls.
 
    Recommended change: use a two-column action grid or vertically stacked buttons so all important actions are discoverable.
 
-8. **Customers tabs are crowded into the TopAppBar action area.**
+8. **Resolved: Customers tabs are crowded into the TopAppBar action area.**
    The Customers/ Ignored TabRow is placed inside the app-bar actions, which can become cramped on narrow devices and with larger font settings.
 
    Recommended change: place the TabRow below the TopAppBar as a full-width section.
 
-9. **Transaction status actions need context.**
+9. **Resolved: transaction status actions need context.**
    Retry, Dismiss, Send Bundle, and Approve & Send appear conditionally, but the reason for failure or manual review is not visible in the lightweight list row.
 
    Recommended change: show a concise reason and use status-specific explanatory text before the action buttons.
@@ -110,8 +120,8 @@ Automation is still a background capability, but it is not a primary destination
 17. **Resolved: Settings uses grouped sections.**
    SIM, permissions, recharge automation, advanced SMS configuration, backup, appearance, background operation, and app information have separate sections; advanced SMS configuration and appearance are collapsible.
 
-18. **Partially resolved: permission rows are human-readable.**
-   Permission rows show friendly labels, status, explanation, and actions. A single overall setup-readiness summary is not confirmed as implemented; keep this as a follow-up only if current Settings inspection still finds it missing.
+18. **Resolved in code; verify on device: permission rows are human-readable.**
+   Permission rows show friendly labels, status, explanation, and actions. The shared automation-readiness model now supplies the overall readiness state; device verification remains open.
 
 19. **Button hierarchy is inconsistent.**
    Large buttons, small text buttons, and controls inside rows compete for attention. This is especially risky in Add Customer and Settings.

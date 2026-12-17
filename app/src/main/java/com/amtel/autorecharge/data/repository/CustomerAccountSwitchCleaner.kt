@@ -20,6 +20,7 @@ internal class CustomerAccountSwitchCleaner(
             database.ignoredNumberDao().deleteAll()
             database.externalRechargeDao().deleteAll()
             database.amtelSalesEventDao().deleteAll()
+            database.walletBalanceDao().deleteAll()
             database.customerSyncStateDao().save(
                 CustomerSyncStateEntity(
                     accountId = accountId,

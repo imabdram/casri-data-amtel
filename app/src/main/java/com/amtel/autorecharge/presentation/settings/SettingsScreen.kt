@@ -85,7 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
+import com.amtel.autorecharge.data.local.AmtelSimReadiness
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.domain.ussd.PaymentSmsSource
+import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
 import com.amtel.autorecharge.presentation.components.CasriBanner
@@ -192,6 +195,20 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.import(it) } }
 
+    val csvImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.previewCsvImport(it) } }
+
+    val csvSampleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { sampleUri ->
+            context.contentResolver.openOutputStream(sampleUri)?.use { output ->
+                output.write(CUSTOMER_CSV_SAMPLE.toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { activity?.let(viewModel::refreshPermissions) }
@@ -295,15 +312,18 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     )
                 }
                 SettingsSection(
-                    title = "SIM Card",
+                    title = "SIM Cards",
                     icon = Icons.Outlined.SimCard,
-                    subtitle = "Amtel SIM, payment SMS SIM, and Amtel PIN",
+                    subtitle = "Amtel SIM, payment SMS source, and Amtel PIN",
                     initiallyExpanded = false
                 ) {
                     SimCardContent(
                         state = state,
                         menuExpanded = simMenuExpanded,
-                        onMenuExpandedChange = { simMenuExpanded = it },
+                        onMenuExpandedChange = {
+                            if (it) viewModel.loadSubscriptions()
+                            simMenuExpanded = it
+                        },
                         onSelectSim = viewModel::setSubscriptionId,
                         onNotOnDeviceChange = viewModel::setAmtelSimNotOnDevice
                     )
@@ -311,7 +331,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     PaymentSmsSimContent(
                         state = state,
                         menuExpanded = paymentSimMenuExpanded,
-                        onMenuExpandedChange = { paymentSimMenuExpanded = it },
+                        onMenuExpandedChange = {
+                            if (it) viewModel.loadSubscriptions()
+                            paymentSimMenuExpanded = it
+                        },
                         onSelectSim = viewModel::setPaymentSmsSubscriptionId
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -351,6 +374,15 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     onImport = { importLauncher.launch(arrayOf("application/json")) }
                 )
 
+                CustomerImportSection(
+                    onImport = {
+                        csvImportLauncher.launch(
+                            arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv")
+                        )
+                    },
+                    onDownloadSample = { csvSampleLauncher.launch("customers_sample.csv") }
+                )
+
                 AppearanceSection(state = state, viewModel = viewModel)
 
                 AppInfoSection(
@@ -360,6 +392,20 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                 )
             }
         }
+    }
+
+    if (state.csvPreviewLoading || state.csvPreview != null ||
+        state.csvFileError != null || state.csvImportResult != null
+    ) {
+        CustomerCsvImportDialog(
+            loading = state.csvPreviewLoading,
+            preview = state.csvPreview,
+            fileError = state.csvFileError,
+            importing = state.csvImporting,
+            result = state.csvImportResult,
+            onConfirm = viewModel::confirmCsvImport,
+            onDismiss = viewModel::dismissCsvImport
+        )
     }
 }
 
@@ -372,7 +418,19 @@ private fun SimCardContent(
     onSelectSim: (Int) -> Unit,
     onNotOnDeviceChange: (Boolean) -> Unit
 ) {
-    val selectedSim = state.simList.find { it.id == state.subscriptionId }
+    val selectedSim = state.simList.find { it.subscriptionId == state.subscriptionId }
+    val detectedIds = state.simList.map { it.subscriptionId }.toSet()
+    val readiness = AmtelSimReadiness.status(
+        state.subscriptionId,
+        state.amtelSimNotOnDevice,
+        detectedIds
+    )
+    val canSend = SimSelectionPolicy.isAmtelSendReady(
+        state.subscriptionId,
+        state.amtelSimNotOnDevice,
+        state.simList
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
         ExposedDropdownMenuBox(
             expanded = menuExpanded,
@@ -381,8 +439,10 @@ private fun SimCardContent(
         ) {
             OutlinedTextField(
                 value = when {
-                    state.amtelSimNotOnDevice -> "Amtel SIM is not on this device"
-                    else -> selectedSim?.label ?: "Select Amtel SIM"
+                    state.amtelSimNotOnDevice -> "Not on this phone"
+                    selectedSim != null -> selectedSim.label
+                    state.subscriptionId >= 0 -> "Selected SIM is no longer detected"
+                    else -> "Select Amtel SIM"
                 },
                 onValueChange = {},
                 readOnly = true,
@@ -408,7 +468,7 @@ private fun SimCardContent(
                     DropdownMenuItem(
                         text = { Text(sim.label) },
                         onClick = {
-                            onSelectSim(sim.id)
+                            onSelectSim(sim.subscriptionId)
                             onMenuExpandedChange(false)
                         }
                     )
@@ -417,23 +477,23 @@ private fun SimCardContent(
         }
 
         Text(
-            text = when {
-                state.amtelSimNotOnDevice -> "Amtel sending is disabled because its SIM is not on this device."
-                selectedSim != null -> "Selected: ${selectedSim.label}"
-                else -> "No SIM selected yet. Select an Amtel SIM before sending recharges."
+            text = if (canSend) {
+                "This phone can send Amtel recharges."
+            } else {
+                "This phone cannot send Amtel recharges: $readiness."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (selectedSim != null && !state.amtelSimNotOnDevice) CasriTheme.colors.success
-            else CasriTheme.colors.warning
+            color = if (canSend) CasriTheme.colors.success else CasriTheme.colors.warning
         )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Amtel SIM is not on this device", style = MaterialTheme.typography.bodyMedium)
+                Text("Amtel SIM is not on this phone", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "This is different from having no SIM selected. Recharges stay disabled until an Amtel SIM is assigned.",
+                    "Recharges stay disabled, but SMS monitoring continues.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -454,11 +514,11 @@ private fun PaymentSmsSimContent(
     onMenuExpandedChange: (Boolean) -> Unit,
     onSelectSim: (Int) -> Unit
 ) {
-    val selected = state.simList.find { it.id == state.paymentSmsSubscriptionId }
+    val selected = state.simList.find { it.subscriptionId == state.paymentSmsSubscriptionId }
     val selectionLabel = when (state.paymentSmsSubscriptionId) {
-        SettingsDataStore.PAYMENT_SMS_ANY_SIM -> "Any SIM (current behavior)"
-        SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this device"
-        else -> selected?.label ?: "Select payment SMS SIM"
+        PaymentSmsSource.BOTH_SIMS -> "Both SIMs"
+        PaymentSmsSource.NOT_ON_DEVICE -> "Not on this phone"
+        else -> selected?.label ?: "Select payment SMS source"
     }
     Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
         ExposedDropdownMenuBox(
@@ -470,33 +530,39 @@ private fun PaymentSmsSimContent(
                 value = selectionLabel,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Payment SMS receive role") },
+                label = { Text("Payment SMS source") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuExpanded) },
                 modifier = Modifier.fillMaxWidth().menuAnchor()
             )
             ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { onMenuExpandedChange(false) }) {
-                DropdownMenuItem(
-                    text = { Text("Any SIM (current behavior)") },
-                    onClick = { onSelectSim(SettingsDataStore.PAYMENT_SMS_ANY_SIM); onMenuExpandedChange(false) }
-                )
                 state.simList.forEach { sim ->
                     DropdownMenuItem(
                         text = { Text(sim.label) },
-                        onClick = { onSelectSim(sim.id); onMenuExpandedChange(false) }
+                        onClick = { onSelectSim(sim.subscriptionId); onMenuExpandedChange(false) }
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("Not on this device") },
-                    onClick = { onSelectSim(SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE); onMenuExpandedChange(false) }
+                    text = { Text("Not on this phone") },
+                    onClick = { onSelectSim(PaymentSmsSource.NOT_ON_DEVICE); onMenuExpandedChange(false) }
                 )
+                if (SimSelectionPolicy.showBothSimsOption(state.amtelSimDetected)) {
+                    DropdownMenuItem(
+                        text = { Text("Both SIMs") },
+                        onClick = { onSelectSim(PaymentSmsSource.BOTH_SIMS); onMenuExpandedChange(false) }
+                    )
+                }
             }
         }
         Text(
             text = when {
-                state.paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Payment SMS matching is disabled on this phone."
-                state.paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_ANY_SIM -> "Payment messages from either SIM are accepted."
-                selected != null -> "Payment messages are accepted from ${selected.label}."
-                else -> "The selected SIM is not currently available."
+                state.paymentSmsSubscriptionId == PaymentSmsSource.NOT_ON_DEVICE ->
+                    "SMS monitoring stays active on this phone. The payment SIM is elsewhere."
+                state.paymentSmsSubscriptionId == PaymentSmsSource.BOTH_SIMS ->
+                    "Trusted payment messages from both SIMs are accepted."
+                selected != null ->
+                    "Payment messages are accepted from ${selected.label}."
+                else ->
+                    "The selected SIM is not currently available. SMS monitoring remains active."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -820,19 +886,12 @@ private fun BackupSection(
     onExport: () -> Unit,
     onImport: () -> Unit
 ) {
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionIcon(Icons.Outlined.CloudUpload)
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Data Backup", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Protect your app configuration and restore it when needed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    SettingsSection(
+        title = "Data backup",
+        icon = Icons.Outlined.CloudUpload,
+        subtitle = "Save or restore app data.",
+        initiallyExpanded = false
+    ) {
         Text(
             text = if (state.lastBackupAt != null) {
                 "Last backup: ${formatDateTime(state.lastBackupAt)}"
@@ -840,25 +899,17 @@ private fun BackupSection(
                 "No backup yet — export one to keep your data safe."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (state.lastBackupAt != null) {
-                CasriTheme.colors.success
-            } else {
-                CasriTheme.colors.warning
-            },
-            modifier = Modifier.padding(top = CasriSpacing.Compact)
+            color = if (state.lastBackupAt != null) CasriTheme.colors.success else CasriTheme.colors.warning
         )
-        Row(
-            modifier = Modifier.padding(top = CasriSpacing.Compact),
-            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
             CasriPrimaryButton(
-                text = "Export Backup",
+                text = "Export backup",
                 onClick = onExport,
                 icon = Icons.Outlined.CloudUpload,
                 modifier = Modifier.weight(1f)
             )
             CasriSecondaryButton(
-                text = "Import Backup",
+                text = "Import backup",
                 onClick = onImport,
                 icon = Icons.Outlined.CloudDownload,
                 modifier = Modifier.weight(1f)
@@ -866,6 +917,40 @@ private fun BackupSection(
         }
     }
 }
+
+@Composable
+private fun CustomerImportSection(
+    onImport: () -> Unit,
+    onDownloadSample: () -> Unit
+) {
+    SettingsSection(
+        title = "Import customers",
+        icon = Icons.Outlined.CloudDownload,
+        subtitle = "Add customers from a CSV file.",
+        initiallyExpanded = false
+    ) {
+        Text(
+            text = stringResource(R.string.csv_import_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        CasriPrimaryButton(
+            text = stringResource(R.string.csv_import_action),
+            onClick = onImport,
+            modifier = Modifier.fillMaxWidth()
+        )
+        TextButton(
+            onClick = onDownloadSample,
+            modifier = Modifier.align(Alignment.Start)
+        ) {
+            Text("Download sample")
+        }
+    }
+}
+
+private const val CUSTOMER_CSV_SAMPLE =
+    "name,paying_number,recharge_number,plan,paying_number2,enabled\n" +
+        "Example Customer,0612345678,0618765432,Bulaal,,true\n"
 
 @Composable
 private fun AppearanceSection(

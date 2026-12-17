@@ -46,3 +46,12 @@ When starting a feature, copy its approved record from the backlog and include:
   - [x] Bottom navigation shows Customers instead of Automation.
   - [ ] Debug build and unit tests pass.
   - [ ] Samsung device performance is measured before completion.
+
+## FEAT-006 — Dual-device payment event sync
+
+- Status: Planned
+- Size: Large
+- Purpose: Let an enrolled companion device view sanitized payment events while preserving local-only USSD sending and strict account isolation.
+- Scope: See `docs/features/dual-device-payment-sync/00_INDEX.md`; implementation is split into nine reviewable prompts.
+- Explicitly out of scope: Raw SMS/PIN/USSD sync, remote USSD execution, unrestricted polling, and real financial transactions during testing.
+- Acceptance criteria: Complete prompts 00–08, record synthetic two-device evidence, and pass Preview/production-build gates before rollout.

@@ -31,13 +31,14 @@ fun CasriPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    compact: Boolean = false
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = ButtonShape,
-        modifier = modifier.heightIn(min = CasriSizes.ButtonHeight),
+        modifier = modifier.heightIn(min = if (compact) 40.dp else CasriSizes.ButtonHeight),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -49,7 +50,10 @@ fun CasriPrimaryButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(CasriSizes.IconSmall))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+        )
     }
 }
 

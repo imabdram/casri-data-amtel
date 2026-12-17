@@ -1,8 +1,8 @@
-# Future sync database design
+# Sync database design and historical roadmap
 
 > This document is retained as a compatibility link for existing references. The maintained planning document is [Future Neon/PostgreSQL synchronization](future-updates/08-data-backend/01_NEON_POSTGRESQL_SYNC.md).
 
-This document describes a future optional sync service. The Android app remains fully functional offline and must not require Neon, PostgreSQL, or any network connection for SMS parsing, customer matching, or USSD execution.
+The customer-only sync service described here is now implemented through the Room outbox/cursor path, authenticated mobile API, and WorkManager background worker. This document retains the broader future roadmap for syncing additional entities. The Android app remains fully functional offline and must not require Neon, PostgreSQL, or any network connection for SMS parsing, customer matching, or USSD execution. For current implementation details, use `ARCHITECTURE.md`, `DATABASE.md`, and `IMPLEMENTED_LOGIC.md`.
 
 ## Future architecture
 
@@ -13,10 +13,10 @@ Room database (source of truth offline)
 Outbox / sync cursor (future)
         |
         v
-Optional authenticated sync API
+Authenticated customer sync API
         |
         v
-Neon PostgreSQL (future server storage)
+Neon PostgreSQL (customer sync deployed; broader entity sync remains future)
 ```
 
 ## Server tables
@@ -49,3 +49,14 @@ Every synced record should have a stable UUID, `created_at`, `updated_at`, and `
 - Require explicit operator review for conflicts and possible duplicates.
 
 No network dependency or server implementation should be added until the privacy model, authentication, retention, and operator workflow are approved.
+
+## Foreground freshness (implemented 2026-12-17)
+
+The customer-only sync path is no longer limited to the 15-minute WorkManager interval while the app is active:
+
+- A local customer create/update/delete commits the Room row and outbox event atomically, then the outbox observer starts an immediate foreground sync if the phone is online with an eligible session. The local customer is visible immediately; a failed immediate sync keeps the outbox event for WorkManager retry.
+- The sync mutex makes concurrent triggers (outbox observer, connectivity change, resume, pull-to-refresh, active refresh, worker) collapse into one running sync.
+- App resume triggers a pull only when the last successful sync is at least 15 seconds old. The Customers screen re-checks every 20 seconds while it is visible and stops when it is paused or leaves composition. There is no unrestricted background polling.
+- WorkManager (unique one-time with `ExistingWorkPolicy.KEEP`, plus the 15-minute periodic fallback) remains the offline/restart path.
+
+Practical expectation: two online phones with the app active see a new customer within a few seconds (bounded by the 20-second active check plus request time). Same-second delivery is not guaranteed when a phone is offline, Android suspends the app, the other phone is force-stopped or background-restricted, or the network/server is unavailable.

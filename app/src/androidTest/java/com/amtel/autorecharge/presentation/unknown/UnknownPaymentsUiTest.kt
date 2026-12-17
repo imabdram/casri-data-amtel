@@ -86,7 +86,7 @@ class UnknownPaymentsUiTest {
         composeRule.onNodeWithText("Today (1)", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("All (2)", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("Today Customer").assertIsDisplayed()
-        composeRule.onNodeWithText("Payment number 717000111").assertIsDisplayed()
+        composeRule.onNodeWithText("717000111").assertIsDisplayed()
         composeRule.onNodeWithText("\$5.25").assertIsDisplayed()
         composeRule.onNodeWithText("Today ·", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Older Customer").assertDoesNotExist()
@@ -129,10 +129,7 @@ class UnknownPaymentsUiTest {
 
         composeRule.onNodeWithText("Add customer").assertIsDisplayed()
         composeRule.onNodeWithText("Dismiss this payment").assertIsDisplayed()
-        composeRule.onNodeWithText("Ignore future payments from this number").assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Dismiss removes this item only. Ignore stops future payments from this number."
-        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Ignore future payments").assertIsDisplayed()
         composeRule.onNodeWithText("Ignore number").assertDoesNotExist()
         composeRule.onNodeWithText("Dismiss").assertDoesNotExist()
     }

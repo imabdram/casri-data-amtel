@@ -14,4 +14,14 @@ class AmtelSimReadinessTest {
         assertFalse(AmtelSimReadiness.isReady(4, true))
         assertTrue(AmtelSimReadiness.isReady(4, false))
     }
+
+    @Test
+    fun detectedSubscriptionListRejectsRemovedSim() {
+        assertTrue(AmtelSimReadiness.isReady(4, false, setOf(4, 5)))
+        assertFalse(AmtelSimReadiness.isReady(4, false, setOf(5)))
+        assertEquals(
+            "Selected Amtel SIM is no longer detected",
+            AmtelSimReadiness.status(4, false, setOf(5))
+        )
+    }
 }

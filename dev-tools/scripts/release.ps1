@@ -129,6 +129,7 @@ if (-not $SkipGit) {
             'admin-web','database','docs','dev-tools/scripts','dev-tools/README.md',
             'README.md','CHANGELOG.md','TASKS.md','DECISIONS.md','ARCHITECTURE.md','DATABASE.md','IMPLEMENTED_LOGIC.md','REQUIREMENTS.md','SMS_FORMATS.md','USSD_FLOW.md','AGENTS.md','.gitignore','.gitattributes','PLAN_ALIGNMENT_AUDIT.md'
         )
+        $allowed = @($allowed | Where-Object { Test-Path -LiteralPath (Join-Path $ProjectRoot $_) })
         & $git add -- $allowed
         $staged = @(& $git diff --cached --name-only)
         $blockedPattern = '(\.env($|\.)|local\.properties$|\.jks$|\.keystore$|\.pem$|\.p12$|google-services\.json$|keystore\.properties$|release-signing\.properties$|/backups/|/test-results/|\.log$)'

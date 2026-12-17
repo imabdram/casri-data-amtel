@@ -214,4 +214,20 @@ class MigrationTest {
         }
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion10To11AndAddsWalletBalances() {
+        helper.createDatabase(TEST_DB, 10).close()
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            11,
+            true,
+            AppDatabase.MIGRATION_10_11
+        )
+        migrated.query(
+            "SELECT wallet, balance, currency, updatedAt, source FROM wallet_balances LIMIT 0"
+        ).close()
+        migrated.close()
+    }
 }

@@ -46,8 +46,18 @@ The reset route is `POST /api/admin/operators/{operatorId}/password`, admin-only
 
 The operator signs in with the new initial password, is shown the change-password screen, and cannot sync, register a device, or call privileged APIs until the change succeeds. The admin must deliver the initial password privately (for example in person or through an already-trusted private channel); no email is sent. Session revocation is best effort: if Better Auth rejects it, old sessions remain authenticated but are blocked from privileged APIs by the server-side flag, except the change-password route.
 
+## Mobile device management
+
+The Android Account screen uses three authenticated mobile routes:
+
+- `POST /api/mobile/devices` registers or refreshes this installation. The database trigger still enforces at most two active devices per account, serialized per account so concurrent registrations cannot exceed the limit.
+- `GET /api/mobile/devices` lists the account's active devices (ID, display name, app version, role flags, last-seen and created times) plus the limit state. It never returns installation IDs, SIM subscription IDs, phone numbers, or auth secrets.
+- `DELETE /api/mobile/devices` removes another device from the account. The request must include the current device ID and the target device ID; the server verifies both belong to the authenticated account, refuses self-removal, and leaves the target's local app data and SIM configuration untouched. Removal is idempotent. A removed phone must sign in again before it can re-register.
+
+Removal is authenticated by the operator's bearer session and confirmed in the app. There is no mobile password step-up endpoint, so the server cannot require a second password entry for this action.
+
 ## Vercel deployment
 
 Set the server environment variables in Vercel: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `AUTH_RATE_LIMIT_SECRET`, and optionally `ADMIN_SESSION_COOKIE`. Use the production Neon endpoint only in Vercel Production; use development values in Preview. Keep credentials out of `NEXT_PUBLIC_*` variables. The Vercel project is already linked to GitHub and a protected Preview is deployed.
 
-The app currently exposes `/api/health`, admin login/operator management routes, mobile sign-in/device registration, and customer-event sync. Operators and the Android app remain local/offline-first when the server is unavailable.
+The app currently exposes `/api/health`, admin login/operator management routes, mobile sign-in/device registration/device management, and customer-event sync. Operators and the Android app remain local/offline-first when the server is unavailable.

@@ -8,6 +8,7 @@
     <!-- Shared -->
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
     <string name="common_sign_in">Sign in</string>
     <string name="common_sign_out">Sign out</string>
     <string name="common_retry">Retry</string>
@@ -49,6 +50,13 @@
     <string name="dashboard_check_settings">Check settings</string>
     <string name="dashboard_no_confirmed">No confirmed recharges yet</string>
     <string name="dashboard_no_confirmed_desc">Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.</string>
+    <string name="dashboard_wallet_balances">Wallet balances</string>
+    <string name="dashboard_wallet_subtitle">Latest balance from trusted SMS</string>
+    <string name="dashboard_wallet_loading">Loading balances…</string>
+    <string name="dashboard_wallet_unavailable">Unavailable</string>
+    <string name="dashboard_wallet_not_received">Not received yet</string>
+    <string name="dashboard_wallet_from_sms">From SMS · %1$s</string>
+    <string name="dashboard_wallet_stale">Stale</string>
 
     <!-- Transactions -->
     <string name="transactions_title">Transactions</string>
@@ -120,12 +128,28 @@
     <string name="account_status_password_required">Password change required</string>
     <string name="account_status_needs_attention">Needs attention</string>
     <string name="account_unknown">Unknown</string>
-    <string name="account_this_phone">This phone</string>
-    <string name="account_device_status">Device status</string>
+    <string name="account_devices_title">Devices</string>
+    <string name="account_devices_count">%1$d/%2$d</string>
+    <string name="account_devices_loading">Loading devices…</string>
+    <string name="account_devices_offline">You are offline. Device changes need internet; the last loaded list is shown.</string>
+    <string name="account_devices_empty">No registered devices were loaded.</string>
+    <string name="account_device_this">This device</string>
+    <string name="account_device_status">Status</string>
     <string name="account_device_enrolled">Enrolled</string>
-    <string name="account_device_not_enrolled">Not enrolled</string>
     <string name="account_device_needs_attention">Needs attention</string>
-    <string name="account_device_explainer">This phone is registered separately. SIM selections and local data stay on this device.</string>
+    <string name="account_device_app_version">App version %1$s</string>
+    <string name="account_device_last_active">Last active %1$s</string>
+    <string name="account_device_remove">Remove device</string>
+    <string name="account_device_not_registered">This phone is signed in but is not registered to the account.</string>
+    <string name="account_device_register_this">Register this phone</string>
+    <string name="account_devices_limit_reached">This account has reached its two-device limit. Remove a device before registering another.</string>
+    <string name="account_devices_register_another">Register another device</string>
+    <string name="account_devices_scope_note">Device registration belongs to your account. SIM selection and local recharge data stay on each phone.</string>
+    <string name="account_devices_register_title">Register another device</string>
+    <string name="account_devices_register_body">Sign in on the other phone with this same account. That phone registers itself automatically when it signs in. This phone cannot register another device remotely. Each phone keeps its own SIM selection and local recharge data.</string>
+    <string name="account_devices_remove_title">Remove %1$s?</string>
+    <string name="account_devices_remove_body">That phone will stop syncing this account and must sign in again to re-register. Its local recharge records and SIM settings are not deleted.</string>
+    <string name="account_devices_remove_confirm">Remove device</string>
     <string name="account_re_enroll">Re-enroll this phone</string>
     <string name="account_registering">Registering…</string>
     <string name="account_sync_title">Customer sync</string>
@@ -168,4 +192,38 @@
     <string name="onboarding_account_title">Sign in to sync customers</string>
     <string name="onboarding_account_body">Sync customer records across your authorized phones. You can keep using local recharge offline.</string>
     <string name="onboarding_account_later">Later</string>
+
+    <!-- Customer CSV import -->
+    <string name="csv_import_action">Import customers from CSV</string>
+    <string name="csv_import_title">Import customers from CSV</string>
+    <string name="csv_import_description">Choose a UTF-8 CSV file with name, paying_number, recharge_number and plan columns. Optional columns: paying_number2 and enabled.</string>
+    <string name="csv_import_loading">Reading the selected file…</string>
+    <string name="csv_import_summary">%1$d ready · %2$d skipped · %3$d invalid</string>
+    <string name="csv_import_section_valid">Ready to import</string>
+    <string name="csv_import_section_skipped">Skipped</string>
+    <string name="csv_import_section_invalid">Invalid rows</string>
+    <string name="csv_import_valid_row">%1$s · %2$s · %3$s</string>
+    <string name="csv_import_valid_row_secondary">%1$s · %2$s · %3$s · second %4$s</string>
+    <string name="csv_import_confirm">Import %1$d customers</string>
+    <string name="csv_import_importing">Importing…</string>
+    <string name="csv_import_nothing_valid">There are no valid customers to import.</string>
+    <string name="csv_import_result_title">Import complete</string>
+    <string name="csv_import_result_summary">Imported %1$d customers and skipped %2$d.</string>
+    <string name="csv_import_close">Close</string>
+    <string name="csv_import_line">Line %1$d</string>
+    <string name="csv_import_error_empty">The selected file is empty.</string>
+    <string name="csv_import_error_missing_columns">Missing required columns: %1$s</string>
+    <string name="csv_import_error_malformed">The CSV file is malformed%1$s.</string>
+    <string name="csv_import_error_malformed_at_line"> on line %1$d</string>
+    <string name="csv_import_error_unreadable">The selected file could not be read.</string>
+    <string name="csv_import_reason_duplicate_in_file">Duplicate number %1$s (also on line %2$d)</string>
+    <string name="csv_import_reason_existing">Number %1$s already belongs to %2$s</string>
+    <string name="csv_import_reason_existing_unknown">Number %1$s already belongs to another customer</string>
+    <string name="csv_import_reason_missing_name">Customer name is required</string>
+    <string name="csv_import_reason_missing_paying">Payment number is required</string>
+    <string name="csv_import_reason_missing_recharge">Amtel recharge number is required</string>
+    <string name="csv_import_reason_duplicate_numbers">Payment and Amtel numbers in this row must be different</string>
+    <string name="csv_import_reason_invalid_plan">Unknown plan “%1$s”. Use Bulaal, Bulaal Lite, Tanaad Zone 1 or Tanaad Zone 2.</string>
+    <string name="csv_import_reason_invalid_enabled">Enabled must be true/false, yes/no or 1/0 (got “%1$s”)</string>
+    <string name="csv_import_reason_unknown">This row could not be imported</string>
 </resources>

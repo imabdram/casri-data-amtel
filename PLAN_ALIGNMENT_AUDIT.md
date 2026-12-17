@@ -1,6 +1,6 @@
 # Plan alignment audit — casri data amtel
 
-Date: 2026-12-14
+Date: 2026-12-17
 
 This is a dated audit snapshot of source implementation versus product, UX, visual, and performance plans. A plan item is not treated as implemented just because it is documented. Later corrections and verification status are recorded below; use `IMPLEMENTED_LOGIC.md` and `TASKS.md` for current behavior and validation status.
 
@@ -20,7 +20,7 @@ Navigation and data:
 
 Visual system and screens:
 
-- A shared Material 3 design system is in place: teal/turquoise palette, typography, shapes, spacing, and reusable components (cards, buttons, segmented controls, search field, empty/loading/error states, status badges, avatars, section cards).
+- A shared Material 3 design system is in place: crimson/rose palette, typography, shapes, spacing, and reusable components (cards, buttons, segmented controls, search field, empty/loading/error states, status badges, avatars, section cards).
 - Light, dark, and system themes are supported and wired to the persisted theme setting.
 - Dashboard answers readiness, balance, and attention above the fold, with a responsive quick-actions grid and recent activity.
 - Customers has segmented tabs with counts, a clearable search field, customer cards with avatar and recharge summary, an empty state, a details sheet, and a labelled Add Customer action.
@@ -54,7 +54,7 @@ Historical verification snapshot (not current-tree verification):
 
 1. **On-device visual sweep not recorded** (P3). Overlay appearance, dark theme, large font scale, small screen, and TalkBack labels have not been human-verified end-to-end on the current working tree. Keyboard-open form behavior was checked on an SM-M135FU on an earlier revision; the A17 and latest form changes remain unverified.
 2. **Physical end-to-end recharge verification is pending** (P0 gate). It requires explicit human approval and non-production test data; it must not be run unattended.
-3. **EVC/ZAAD parser refinement** is pending real sample SMS (P2/P3).
+3. **ZAAD parser refinement** is pending real sample SMS (P2/P3). EVC/EVCPLUS parser coverage is complete.
 4. **Performance before/after measurements** are a separate effort and not yet a recorded defect list.
 
 ## Documentation corrections made

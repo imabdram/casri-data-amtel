@@ -8,6 +8,7 @@ import com.amtel.autorecharge.data.repository.CustomerRepositoryImpl
 import com.amtel.autorecharge.data.repository.IgnoredNumberRepositoryImpl
 import com.amtel.autorecharge.data.repository.TransactionRepositoryImpl
 import com.amtel.autorecharge.data.repository.UnknownPaymentRepositoryImpl
+import com.amtel.autorecharge.data.repository.WalletBalanceRepositoryImpl
 import com.amtel.autorecharge.domain.repository.BackupRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.BundleRepository
@@ -16,6 +17,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -57,4 +59,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAmtelSalesEventRepository(impl: AmtelSalesEventRepositoryImpl): AmtelSalesEventRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWalletBalanceRepository(impl: WalletBalanceRepositoryImpl): WalletBalanceRepository
 }

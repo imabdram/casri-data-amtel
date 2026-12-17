@@ -76,3 +76,7 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 - `SYSTEM_ALERT_WINDOW`
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (user-facing background reliability setting)
 - `INTERNET` (optional user-triggered GitHub release check and account/customer synchronization; core workflows remain offline)
+
+## First-run setup
+
+First-run onboarding is user-led: it never launches a permission dialog or settings screen on its own. It presents the required recharge setup in this order: (1) overlay permission, required only while the countdown overlay setting is on; (2) Amtel SIM selection or the explicit not-on-device role; (3) payment SMS SIM role; (4) optional Amtel PIN, because interactive USSD remains supported without one. The remaining SMS, phone, notification, and battery items are listed afterward. Users may choose Continue later; incomplete setup stays visible in Dashboard and Settings through the shared automation-readiness model.

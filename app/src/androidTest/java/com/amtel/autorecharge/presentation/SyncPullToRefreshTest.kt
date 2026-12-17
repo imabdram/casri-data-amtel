@@ -92,4 +92,30 @@ class SyncPullToRefreshTest {
         composeRule.onNodeWithTag("filter").assertTextEquals("BULAAL")
         composeRule.runOnIdle { assertEquals(0, listStateForAssertion.firstVisibleItemIndex) }
     }
+
+    @Test
+    fun noRefreshStartsWhileSyncingOrUnavailable() {
+        var refreshCalls = 0
+        composeRule.setContent {
+            MaterialTheme {
+                SyncPullToRefresh(
+                    state = CustomerSyncUiState(
+                        status = CustomerSyncStatus.SYNCING,
+                        canSync = true,
+                        message = "Syncing customer records…"
+                    ),
+                    onRefresh = { refreshCalls += 1 }
+                ) {
+                    LazyColumn(modifier = Modifier.fillMaxSize().testTag("syncing-list")) {
+                        items((1..30).map { "Customer $it" }) { customer -> Text(customer) }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("syncing-list").performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+
+        assertEquals(0, refreshCalls)
+    }
 }

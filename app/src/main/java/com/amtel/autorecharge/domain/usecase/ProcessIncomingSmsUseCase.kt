@@ -15,6 +15,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -30,7 +31,8 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private val bundleRepository: BundleRepository,
     private val settings: RechargeSettings,
     private val ussdQueueManager: RechargeQueue,
-    private val notificationHelper: SmsNotifier
+    private val notificationHelper: SmsNotifier,
+    private val walletBalanceRepository: WalletBalanceRepository
 ) {
 
     suspend operator fun invoke(parsed: ParsedSms) {
@@ -39,10 +41,15 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         when (parsed) {
             is ParsedSms.Payment -> handlePayment(parsed, masterOn)
             is ParsedSms.AmtelConfirmation -> handleConfirmation(parsed)
+            is ParsedSms.MyCashTopUp -> runCatching { walletBalanceRepository.recordMyCashTopUp(parsed) }
         }
     }
 
     private suspend fun handlePayment(payment: ParsedSms.Payment, masterOn: Boolean) {
+        // The balance summary is secondary: a storage failure must never block SMS payment
+        // processing, duplicate protection, or recharge queueing.
+        runCatching { walletBalanceRepository.recordFromPayment(payment) }
+
         val existingTransaction = transactionRepository.getByUniqueKey(payment.uniqueKey)
         if (existingTransaction != null) return
         val existingFingerprint = transactionRepository.getByFingerprint(payment.fingerprint)

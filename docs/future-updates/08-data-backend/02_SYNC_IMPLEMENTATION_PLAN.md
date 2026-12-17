@@ -1,6 +1,6 @@
 # App database synchronization implementation plan
 
-Status: **Customer-only synchronization is implemented (Room v7 outbox/cursor, authenticated API, WorkManager background sync). Decision 23 latest-edit-wins/PIN+raw-SMS hardening items are partially implemented in app code; production rollout, website editing, and full device validation remain pending**
+Status (refreshed 2026-12-17): **Customer-only synchronization is implemented (Room v7 outbox/cursor, authenticated API, WorkManager background sync). Latest-edit-wins, PIN/raw-SMS privacy, device revocation, and production infrastructure are implemented in code/infrastructure; cross-device, Preview/production account, and full device validation remain pending.**
 
 ## Open questions before implementation
 
@@ -20,7 +20,7 @@ These are the remaining decisions to answer before the sync design is ready to b
 
 Already settled: one operator per account; at most two authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
 
-Implementation snapshot (2026-12-15, updated): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Latest-edit-wins (`updatedAt` + version/sequence tie-break) and PIN masking/encryption + 30-day raw-SMS cleanup are implemented in code paths, but full cross-device/production validation is still pending.
+Implementation snapshot (2026-12-17): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Latest-edit-wins (`updatedAt` + version/sequence tie-break), PIN masking/encryption, 30-day raw-SMS cleanup, and device revocation are implemented in code paths. Full cross-device, Preview/production operator, and physical-device validation is still pending.
 
 ## Outcome
 
@@ -168,3 +168,7 @@ Before upload implementation, enumerate fields against Room entities and approve
 - [Neon/PostgreSQL sync overview](01_NEON_POSTGRESQL_SYNC.md)
 - [Fast sync and interface placement](../09-sync/00_MULTI_DEVICE_FAST_SYNC.md)
 - [Privacy and data deletion](../07-privacy/00_PRIVACY_AND_DATA_DELETION.md)
+
+## Foreground freshness update (2026-12-17)
+
+Immediate upload is triggered by the outbox observer when online and the session is eligible; WorkManager remains the fallback. Resume performs a stale-gated pull (15 seconds), and the visible Customers screen performs a bounded 20-second refresh. All triggers share the repository sync mutex, so rapid local changes cannot create concurrent sync loops. Practical latency for two active online phones is a few seconds; it is not a same-second guarantee under offline, suspension, force-stop, background restriction, or server/network failure.

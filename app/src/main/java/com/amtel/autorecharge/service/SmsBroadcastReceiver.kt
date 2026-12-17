@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.domain.parser.SmsParserRegistry
+import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.domain.usecase.ProcessIncomingSmsUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -45,11 +46,12 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                 }
 
                 if (provider != "AMTEL_CONFIRM") {
-                    val selectedPaymentSim = settings.paymentSmsSubscriptionId.first()
+                    // "Not on this phone" describes where the payment SIM lives; it must not
+                    // switch off SMS monitoring. "Both SIMs" accepts either detected SIM.
+                    val paymentSource = settings.paymentSmsSubscriptionId.first()
                     val receivedOnSim = intent.getIntExtra("subscription", -1)
-                    when {
-                        selectedPaymentSim == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> return@launch
-                        selectedPaymentSim >= 0 && receivedOnSim != selectedPaymentSim -> return@launch
+                    if (!SimSelectionPolicy.acceptsPaymentSms(paymentSource, receivedOnSim)) {
+                        return@launch
                     }
                 }
 
