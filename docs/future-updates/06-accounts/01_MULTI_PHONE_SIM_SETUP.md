@@ -10,11 +10,11 @@ Status (refreshed 2026-12-17): **Partially implemented — account login, device
 4. Define behavior if a payment SIM is removed while SMS processing is enabled, including user notification and recovery.
 5. Confirm the destination for a synced eligible transaction when both authorized phones report Amtel sending ready.
 
-Settled choices: the actual Android subscription ID stays local; each device syncs a minimal role/capability report; one account can authorize at most two phones; a phone marked without Amtel sending cannot execute local USSD. An unselected Amtel SIM and the explicit “Amtel SIM is not on this device” role both block sending; an off master switch also blocks sending, and the queue never falls back to the phone’s default SIM.
+Settled choices: the actual Android subscription ID stays local; each device syncs a minimal role/capability report; an account can authorize any number of active phones; a phone marked without Amtel sending cannot execute local USSD. An unselected Amtel SIM and the explicit “Amtel SIM is not on this device” role both block sending; an off master switch also blocks sending, and the queue never falls back to the phone’s default SIM.
 
 ## Current implementation snapshot (2026-12-15)
 
-- Android login, encrypted session storage, device enrollment, two-device cap, device revocation API and Needs-attention handling, explicit Amtel-unavailable role, and customer-only sync are implemented in the current branch.
+- Android login, encrypted session storage, unlimited device enrollment, device revocation API and Needs-attention handling, explicit Amtel-unavailable role, and customer-only sync are implemented in the current branch.
 - Connected-network WorkManager background customer sync and the admin device list/revocation endpoint are implemented; unit/instrumentation verification remains pending.
 - Full per-role SIM setup UI, website customer/transaction views, and cross-phone recharge routing remain future work. Production infrastructure is deployed; production operator and cross-phone verification remain pending.
 
@@ -32,7 +32,7 @@ Allow one operator to use the same account and synchronized customer/payment dat
 ## When setup happens
 
 1. The operator signs in on a phone and authorizes it as a device for their account.
-   The account allows at most two authorized phones at a time. If both slots are occupied, show the operator the registered devices and require them to remove one from **Settings → Devices** before authorizing another phone.
+   The account can have multiple authorized phones. Show the operator the complete registered-device list and allow removal of another device from **Settings → Devices**.
 2. The phone performs its initial incremental data sync. Local Room remains usable while this runs.
 3. The app opens a per-device **SIM setup** flow before enabling automatic recharge on that phone. The operator can also open it later from **Settings → SIM & Payments**.
 4. Configure the Amtel sending SIM and payment-receiving SIM roles separately. The app reads available Android SIMs and displays each carrier/slot label where Android exposes it; the operator confirms the assignment.
@@ -105,7 +105,7 @@ The exact provider list must match the SMS parsers and supported payment sources
 
 - Add a stable server-side device record for account authorization/revocation, but keep Android subscription identifiers and SIM role selections local to the installation.
 - Store the device's minimal role-level readiness/capability in the server device record so eligible transactions can be routed to a phone with Amtel sending configured. Update that status when SIM setup changes and mark it stale/unknown when the device has not checked in for an agreed period.
-- Enforce the two-device limit on the backend when registering a device; handle simultaneous sign-ins atomically so two requests cannot claim the final slot.
+- Keep device registration account-scoped and idempotent by installation ID; do not impose an active-device count limit.
 - Revoking a phone takes effect on its next server request. An offline revoked phone cannot receive new account changes; on reconnect it must be denied sync and guided through account/device authorization again. Do not remotely disable its local SIM hardware configuration.
 - Add a local Room-backed device-settings model only if current DataStore settings cannot represent provider-to-subscription assignments safely. If Room schema changes are needed, add explicit migrations and update `DATABASE.md`.
 - Do not store SIM selections in shared customer, account, sync-event, or cloud configuration tables.

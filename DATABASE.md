@@ -35,12 +35,13 @@ The `(plan, amount)` pair is unique. Defaults are inserted only when this table 
 
 Customer create/update/delete and the matching outbox event commit in one Room transaction. Deletes remain as tombstones so they can be uploaded and cannot reappear from older events.
 
-## `customer_sync_outbox`
+## `customer_sync_outbox` and shared history events
 
 | Column | Type | Notes |
 |--------|------|-------|
 | eventId | String | Stable UUID used for idempotent upload retries; primary key |
-| entityId | String | Customer `syncId` |
+| entityId | String | Stable entity UUID |
+| entityType | String | `customer`, `transaction`, `unknown_payment`, `external_recharge`, or `ignored_number` |
 | operation | String | `upsert` or `delete` |
 | entityVersion | Int | Version represented by this event |
 | payload | String? | Allowlisted customer fields for upserts; null for deletes |
@@ -157,13 +158,13 @@ Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sal
 
 Version 11 adds `wallet_balances` for the Dashboard wallet summary. Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
-The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. New sync requests contain customer records only; transactions, payments, raw SMS, and USSD queue state are not synchronized.
+The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. The shared event envelope now allows sanitized history event types for future dual-phone synchronization. Raw SMS, payer identity, PINs, USSD queue state, SIM identifiers, and provider references are never synchronized.
 
 ## Device-role settings (DataStore)
 
 The explicit “Amtel SIM is not on this device” role is stored in Settings DataStore, not Room, so it requires no Room schema migration. It is separate from the `-1` “no Amtel SIM selected” state. Either state disables recharge execution; choosing an Amtel SIM clears the explicit unavailable flag. Device registration sends only the resulting readiness boolean, never the Android SIM subscription ID.
 
-Background customer sync is scheduled by WorkManager and continues to use `customer_sync_outbox` and `customer_sync_state`; it adds no synced entity or Room table. Only customer events are sent.
+Background sync is scheduled by WorkManager and continues to use `customer_sync_outbox` and `customer_sync_state`; version 12 adds the outbox `entityType` discriminator. Local event creation and remote read-model application for history records remain pending until the full dual-phone rollout is completed.
 
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
 

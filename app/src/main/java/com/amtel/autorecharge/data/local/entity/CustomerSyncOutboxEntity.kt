@@ -14,6 +14,7 @@ import androidx.room.PrimaryKey
 data class CustomerSyncOutboxEntity(
     @PrimaryKey val eventId: String,
     val entityId: String,
+    val entityType: String = ENTITY_CUSTOMER,
     val operation: String,
     val entityVersion: Int,
     val payload: String?,
@@ -23,6 +24,11 @@ data class CustomerSyncOutboxEntity(
     val createdAt: Long
 ) {
     companion object {
+        const val ENTITY_CUSTOMER = "customer"
+        const val ENTITY_TRANSACTION = "transaction"
+        const val ENTITY_UNKNOWN_PAYMENT = "unknown_payment"
+        const val ENTITY_EXTERNAL_RECHARGE = "external_recharge"
+        const val ENTITY_IGNORED_NUMBER = "ignored_number"
         const val PENDING = "PENDING"
         const val RETRY = "RETRY"
     }

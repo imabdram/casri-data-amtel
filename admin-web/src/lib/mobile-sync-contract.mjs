@@ -20,6 +20,12 @@ const customerFields = new Set([
   "createdAt",
   "updatedAt",
 ]);
+const sharedEntityTypes = new Set(["customer", "transaction", "unknown_payment", "external_recharge", "ignored_number"]);
+const sharedPayloadFields = new Set([
+  "schemaVersion", "eventType", "provider", "amount", "status", "plan", "customerRef",
+  "providerEventAt", "observedAt", "recordedAt", "senderName", "isDismissed", "rechargeNumber",
+  "confirmationRef", "newEvcBalance", "normalizedNumber", "ignoredAt"
+]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -49,7 +55,8 @@ function isCustomerPayload(value) {
 
 function isSyncEvent(event) {
   if (!isRecord(event) || Object.keys(event).some((key) => !eventFields.has(key))) return false;
-  return typeof event.eventId === "string" && uuidPattern.test(event.eventId)
+  if (event.entityType === "customer") {
+    return typeof event.eventId === "string" && uuidPattern.test(event.eventId)
     && typeof event.entityId === "string" && uuidPattern.test(event.entityId)
     && event.entityType === "customer"
     && (event.operation === "upsert" || event.operation === "delete")
@@ -57,6 +64,21 @@ function isSyncEvent(event) {
     && (event.operation === "upsert"
       ? isCustomerPayload(event.payload)
       : event.payload === null);
+  }
+  if (!sharedEntityTypes.has(event.entityType) || event.operation !== "upsert") return false;
+  if (typeof event.eventId !== "string" || !uuidPattern.test(event.eventId)
+    || typeof event.entityId !== "string" || !uuidPattern.test(event.entityId)
+    || !Number.isSafeInteger(event.entityVersion) || event.entityVersion < 1
+    || !isRecord(event.payload) || Object.keys(event.payload).some((key) => !sharedPayloadFields.has(key))) return false;
+  const payload = event.payload;
+  return payload.schemaVersion === 1
+    && typeof payload.eventType === "string"
+    && (payload.provider === undefined || typeof payload.provider === "string")
+    && (payload.amount === undefined || (typeof payload.amount === "number" && Number.isFinite(payload.amount) && payload.amount >= 0))
+    && (payload.status === undefined || typeof payload.status === "string")
+    && (payload.customerRef === undefined || payload.customerRef === null || (typeof payload.customerRef === "string" && uuidPattern.test(payload.customerRef)))
+    && (payload.observedAt === undefined || Number.isSafeInteger(payload.observedAt))
+    && (payload.recordedAt === undefined || Number.isSafeInteger(payload.recordedAt));
 }
 
 export function validateSyncRequest(value) {

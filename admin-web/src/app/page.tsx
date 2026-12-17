@@ -315,7 +315,7 @@ export default function Home() {
             <article className="stat-card"><div className="stat-top"><span>Total operators</span><span className="stat-icon purple">♙</span></div><strong>{summary?.accounts.total ?? 0}</strong><small>Across all operator accounts</small></article>
             <article className="stat-card"><div className="stat-top"><span>Active accounts</span><span className="stat-icon green">✓</span></div><strong>{summary?.accounts.active ?? 0}</strong><small>Ready to sign in and sync</small></article>
             <article className="stat-card"><div className="stat-top"><span>Suspended</span><span className="stat-icon amber">Ⅱ</span></div><strong>{summary?.accounts.suspended ?? 0}</strong><small>Temporarily restricted</small></article>
-            <article className="stat-card"><div className="stat-top"><span>Connected devices</span><span className="stat-icon blue">▣</span></div><strong>{summary?.activeDevices ?? 0}</strong><small>Up to two for each operator</small></article>
+            <article className="stat-card"><div className="stat-top"><span>Connected devices</span><span className="stat-icon blue">▣</span></div><strong>{summary?.activeDevices ?? 0}</strong><small>Across all operator accounts</small></article>
           </section>
 
           <section className="table-card">
@@ -326,7 +326,7 @@ export default function Home() {
                   <tr key={operator.id}>
                     <td><div className="person-cell"><span className="person-avatar">{operator.username.slice(0, 1).toUpperCase()}</span><span><strong>{operator.username}</strong><small>{operator.email}{operator.passwordChangeRequired ? " · password change required" : ""}</small></span></div></td>
                     <td><span className={`status-pill ${operator.status}`}>{operator.status}</span></td>
-                    <td>{operator.activeDevices} / 2</td>
+                    <td>{operator.activeDevices}</td>
                     <td>{new Date(operator.createdAt).toLocaleDateString()}</td>
                     <td><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="button secondary-button" onClick={() => void toggleDevices(operator.id)} aria-expanded={expandedOperatorId === operator.id}>{expandedOperatorId === operator.id ? "Hide devices" : "Manage devices"}</button><button className="button secondary-button" onClick={() => openResetPassword(operator)}>Reset password</button></div></td>
                   </tr>

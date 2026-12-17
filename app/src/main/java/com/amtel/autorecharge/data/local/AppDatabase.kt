@@ -48,7 +48,7 @@ import java.util.UUID
         PaymentFingerprintClaimEntity::class,
         WalletBalanceEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -343,6 +343,12 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `customer_sync_outbox` ADD COLUMN `entityType` TEXT NOT NULL DEFAULT 'customer'")
+            }
+        }
+
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -370,7 +376,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
-            MIGRATION_10_11
+            MIGRATION_10_11,
+            MIGRATION_11_12
         )
     }
 }

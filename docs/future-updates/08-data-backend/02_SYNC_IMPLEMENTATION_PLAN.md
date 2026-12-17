@@ -18,13 +18,13 @@ These are the remaining decisions to answer before the sync design is ready to b
 10. **Cloud data lifecycle:** Confirm retention, account deletion/export, backup/restore, and tombstone cleanup periods for synced operational and payment records.
 11. **Production rollout:** Decide whether sync is opt-in per operator/devices during initial release and how to pause/disable sync safely if a backend issue occurs.
 
-Already settled: one operator per account; at most two authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
+Already settled: one operator per account; any number of authorized phones; Room remains usable offline; PINs and raw SMS stay local; physical SIM subscription IDs stay local while role-level device capability is shared; same-account local data remains after sign-out; switching accounts warns about pending changes and clears prior-account data only after confirmation; first admin is created with a private one-time backend bootstrap.
 
 Implementation snapshot (2026-12-17): customer create/update/delete writes the Room row and a versioned outbox event atomically; uploads are bounded to 100 events and pulls to 500; the cursor advances only after a Room transaction; deletes are tombstones. Background sync uses WorkManager with connected-network constraints and periodic fallback. Latest-edit-wins (`updatedAt` + version/sequence tie-break), PIN masking/encryption, 30-day raw-SMS cleanup, and device revocation are implemented in code paths. Full cross-device, Preview/production operator, and physical-device validation is still pending.
 
 ## Outcome
 
-One operator signs in on up to two authorized phones. Both phones keep working offline from Room. Customer and transaction/payment records sync through a private authenticated API to Neon and appear on the other phone after its next pull. Deletes propagate with tombstones. PINs, raw SMS text, and Android SIM subscription IDs stay on each phone. The account backend also needs each device's declared SIM role/capability (for example, "Amtel sending is configured on this device") so eligible work can be routed to a phone that can send it.
+One operator can sign in on any number of authorized phones. Each phone keeps working offline from Room. Customer and transaction/payment records sync through a private authenticated API to Neon and appear on other phones after their next pull. Deletes propagate with tombstones. PINs, raw SMS text, and Android SIM subscription IDs stay on each phone. The account backend also needs each device's declared SIM role/capability (for example, "Amtel sending is configured on this device") so eligible work can be routed to a phone that can send it.
 
 ## Chosen architecture
 
@@ -78,7 +78,7 @@ Before upload implementation, enumerate fields against Room entities and approve
 - **Idempotency:** server enforces unique event IDs and account-scoped entity IDs. Retrying an acknowledged or ambiguous request cannot create duplicates.
 - **Pull:** each device sends its last acknowledged account cursor and gets a bounded, ordered event batch plus the next cursor. Persist the cursor only after applying the complete batch to Room.
 - **Deletion:** represent deletes as tombstones with entity ID, account, version, and time. Other authorized phones hide/remove the row in normal views after applying the tombstone. Retain tombstones until all active devices have advanced or expiry/revocation policy safely permits purge.
-- **Device limit and capability:** backend atomically allows at most two active devices for one operator. Device registration, revocation, last-seen, cursor, and minimal role-capability status are server-owned/synchronized. Raw Android subscription IDs and local SIM selectors are never copied between devices.
+- **Device capability:** backend owns device registration, revocation, last-seen, cursor, and minimal role-capability status for any number of active devices. Raw Android subscription IDs and local SIM selectors are never copied between devices.
 - **Account ownership:** derive account identity from the verified auth session/device record, never trust a client-supplied account ID alone. Every read/write and event pull is account-scoped; test PostgreSQL RLS as defense in depth.
 - **Ordering/conflicts:** customer edits use entity versions and an explicit conflict policy. Transactions are append-oriented facts; corrections are auditable events. Avoid last-write-wins for transaction outcomes.
 - **Retries:** bounded upload batches, exponential backoff with jitter, and restartable work. No unbounded polling or busy retry loop.

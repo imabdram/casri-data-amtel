@@ -223,7 +223,6 @@ class AccountViewModel @Inject constructor(
                 .onSuccess { list ->
                     _state.value = _state.value.copy(
                         devices = list.devices,
-                        deviceLimit = list.limit,
                         devicesLoading = false,
                         devicesLoaded = true,
                         devicesError = null
@@ -343,7 +342,6 @@ class AccountViewModel @Inject constructor(
         val showAccountSwitchConfirmation: Boolean = false,
         val pendingOutboxCount: Int = 0,
         val devices: List<OnlineDevice> = emptyList(),
-        val deviceLimit: Int = DeviceManagementPolicy.MAX_DEVICES,
         val devicesLoading: Boolean = false,
         val devicesLoaded: Boolean = false,
         val devicesError: String? = null,

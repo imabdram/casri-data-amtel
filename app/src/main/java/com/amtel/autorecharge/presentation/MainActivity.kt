@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.telephony.SubscriptionManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -35,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.local.SimSubscriptionReader
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
@@ -273,15 +273,9 @@ private fun openOverlaySettings(context: Context) {
 }
 
 private fun loadSimOptions(context: Context): List<OnboardingSimOption> {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) !=
-        PackageManager.PERMISSION_GRANTED
-    ) {
-        return emptyList()
+    return SimSubscriptionReader.read(context).map { sim ->
+        OnboardingSimOption(sim.subscriptionId, sim.label)
     }
-    val manager = context.getSystemService(SubscriptionManager::class.java)
-    return manager.activeSubscriptionInfoList?.map {
-        OnboardingSimOption(it.subscriptionId, "SIM ${it.subscriptionId} - ${it.carrierName}")
-    } ?: emptyList()
 }
 
 private fun readOnboardingStatus(context: Context): OnboardingStatus {

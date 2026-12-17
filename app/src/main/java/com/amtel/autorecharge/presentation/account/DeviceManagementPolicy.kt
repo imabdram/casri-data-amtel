@@ -10,16 +10,11 @@ import com.amtel.autorecharge.data.online.OnlineDevice
  */
 object DeviceManagementPolicy {
 
-    const val MAX_DEVICES = 2
-
     fun isCurrentDevice(device: OnlineDevice, currentDeviceId: String?): Boolean =
         !currentDeviceId.isNullOrBlank() && device.id == currentDeviceId
 
     fun currentDeviceRegistered(devices: List<OnlineDevice>, currentDeviceId: String?): Boolean =
         devices.any { isCurrentDevice(it, currentDeviceId) }
-
-    fun limitReached(deviceCount: Int, limit: Int = MAX_DEVICES): Boolean =
-        deviceCount >= limit
 
     fun canRemoveDevice(
         device: OnlineDevice,

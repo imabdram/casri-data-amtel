@@ -53,7 +53,7 @@ internal class CustomerSyncClient(
                     put(JSONObject()
                         .put("eventId", pending.eventId)
                         .put("entityId", pending.entityId)
-                        .put("entityType", "customer")
+                        .put("entityType", pending.entityType)
                         .put("operation", pending.operation)
                         .put("entityVersion", pending.entityVersion)
                         .put("payload", pending.payload?.let(::JSONObject) ?: JSONObject.NULL))

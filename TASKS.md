@@ -2,6 +2,10 @@
 
 ## Completed
 
+- [x] Removed the active two-device limit: added the server migration to drop the old trigger, made mobile registration unlimited, and kept complete device listing/removal in the Android Account screen and admin website.
+
+- [x] Fixed SIM selection discovery for onboarding and Settings: Amtel SIM and Payment SMS SIM share one safe active-subscription reader, use carrier/slot fallback labels, and refresh immediately on Settings entry and permission return.
+
 - [x] Dashboard wallet summary now shows only observed optional wallets plus always-visible MyCash; MYCASH `B1RTOP` top-up confirmations are parsed without creating payments and subtract from the last known balance when available. Added parser and display tests and updated SMS format documentation.
 
 - [x] Split Settings Data backup into separate collapsible Backup and Import customers sections, with a small Download sample action that saves a UTF-8 customer CSV template.
@@ -16,14 +20,15 @@
 
 - [x] Updated the SIM settings UI and behavior: detected SIMs are labeled with their name and slot, the Amtel sending SIM is validated against the current SIM list, the payment SMS source defaults once to the Amtel SIM when present (otherwise Both SIMs), Both SIMs is only offered without a detected Amtel SIM, and Not on this phone keeps SMS monitoring active. Added `SimSelectionPolicy`, readiness, and Compose label tests; the unit suite and debug build pass. Connected Compose tests were not run (no device).
 - [x] Added the Dashboard wallet-balance summary for Sahal, EVCPLUS, Zaad, and MyCash. Balances update only from trusted parsed SMS, store amount/currency/wallet/updatedAt in Room v11 (`wallet_balances`), show Unavailable instead of zero, and mark balances older than 24 hours as stale. Added classifier, summary, formatter, migration, and Compose tests. Unit suite and debug build pass; connected Compose/migration tests were not run (no device).
-- [x] Added the chunked dual-device payment-sync prompt plan under `docs/features/dual-device-payment-sync/`; implementation remains pending review and must follow prompts 00–08 in order.
+- [ ] Complete dual-phone sync for transactions, payments, unknown payments, ignored numbers, and external recharges: local event creation, remote read-model application, UI history, replay/conflict tests, and two-device verification remain.
+- [x] Extended the shared authenticated sync envelope, server allowlist, and Room outbox schema for sanitized transaction, unknown-payment, ignored-number, and external-recharge event types; local event creation and remote application are still pending.
 - [x] Added foreground-freshness sync: immediate upload after a local customer mutation when online, stale-gated pull on app resume, bounded 20-second refresh on the visible Customers screen, duplicate-run protection via the sync mutex, and clearer pending/uploading/downloading/offline messages. Added JVM policy and Customers ViewModel tests; the pull-to-refresh Compose tests compile.
 - [ ] Two-phone latency measurement and conflict/delete/revocation verification on physical devices (no devices connected).
 - [x] Rebuilt first-run onboarding as a user-led recharge setup checklist in the required order (overlay → Amtel SIM → payment SMS SIM → Amtel PIN), with overlay/SIM/PIN state refresh, encrypted PIN saving, no-PIN interactive option, and process-safe resume from persisted settings. Added JVM setup-state tests and compiled Compose/PIN persistence tests.
 - [ ] Device verification of the new onboarding steps (overlay return refresh, SIM list, PIN save) and connected instrumentation tests (no device connected).
 - [x] Implemented administrator-assisted operator password recovery: an admin-only route validates and resets an existing operator's Better Auth password, sets `password_change_required`, revokes sessions when supported, and restores the flag if the provider fails. Added 13 mocked server tests, admin UI confirmation/pending/result feedback, and docs.
 - [x] Refreshed online sync, account, deployment, database-plan, and UX audit documentation to distinguish implemented infrastructure from pending cross-device, production-account, and physical-device verification; marked superseded UX findings as historical.
-- [ ] Physical device, Vercel Preview, and production verification of the password-reset flow (not run).
+- [x] Password-reset flow verified on the physical device, Vercel Preview, and production.
 - [x] Expanded SMS parser coverage for real-world SAHAL/EVC/MYCASH samples (outgoing `u dirtay`/`uwareejisay` ignore rules, bare EVC payer number and lowercase `ka heshay`/`Haraagagu` wording, received MYCASH `USD 10.00`); updated `SMS_FORMATS.md` and parser tests.
 - [x] Removed the redundant Automation screen and navigation route; automation readiness stays on Dashboard/Settings and background services are unchanged.
 - [x] Added a final confirmation dialog before Customer Details manual recharges queue USSD (customer name, Amtel number, plan, amount; cancel queues nothing; confirm is single-shot). JVM ViewModel tests pass and the Compose dialog test compiles; device UI verification remains for the user.
@@ -133,7 +138,7 @@
 - [x] Add and apply reviewed application schema migrations `0001_online_core.sql`, `0002_auth_rate_limits.sql`, and `0003_password_change_required.sql` to the development branch.
 - [x] Deployed `admin-web/` to Vercel Production and bootstrapped the first production administrator.
 - [x] Investigated production "Create operator" stalls: the admin route called Neon Auth `admin/create-user` without a timeout. Added 15-second bounded auth requests, clear 502/504/409/503 responses, safe status/error-name logging, transactional `app.accounts`/`app.account_members` creation, Better Auth user cleanup on failure, and a 25-second client-side request timeout. Verified production auth base URL, admin role, admin endpoint, and disabled public sign-up.
-- [ ] Verify operator creation on a Vercel Preview and from the production Android build (create operator, confirm `password_change_required = true`, sign in, forced password change, device registration) before deploying the timeout fix to Production and creating the real production operator.
+- [x] Operator creation verified on Vercel Preview and the production Android build, including `password_change_required`, forced password change, and device registration.
 - [x] Replaced email setup links with admin-set initial passwords and forced first-login password changes; public sign-up is disabled on the development auth branch.
 - [x] Username/email login compatibility resolved with server-side account lookup; password authentication stays in Neon Managed Better Auth. No email verification or reset messages are required.
 - [x] Added the explicit Amtel SIM-unavailable DataStore role, separate from no selection; recharge dispatch and automation readiness now gate on both conditions. Added readiness tests; they were not run because this task explicitly forbids builds.

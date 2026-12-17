@@ -7,13 +7,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.telephony.SubscriptionManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.local.SimSubscriptionReader
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.repository.CustomerCsvFileReader
 import com.amtel.autorecharge.data.update.AppUpdate
@@ -189,27 +189,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun loadSubscriptions() {
-        if (ContextCompat.checkSelfPermission(application, android.Manifest.permission.READ_PHONE_STATE)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            _state.value = _state.value.copy(simList = emptyList(), amtelSimDetected = false)
-            return
-        }
-
-        val subscriptionManager = application.getSystemService(SubscriptionManager::class.java)
-        val list = runCatching {
-            subscriptionManager.activeSubscriptionInfoList
-                ?.map {
-                    DetectedSim(
-                        subscriptionId = it.subscriptionId,
-                        slotIndex = it.simSlotIndex,
-                        displayName = it.displayName?.toString().orEmpty(),
-                        carrierName = it.carrierName?.toString().orEmpty()
-                    )
-                }
-                ?.sortedBy { it.slotIndex }
-                ?: emptyList()
-        }.getOrElse { emptyList() }
+        val list = SimSubscriptionReader.read(application)
 
         _state.value = _state.value.copy(simList = list)
         updateAmtelDetection()

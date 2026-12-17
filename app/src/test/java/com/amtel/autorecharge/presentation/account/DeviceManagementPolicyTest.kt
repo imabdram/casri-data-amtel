@@ -36,12 +36,6 @@ class DeviceManagementPolicyTest {
     }
 
     @Test
-    fun twoDeviceLimitCannotRegisterAThird() {
-        assertFalse(DeviceManagementPolicy.limitReached(1))
-        assertTrue(DeviceManagementPolicy.limitReached(2))
-        assertTrue(DeviceManagementPolicy.limitReached(3))
-    }
-
     @Test
     fun currentDeviceCanNeverBeRemoved() {
         assertFalse(DeviceManagementPolicy.canRemoveDevice(current, current.id, online = true, busy = false))

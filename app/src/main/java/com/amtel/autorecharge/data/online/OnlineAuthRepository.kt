@@ -28,9 +28,7 @@ data class OnlineDevice(
 )
 
 data class OnlineDeviceList(
-    val devices: List<OnlineDevice>,
-    val limit: Int,
-    val canRegister: Boolean
+    val devices: List<OnlineDevice>
 )
 
 @Singleton
@@ -105,11 +103,7 @@ class OnlineAuthRepository @Inject constructor(
                     )
                 }
             }
-            OnlineDeviceList(
-                devices = devices,
-                limit = response.optInt("limit", 2).coerceAtLeast(1),
-                canRegister = response.optBoolean("canRegister", devices.size < 2)
-            )
+            OnlineDeviceList(devices = devices)
         }
     }
 

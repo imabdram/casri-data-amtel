@@ -2,6 +2,12 @@
 
 # Unreleased
 
+- Extended the authenticated sync envelope and Room outbox discriminator for sanitized transaction, unknown-payment, ignored-number, and external-recharge history events. Full local event creation and remote history display remain in progress; pulled records will remain read-only and cannot trigger USSD.
+
+- Account device registration no longer has a two-device limit. The Account screen and admin website continue to show all active devices, and users can remove another device when needed.
+
+- Improved SIM selection in onboarding and Settings: both Amtel SIM and Payment SMS SIM now use the same safe subscription reader, show every active SIM with a carrier/slot fallback label such as “SIM 1,” and refresh immediately when Settings opens or Android permissions return.
+
 - Dashboard wallet balances now hide unused Sahal, EVCPLUS, and Zaad rows while always keeping MyCash visible for Amtel card top-ups. MYCASH top-up confirmations are parsed separately and subtract from the last known balance when available; they never create customer payments.
 
 - Settings Data backup is now split into separate collapsible Backup and Import customers sections. Customer CSV import includes a small Download sample action that saves a ready-to-edit UTF-8 CSV template.

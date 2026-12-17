@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOperator } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
-import {
-  deviceLimitState,
-  validateDeviceRemovalRequest,
-} from "@/lib/mobile-devices-contract.mjs";
+import { validateDeviceRemovalRequest } from "@/lib/mobile-devices-contract.mjs";
 
 export const runtime = "nodejs";
 
@@ -40,13 +37,8 @@ export async function GET(request: NextRequest) {
     where account_id = ${operator.accountId} and revoked_at is null
     order by created_at asc
   `;
-  const limit = deviceLimitState(devices.length);
   return NextResponse.json(
-    {
-      devices,
-      limit: limit.limit,
-      canRegister: limit.canRegister,
-    },
+    { devices },
     { headers: noStore }
   );
 }
@@ -84,16 +76,7 @@ export async function POST(request: NextRequest) {
       on conflict (device_id) do nothing
     `;
     return NextResponse.json({ deviceId: device.id }, { headers: noStore });
-  } catch (failure) {
-    const code = typeof failure === "object" && failure !== null && "code" in failure
-      ? String((failure as { code?: unknown }).code)
-      : "";
-    if (code === "23514") {
-      return NextResponse.json(
-        { error: "This account already has two active devices. Remove an existing device to continue.", code: "device_limit_reached" },
-        { status: 409, headers: noStore }
-      );
-    }
+  } catch {
     return NextResponse.json({ error: "Device registration is temporarily unavailable." }, { status: 503, headers: noStore });
   }
 }

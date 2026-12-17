@@ -181,6 +181,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.loadSubscriptions()
+    }
+
     LaunchedEffect(state.lastSavedAt) {
         if (state.lastSavedAt != null) {
             snackbarHostState.showSnackbar("Changes saved")

@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
             insert into app.sync_events
               (event_id, account_id, device_id, entity_type, entity_id, operation, entity_version, payload)
             values (
-              ${event.eventId}, ${accountId}, ${deviceId}, 'customer', ${event.entityId},
+              ${event.eventId}, ${accountId}, ${deviceId}, ${event.entityType}, ${event.entityId},
               ${event.operation}, ${event.entityVersion},
               ${event.operation === "upsert" ? tx.json(event.payload ?? {}) : null}
             )

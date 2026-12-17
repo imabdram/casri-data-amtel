@@ -20,7 +20,7 @@ SQL migrations live in `../database/migrations/` and are applied in order:
 npm run db:migrate
 ```
 
-The schema includes isolated operator accounts, case-insensitive username/email mappings, a two-active-device limit, device role readiness, an idempotent sync event feed, device cursors, and login throttling. The initial sync endpoint accepts customer records only and enforces a strict field allowlist; it rejects raw SMS, PINs, and physical SIM subscription IDs.
+The schema includes isolated operator accounts, case-insensitive username/email mappings, unlimited active device registration with device revocation, device role readiness, an idempotent sync event feed, device cursors, and login throttling. The initial sync endpoint accepts customer records only and enforces a strict field allowlist; it rejects raw SMS, PINs, and physical SIM subscription IDs.
 
 ## First administrator
 
@@ -50,7 +50,7 @@ The operator signs in with the new initial password, is shown the change-passwor
 
 The Android Account screen uses three authenticated mobile routes:
 
-- `POST /api/mobile/devices` registers or refreshes this installation. The database trigger still enforces at most two active devices per account, serialized per account so concurrent registrations cannot exceed the limit.
+- `POST /api/mobile/devices` registers or refreshes this installation. All active devices for the account are returned by the device-list endpoint; devices can be revoked from another registered phone or the admin website.
 - `GET /api/mobile/devices` lists the account's active devices (ID, display name, app version, role flags, last-seen and created times) plus the limit state. It never returns installation IDs, SIM subscription IDs, phone numbers, or auth secrets.
 - `DELETE /api/mobile/devices` removes another device from the account. The request must include the current device ID and the target device ID; the server verifies both belong to the authenticated account, refuses self-removal, and leaves the target's local app data and SIM configuration untouched. Removal is idempotent. A removed phone must sign in again before it can re-register.
 

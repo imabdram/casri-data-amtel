@@ -129,7 +129,7 @@
     <string name="account_status_needs_attention">Needs attention</string>
     <string name="account_unknown">Unknown</string>
     <string name="account_devices_title">Devices</string>
-    <string name="account_devices_count">%1$d/%2$d</string>
+    <string name="account_devices_count">%1$d devices</string>
     <string name="account_devices_loading">Loading devices…</string>
     <string name="account_devices_offline">You are offline. Device changes need internet; the last loaded list is shown.</string>
     <string name="account_devices_empty">No registered devices were loaded.</string>
@@ -142,7 +142,6 @@
     <string name="account_device_remove">Remove device</string>
     <string name="account_device_not_registered">This phone is signed in but is not registered to the account.</string>
     <string name="account_device_register_this">Register this phone</string>
-    <string name="account_devices_limit_reached">This account has reached its two-device limit. Remove a device before registering another.</string>
     <string name="account_devices_register_another">Register another device</string>
     <string name="account_devices_scope_note">Device registration belongs to your account. SIM selection and local recharge data stay on each phone.</string>
     <string name="account_devices_register_title">Register another device</string>

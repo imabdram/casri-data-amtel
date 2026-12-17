@@ -422,7 +422,6 @@ private fun DevicesCard(
         state.devices,
         currentDeviceId
     )
-    val limitReached = DeviceManagementPolicy.limitReached(state.devices.size, state.deviceLimit)
 
     CasriCard {
         Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
@@ -434,11 +433,7 @@ private fun DevicesCard(
                 )
                 if (state.devicesLoaded) {
                     Text(
-                        stringResource(
-                            R.string.account_devices_count,
-                            state.devices.size,
-                            state.deviceLimit
-                        ),
+                        stringResource(R.string.account_devices_count, state.devices.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -531,30 +526,16 @@ private fun DevicesCard(
                         if (state.busy) R.string.account_registering else R.string.account_device_register_this
                     ),
                     onClick = viewModel::reEnrollDevice,
-                    enabled = state.online && !state.busy && !limitReached,
+                    enabled = state.online && !state.busy,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            if (limitReached) {
-                Text(
-                    stringResource(R.string.account_devices_limit_reached),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                CasriSecondaryButton(
-                    text = stringResource(R.string.account_devices_register_another),
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                CasriSecondaryButton(
-                    text = stringResource(R.string.account_devices_register_another),
-                    onClick = viewModel::showRegisterDeviceInfo,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            CasriSecondaryButton(
+                text = stringResource(R.string.account_devices_register_another),
+                onClick = viewModel::showRegisterDeviceInfo,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Text(
                 stringResource(R.string.account_devices_scope_note),
