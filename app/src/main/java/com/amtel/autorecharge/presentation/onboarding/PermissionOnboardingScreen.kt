@@ -72,7 +72,7 @@ data class OnboardingSimOption(val id: Int, val label: String)
  * permission request, settings screen, USSD call, SMS, or recharge on its own.
  *
  * Steps are always shown in [OnboardingSetupStep] order:
- * overlay -> Amtel SIM -> payment SMS SIM -> Amtel PIN.
+ * overlay -> Amtel SIM -> Amtel PIN.
  */
 @Composable
 fun PermissionOnboardingScreen(
@@ -85,7 +85,6 @@ fun PermissionOnboardingScreen(
     onFinish: () -> Unit,
     setup: OnboardingSetupState = OnboardingSetupState(),
     simOptions: List<OnboardingSimOption> = emptyList(),
-    paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
     pinDraft: String = "",
     onPinDraftChange: (String) -> Unit = {},
     onSavePin: () -> Unit = {},
@@ -93,7 +92,6 @@ fun PermissionOnboardingScreen(
     onEnableOverlay: () -> Unit = {},
     onSelectAmtelSim: (Int) -> Unit = {},
     onAmtelNotOnDeviceChange: (Boolean) -> Unit = {},
-    onSelectPaymentSim: (Int) -> Unit = {}
 ) {
     val allSet = status.allSatisfied && setup.allStepsSatisfied
     Surface(
@@ -208,43 +206,7 @@ fun PermissionOnboardingScreen(
                 }
             }
 
-            // 3. Payment SMS SIM
-            val paymentLabel = when (paymentSmsSubscriptionId) {
-                SettingsDataStore.PAYMENT_SMS_BOTH_SIMS -> "Both SIMs"
-                SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE -> "Not on this phone"
-                else -> simOptions.firstOrNull { it.id == paymentSmsSubscriptionId }?.label
-                    ?: "Selected SIM"
-            }
-            SetupStep(
-                step = OnboardingSetupStep.PAYMENT_SMS_SIM,
-                statusText = "Selected: $paymentLabel",
-                readiness = CasriReadiness.ALLOWED
-            ) {
-                Text(
-                    "Controls which SIM is monitored for SAHAL, MYCASH, and EVC payment messages.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ChoiceRow(
-                    label = "Both SIMs",
-                    selected = paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
-                    onClick = { onSelectPaymentSim(SettingsDataStore.PAYMENT_SMS_BOTH_SIMS) }
-                )
-                simOptions.forEach { sim ->
-                    ChoiceRow(
-                        label = sim.label,
-                        selected = paymentSmsSubscriptionId == sim.id,
-                        onClick = { onSelectPaymentSim(sim.id) }
-                    )
-                }
-                ChoiceRow(
-                    label = "Not on this phone",
-                    selected = paymentSmsSubscriptionId == SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE,
-                    onClick = { onSelectPaymentSim(SettingsDataStore.PAYMENT_SMS_NOT_ON_DEVICE) }
-                )
-            }
-
-            // 4. Amtel PIN
+            // 3. Amtel PIN
             var pinVisible by remember { mutableStateOf(false) }
             val pinError = AmtelPinRules.validationError(pinDraft)
             SetupStep(

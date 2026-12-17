@@ -302,33 +302,46 @@ private fun UnknownPaymentCard(
     onIgnore: () -> Unit
 ) {
     CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = formatMoney(payment.amount),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.End
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = formatRelativeTime(payment.timestamp, now),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = formatRelativeTime(payment.timestamp, now),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = payment.senderName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = CasriSpacing.Micro)
+                )
+                Text(
+                    text = payment.payingNumber,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(top = CasriSpacing.Micro)
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = formatMoney(payment.amount),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(start = CasriSpacing.Compact)
+                )
+                Text(
+                    text = paymentSourceLabel(payment.provider, payment.rawSms),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(start = CasriSpacing.Compact)
+                )
+            }
         }
-        Text(
-            text = payment.payingNumber,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = CasriSpacing.Micro)
-        )
-        Text(
-            text = payment.senderName,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = CasriSpacing.Tight)
-        )
         CasriPrimaryButton(
             text = "Add customer",
             onClick = onAddCustomer,
@@ -344,15 +357,23 @@ private fun UnknownPaymentCard(
             horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
             OutlinedButton(
-                onClick = onDismiss,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.weight(1f)
-            ) { Text("Dismiss") }
-            OutlinedButton(
                 onClick = onIgnore,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(0.3f)
             ) { Text("Ignore") }
+            OutlinedButton(
+                onClick = onDismiss,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(0.7f)
+            ) { Text("Dismiss") }
         }
     }
+}
+
+private fun paymentSourceLabel(provider: String, rawSms: String): String = when {
+    provider.equals("MYCASH", ignoreCase = true) -> "MyCash"
+    provider.equals("EVC", ignoreCase = true) -> "EVCPLUS"
+    provider.equals("SAHAL", ignoreCase = true) && rawSms.contains("ZAAD", ignoreCase = true) -> "Zaad"
+    provider.equals("SAHAL", ignoreCase = true) -> "Sahal"
+    else -> provider
 }

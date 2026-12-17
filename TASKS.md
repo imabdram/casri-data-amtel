@@ -73,6 +73,24 @@
 
 ## In Progress
 
+- [x] Fixed imported-customer payment matching by normalizing repository number lookups; payment SMS SIM selection now defaults to Both SIMs and is kept out of onboarding.
+- [x] Allowed the same normalized Amtel 71-number as a customer's payment and recharge number.
+- [x] Fixed MYCASH sender-name parsing for hyphenated and apostrophe-containing names.
+- [x] Added the detected payment source beneath the Unknown Payments amount.
+- [x] Added a low Amtel balance alert below $2.00 from trusted confirmation SMS.
+- [x] Added a matched-payment notification when automatic recharge is queued.
+- [x] Added distinct green-check and red-X notification icons.
+- [x] Added a question-mark icon for unknown-payment notifications.
+- [x] Routed known customer payments received while automatic recharge is off to Transactions as manual review items.
+- [x] Made transaction detail bottom sheets open fully expanded when selected.
+- [x] Made customer detail bottom sheets open fully expanded when selected.
+- [x] Made the Account Devices section expanded by default.
+- [x] Removed Devices collapsing so the list is always visible beside its actions.
+- [x] Improved Account status, device ordering/readiness/last-seen details, and pending-upload sign-out confirmation.
+- [x] Updated Settings online account display to show the signed-in name and username with a person icon.
+- [x] Added optional encrypted app-lock PIN with reopen lock and sign-out-only recovery.
+- [x] Added optional biometric unlock with automatic prompt and visible retry action.
+
 - [x] Added a Customer Details Save to contacts action with the Amtel number first and payment numbers after it through the native Android contact editor.
 
 - [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, two-device limit, removal confirmation, offline state); no device was connected during implementation.

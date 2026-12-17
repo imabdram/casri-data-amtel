@@ -818,8 +818,9 @@ private class CustomerFormState(
             val duplicateOfSecond = addSecondPaymentNumber &&
                 PhoneNormalizer.normalize(secondPaymentNumber).let { it.isNotEmpty() && it == payment }
             val normalizedRecharge = PhoneNormalizer.normalize(rechargeNumber)
+            val samePrimaryPaymentAndAmtel = normalizedRecharge == payment && payment.startsWith("71")
             return duplicateOfSecond ||
-                (normalizedRecharge.isNotEmpty() && normalizedRecharge == payment)
+                (normalizedRecharge.isNotEmpty() && normalizedRecharge == payment && !samePrimaryPaymentAndAmtel)
         }
 
     val amtelNumberDuplicateInForm: Boolean
@@ -834,7 +835,9 @@ private class CustomerFormState(
             } else {
                 ""
             }
-            return duplicateOfPayment ||
+            val samePrimaryPaymentAndAmtel = normalizedPaymentNumber == amtelNumber &&
+                amtelNumber.startsWith("71")
+            return (duplicateOfPayment && !samePrimaryPaymentAndAmtel) ||
                 (normalizedSecondPaymentNumber.isNotEmpty() &&
                     normalizedSecondPaymentNumber == amtelNumber)
         }

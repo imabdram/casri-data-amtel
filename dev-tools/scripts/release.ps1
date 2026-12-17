@@ -72,14 +72,15 @@ if ($updated -eq $versionText) { throw "Version bump failed: versions.gradle.kts
 Write-Host "Version set to $versionName (versionCode $nextVersionCode), tag $Tag."
 
 # --- 2. Build release ---------------------------------------------------------
+$approvedOnlineApiBaseUrl = 'https://admin-web-two-flax.vercel.app'
 Push-Location $ProjectRoot
 try {
-    & .\gradlew.bat assembleRelease --console=plain
+    & .\gradlew.bat assembleRelease "-PONLINE_API_BASE_URL=$approvedOnlineApiBaseUrl" --console=plain
     if ($LASTEXITCODE -ne 0) {
         $localGradle = 'C:\Users\dhom\.gradle-dl\gradle-8.7\bin\gradle.bat'
         if (-not (Test-Path -LiteralPath $localGradle)) { throw "assembleRelease failed (exit $LASTEXITCODE) and local Gradle fallback was not found." }
         Write-Warning "Gradle wrapper failed; retrying with local Gradle 8.7."
-        & $localGradle assembleRelease --no-daemon --console=plain
+        & $localGradle assembleRelease "-PONLINE_API_BASE_URL=$approvedOnlineApiBaseUrl" --no-daemon --console=plain
         if ($LASTEXITCODE -ne 0) { throw "assembleRelease failed with exit code $LASTEXITCODE." }
     }
 } finally { Pop-Location }

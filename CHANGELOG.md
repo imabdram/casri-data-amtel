@@ -176,3 +176,25 @@
 
 - Fixed the USSD queue stopping when the recharge overlay permission is missing.
 - Added overlay permission status and a direct Settings action.
+# Unreleased
+
+- Fixed customer payment matching by normalizing phone numbers at repository lookup boundaries.
+- Payment SMS monitoring now defaults to Both SIMs and is configured only from Settings, not onboarding.
+- Allowed an Amtel 71-number to be used as both the payment and recharge number for one customer.
+- Improved Unknown Payments card hierarchy and action-button sizing/order.
+- MYCASH names containing hyphens or apostrophes are now parsed correctly.
+- Unknown Payment cards now show the payment source beneath the amount.
+- Added an alert when a trusted Amtel confirmation reports a balance below $2.00.
+- Added a notification when a matched payment is queued for automatic recharge.
+- Added green-check success and red-X alert icons to notifications.
+- Added a question-mark icon for unknown-payment notifications.
+- Known customer payments received while automatic recharge is off now appear in Transactions for review with an explanation.
+- Transaction details now open as a full-height bottom sheet when selected.
+- Customer details now open as a full-height bottom sheet when selected.
+- The Account Devices section now opens expanded so the registered current phone is visible after sign-in.
+- The Account Devices list is now always visible; the Manage/Hide collapse control was removed.
+- Account now shows connection state, current device first, last-seen times, clearer device readiness, and confirms sign-out when uploads are pending.
+- Settings now shows the signed-in name and username with a person icon for the online account section.
+- Added an optional encrypted app-lock PIN in Settings; the app requires it when reopened and offers sign-out as the only forgotten-PIN recovery.
+- Added optional biometric app unlock with automatic prompt and a visible fingerprint retry button.
+

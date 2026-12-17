@@ -85,7 +85,15 @@ class NotificationHelper @Inject constructor(
         val notification = NotificationCompat.Builder(context, CHANNEL_PAYMENT)
             .setContentTitle(title)
             .setContentText(message)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(
+                if (action == "unknown") R.drawable.ic_notification_unknown
+                else R.drawable.ic_notification_success
+            )
+            .setColor(
+                context.getColor(
+                    if (action == "unknown") R.color.casri_warning else R.color.casri_success
+                )
+            )
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -98,7 +106,8 @@ class NotificationHelper @Inject constructor(
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERT)
             .setContentTitle(title)
             .setContentText(message)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_error)
+            .setColor(context.getColor(R.color.casri_danger))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()

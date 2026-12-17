@@ -74,6 +74,7 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 - The balance parser accepts both `Haraagaagu waa USD...` and `Haraagaagu:waa USD...` punctuation.
 - The amount, payer number, date/time, and balance feed the existing MYCASH duplicate key.
 - Both merchant and subscriber numbers are normalized to the local phone-number form before customer matching.
+- Sender names may contain hyphens or apostrophes, for example `AMAL EXPRESS LAAS-ANOOD`.
 
 ### MYCASH Amtel top-up confirmation
 ```text

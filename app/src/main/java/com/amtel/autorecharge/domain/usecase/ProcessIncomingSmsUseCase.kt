@@ -63,20 +63,56 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         if (ignoredNumberRepository.getByNumber(payment.payingNumber) != null) return
 
         if (!masterOn) {
-            insertUnknownIfNew(
-                UnknownPaymentEntity(
+            val customer = customerRepository.findByNumber(payment.payingNumber)
+            if (customer == null) {
+                insertUnknownIfNew(
+                    UnknownPaymentEntity(
+                        uniqueKey = payment.uniqueKey,
+                        provider = payment.provider,
+                        senderName = payment.senderName,
+                        payingNumber = payment.payingNumber,
+                        amount = payment.amount,
+                        rawSms = payment.rawSms,
+                        timestamp = payment.timestamp,
+                        providerEventTimestamp = payment.providerEventTimestamp,
+                        receivedAt = payment.timestamp,
+                        fingerprint = payment.fingerprint
+                    )
+                )
+            } else if (customer.isEnabled) {
+                val hasPin = settings.amtelPin.first().isNotBlank()
+                val transaction = TransactionEntity(
                     uniqueKey = payment.uniqueKey,
                     provider = payment.provider,
-                    senderName = payment.senderName,
+                    customerId = customer.id,
+                    customerName = customer.name,
                     payingNumber = payment.payingNumber,
+                    rechargeNumber = customer.rechargeNumber,
                     amount = payment.amount,
+                    plan = customer.plan,
+                    ussdCode = UssdFormatter.buildMaskedForStorage(
+                        customer.plan,
+                        customer.rechargeNumber,
+                        payment.amount,
+                        hasPin
+                    ),
+                    status = TransactionStatus.MANUAL_REVIEW,
+                    errorMessage = "Automatic recharge was off when this payment was received",
                     rawSms = payment.rawSms,
                     timestamp = payment.timestamp,
                     providerEventTimestamp = payment.providerEventTimestamp,
                     receivedAt = payment.timestamp,
                     fingerprint = payment.fingerprint
                 )
-            )
+                val id = insertTransactionIfNew(transaction)
+                if (id != -1L) {
+                    notificationHelper.showPaymentNotification(
+                        "Payment received while recharge was off",
+                        "${customer.name}: review this payment in Transactions",
+                        "transactions"
+                    )
+                }
+            }
             return
         }
 
@@ -192,6 +228,11 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                     ussdCode = ussdCode
                 )
             )
+            notificationHelper.showPaymentNotification(
+                "Payment received",
+                "${customer.name}: \$${"%.2f".format(java.util.Locale.US, payment.amount)} recharge queued",
+                "transactions"
+            )
         } else if (requiresManualReview) {
             notificationHelper.showPaymentNotification(
                 when {
@@ -264,6 +305,12 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private suspend fun handleConfirmation(confirmation: ParsedSms.AmtelConfirmation) {
         if (!confirmation.isReversal && confirmation.updatesEvcBalance) {
             settings.setLatestEvcBalance(confirmation.newEvcBalance)
+            if (confirmation.newEvcBalance < LOW_AMTEL_BALANCE_THRESHOLD) {
+                notificationHelper.showAlert(
+                    "Low Amtel balance",
+                    "Your Amtel balance is \$${"%.2f".format(java.util.Locale.US, confirmation.newEvcBalance)}. Please top up before recharging."
+                )
+            }
         }
 
         amtelSalesEventRepository.record(
@@ -316,5 +363,6 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     companion object {
         private const val AMOUNT_EPSILON = 0.0001
         private const val MAX_EXTERNAL_RECONCILIATION_WINDOW_MS = 24 * 60 * 60 * 1000L
+        private const val LOW_AMTEL_BALANCE_THRESHOLD = 2.0
     }
 }

@@ -350,7 +350,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
 
 @Composable
 private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
-    var devicesExpanded by remember { mutableStateOf(false) }
+    var showSignOutConfirmation by remember { mutableStateOf(false) }
     LaunchedEffect(state.signedIn, state.online, state.session?.deviceId) {
         viewModel.refreshDevices()
     }
@@ -371,15 +371,34 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
             CustomerSyncCard(state, viewModel)
             DevicesCard(
                 state = state,
-                viewModel = viewModel,
-                expanded = devicesExpanded,
-                onToggleExpanded = { devicesExpanded = !devicesExpanded }
+                viewModel = viewModel
             )
-            TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                onClick = {
+                    if (state.syncState.pendingCount > 0) showSignOutConfirmation = true
+                    else viewModel.signOut()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(stringResource(R.string.common_sign_out))
             }
             Spacer(Modifier.height(CasriSpacing.Compact))
         }
+    }
+    if (showSignOutConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showSignOutConfirmation = false },
+            title = { Text("Sign out with pending uploads?") },
+            text = { Text("${state.syncState.pendingCount} customer change(s) are still waiting to upload. Signing out now may delay synchronization on this phone.") },
+            confirmButton = {
+                TextButton(onClick = { showSignOutConfirmation = false; viewModel.signOut() }) {
+                    Text(stringResource(R.string.common_sign_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutConfirmation = false }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
     }
 }
 
@@ -411,13 +430,16 @@ private fun AccountDetailsCard(state: AccountViewModel.AccountState) {
 @Composable
 private fun DevicesCard(
     state: AccountViewModel.AccountState,
-    viewModel: AccountViewModel,
-    expanded: Boolean,
-    onToggleExpanded: () -> Unit
+    viewModel: AccountViewModel
 ) {
     val session = state.session
     val currentDeviceId = session?.deviceId
     val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
+    val connectionLabel = when {
+        state.syncState.status == CustomerSyncStatus.SYNCING -> "Syncing"
+        state.online -> "Online"
+        else -> "Offline"
+    }
     val currentRegistered = DeviceManagementPolicy.currentDeviceRegistered(
         state.devices,
         currentDeviceId
@@ -438,20 +460,16 @@ private fun DevicesCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onToggleExpanded) {
-                    Text(if (expanded) "Hide" else "Manage")
-                }
-            }
-
-            if (!expanded) {
                 Text(
-                    if (currentRegistered) "This phone is registered" else "This phone needs registration",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (currentRegistered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    connectionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when (connectionLabel) {
+                        "Offline" -> MaterialTheme.colorScheme.error
+                        "Syncing" -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.primary
+                    }
                 )
             }
-
-            if (expanded) {
 
             if (state.devicesLoading) {
                 Row(
@@ -497,7 +515,10 @@ private fun DevicesCard(
                 )
             }
 
-            state.devices.forEach { device ->
+            state.devices.sortedWith(
+                compareByDescending<OnlineDevice> { it.id == currentDeviceId }
+                    .thenBy { it.displayName }
+            ).forEach { device ->
                 DeviceRow(
                     device = device,
                     isCurrent = DeviceManagementPolicy.isCurrentDevice(device, currentDeviceId),
@@ -508,6 +529,7 @@ private fun DevicesCard(
                         state.online,
                         state.busy
                     ),
+                    online = state.online,
                     onRemove = { viewModel.requestRemoveDevice(device) }
                 )
             }
@@ -542,7 +564,6 @@ private fun DevicesCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            }
         }
     }
 }
@@ -553,6 +574,7 @@ private fun DeviceRow(
     isCurrent: Boolean,
     needsAttention: Boolean,
     canRemove: Boolean,
+    online: Boolean,
     onRemove: () -> Unit
 ) {
     CasriMutedCard {
@@ -578,13 +600,14 @@ private fun DeviceRow(
             )
             DetailLine(
                 stringResource(R.string.account_device_status),
-                stringResource(
-                    if (isCurrent && needsAttention) {
-                        R.string.account_device_needs_attention
-                    } else {
-                        R.string.account_device_enrolled
-                    }
-                )
+                when {
+                    !online -> "Offline"
+                    device.lastSeenAt != null &&
+                        System.currentTimeMillis() - device.lastSeenAt > 24 * 60 * 60 * 1000L -> "Offline"
+                    isCurrent && needsAttention -> stringResource(R.string.account_device_needs_attention)
+                    device.amtelSendReady && device.sahalSmsReady && device.mycashSmsReady && device.evcSmsReady -> "Ready"
+                    else -> stringResource(R.string.account_device_needs_attention)
+                }
             )
             device.lastSeenAt?.let { lastSeen ->
                 Text(

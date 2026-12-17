@@ -39,7 +39,7 @@ class CustomerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun findByNumber(number: String): CustomerEntity? = withContext(Dispatchers.IO) {
-        customerDao.findByNumber(number)
+        customerDao.findByNumber(PhoneNormalizer.normalize(number))
     }
 
     override fun search(query: String): Flow<List<CustomerEntity>> = customerDao.search(query)

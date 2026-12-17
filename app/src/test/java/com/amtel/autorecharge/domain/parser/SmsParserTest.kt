@@ -94,6 +94,18 @@ class SmsParserTest {
     }
 
     @Test
+    fun `parse MYCASH name containing a hyphen`() {
+        val body = "-MYCASH- waxaad USD 85.00 ka heshay AMAL EXPRESS LAAS-ANOOD +252633980111 Tariikhda: On 17 Dec 2026 at 08:14PM Haraagaagu waa USD85.48."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals("AMAL EXPRESS LAAS-ANOOD", result?.senderName)
+        assertEquals("633980111", result?.payingNumber)
+        assertEquals(85.0, result?.amount ?: 0.0, 0.001)
+        assertEquals(85.48, result?.balance ?: 0.0, 0.001)
+    }
+
+    @Test
     fun `outgoing MYCASH transfer is ignored`() {
         val body = "-MYCASH- USD 75.00 ayaad uwareejisay Cabdishakuur Axmed Aadan (+252717732796) Tariikhda: On 12 Dec 2026 at 07:26PM Haraagaagu waa USD10.84."
 

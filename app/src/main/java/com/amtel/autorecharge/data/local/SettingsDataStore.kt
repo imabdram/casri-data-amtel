@@ -54,6 +54,8 @@ class SettingsDataStore @Inject constructor(
     object Keys {
         val MASTER_SWITCH = booleanPreferencesKey("cdar_master_switch")
         val AMTEL_PIN = stringPreferencesKey("cdar_amtel_pin")
+        val APP_LOCK_PIN = stringPreferencesKey("cdar_app_lock_pin")
+        val APP_LOCK_BIOMETRICS = booleanPreferencesKey("cdar_app_lock_biometrics")
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
         val AMTEL_SIM_NOT_ON_DEVICE = booleanPreferencesKey("cdar_amtel_sim_not_on_device")
         val PAYMENT_SMS_SUBSCRIPTION_ID = intPreferencesKey("cdar_payment_sms_subscription_id")
@@ -75,6 +77,12 @@ class SettingsDataStore @Inject constructor(
 
     override val amtelPin: Flow<String> = dataStore.data
         .map { decryptPin(it[Keys.AMTEL_PIN].orEmpty()) }
+
+    val appLockPin: Flow<String> = dataStore.data
+        .map { decryptPin(it[Keys.APP_LOCK_PIN].orEmpty()) }
+
+    val appLockBiometrics: Flow<Boolean> = dataStore.data
+        .map { it[Keys.APP_LOCK_BIOMETRICS] ?: false }
 
     override val amtelSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.AMTEL_SUBSCRIPTION_ID] ?: -1 }
@@ -133,6 +141,14 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setAmtelPin(pin: String) {
         dataStore.edit { it[Keys.AMTEL_PIN] = encryptPin(pin) }
+    }
+
+    suspend fun setAppLockPin(pin: String) {
+        dataStore.edit { it[Keys.APP_LOCK_PIN] = encryptPin(pin) }
+    }
+
+    suspend fun setAppLockBiometrics(enabled: Boolean) {
+        dataStore.edit { it[Keys.APP_LOCK_BIOMETRICS] = enabled }
     }
 
     suspend fun setAmtelSubscriptionId(id: Int) {

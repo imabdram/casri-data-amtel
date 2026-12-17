@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Notifications
@@ -280,7 +281,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     .padding(bottom = CasriSpacing.Hero),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
             ) {
-                SettingsSection(title = stringResource(R.string.settings_online_account_title), icon = Icons.Outlined.Lock, collapsible = false) {
+                SettingsSection(
+                    title = state.accountFullName?.takeIf { state.accountSignedIn && it.isNotBlank() }
+                        ?: stringResource(R.string.settings_online_account_title),
+                    icon = Icons.Outlined.Person,
+                    collapsible = false
+                ) {
                     if (!state.onlineApiConfigured) {
                         CasriBanner(
                             message = stringResource(R.string.settings_online_unavailable),
@@ -288,22 +294,24 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.Lock, contentDescription = null)
+                        Icon(Icons.Outlined.Person, contentDescription = null)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (state.accountSignedIn) {
-                                    stringResource(
-                                        R.string.settings_online_signed_in_as,
-                                        state.accountUsername
-                                            ?: stringResource(R.string.settings_operator_fallback)
-                                    )
+                                    state.accountFullName?.takeIf { it.isNotBlank() }
+                                        ?: state.accountUsername
+                                        ?: stringResource(R.string.settings_operator_fallback)
                                 } else {
                                     stringResource(R.string.settings_online_signed_out)
                                 },
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = stringResource(R.string.settings_online_optional),
+                                text = if (state.accountSignedIn && !state.accountUsername.isNullOrBlank()) {
+                                    "@${state.accountUsername}"
+                                } else {
+                                    stringResource(R.string.settings_online_optional)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -347,6 +355,38 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         pinError = state.pinError,
                         onPinChange = viewModel::setPin
                     )
+                }
+                SettingsSection(
+                    title = "App lock",
+                    icon = Icons.Outlined.Lock,
+                    subtitle = "Require a PIN when opening the app",
+                    initiallyExpanded = false
+                ) {
+                    PinSectionContent(
+                        pin = state.appLockPin,
+                        pinError = state.appLockPinError,
+                        onPinChange = viewModel::setAppLockPin,
+                        label = "App lock PIN",
+                        emptyHelp = "Leave empty to disable the app lock."
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Use biometrics", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Use fingerprint or face unlock when supported. PIN remains available.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.appLockBiometrics,
+                            onCheckedChange = viewModel::setAppLockBiometrics,
+                            enabled = state.appLockPin.isNotBlank()
+                        )
+                    }
                 }
 
                 SettingsSection(
@@ -770,7 +810,9 @@ private fun PermissionStatusChip(status: SettingsViewModel.PermissionStatus) {
 internal fun PinSectionContent(
     pin: String,
     pinError: String?,
-    onPinChange: (String) -> Unit
+    onPinChange: (String) -> Unit,
+    label: String = "Amtel PIN",
+    emptyHelp: String = "Leave empty to dial USSD without PIN."
 ) {
     var localPin by remember { mutableStateOf(pin) }
     var isFocused by remember { mutableStateOf(false) }
@@ -784,7 +826,7 @@ internal fun PinSectionContent(
             localPin = it
             onPinChange(it)
         },
-        label = { Text("Amtel PIN") },
+        label = { Text(label) },
         singleLine = true,
         isError = pinError != null,
         visualTransformation = if (pinVisible) {
@@ -806,7 +848,7 @@ internal fun PinSectionContent(
             }
         },
         supportingText = {
-            Text(pinError ?: "Leave empty to dial USSD without PIN.")
+            Text(pinError ?: emptyHelp)
         },
         modifier = Modifier
             .fillMaxWidth()

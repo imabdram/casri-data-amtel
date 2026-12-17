@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -389,6 +390,7 @@ private fun TransactionDetailsSheet(
     onDismissTransaction: () -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var now by remember(transaction.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(transaction.id, transaction.status) {
         if (transaction.status == TransactionStatus.CONFIRMED) {
@@ -399,7 +401,10 @@ private fun TransactionDetailsSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

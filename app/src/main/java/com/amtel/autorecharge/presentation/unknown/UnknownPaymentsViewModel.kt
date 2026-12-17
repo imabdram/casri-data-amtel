@@ -88,7 +88,8 @@ class UnknownPaymentsViewModel @Inject constructor(
             }
             val normalizedPayingNumber = PhoneNormalizer.normalize(payment.payingNumber)
             val normalizedRechargeNumber = PhoneNormalizer.normalize(rechargeNumber)
-            if (normalizedPayingNumber == normalizedRechargeNumber) {
+            if (normalizedPayingNumber == normalizedRechargeNumber &&
+                !normalizedPayingNumber.startsWith("71")) {
                 _saveError.value = "Payment Number and Amtel Number must be different."
                 return@launch
             }

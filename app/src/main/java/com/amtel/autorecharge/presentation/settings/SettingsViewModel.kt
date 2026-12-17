@@ -66,6 +66,12 @@ class SettingsViewModel @Inject constructor(
                 )
             }
             .launchIn(viewModelScope)
+        settings.appLockPin
+            .onEach { _state.value = _state.value.copy(appLockPin = it) }
+            .launchIn(viewModelScope)
+        settings.appLockBiometrics
+            .onEach { _state.value = _state.value.copy(appLockBiometrics = it) }
+            .launchIn(viewModelScope)
         settings.amtelSubscriptionId
             .onEach {
                 _state.value = _state.value.copy(subscriptionId = it)
@@ -123,13 +129,15 @@ class SettingsViewModel @Inject constructor(
             .onEach { signedIn ->
                 _state.value = _state.value.copy(
                     accountSignedIn = signedIn,
-                    accountUsername = sessionStore.get()?.username
+                    accountUsername = sessionStore.get()?.username,
+                    accountFullName = sessionStore.get()?.fullName
                 )
             }
             .launchIn(viewModelScope)
         _state.value = _state.value.copy(
             accountSignedIn = sessionStore.signedIn.value,
-            accountUsername = sessionStore.get()?.username
+            accountUsername = sessionStore.get()?.username,
+            accountFullName = sessionStore.get()?.fullName
         )
         _state.value = _state.value.copy(
             versionName = BuildConfig.VERSION_NAME,
@@ -195,13 +203,6 @@ class SettingsViewModel @Inject constructor(
         updateAmtelDetection()
         refreshReadiness()
 
-        // Default only once, and only when an Amtel SIM is actually present. With no Amtel
-        // SIM the effective source stays Both SIMs without being persisted, so selecting an
-        // Amtel SIM later can still apply the required Amtel-SIM default.
-        val current = _state.value
-        if (current.amtelSimDetected) {
-            viewModelScope.launch { settings.ensurePaymentSmsSourceDefault(current.subscriptionId) }
-        }
     }
 
     private fun updateAmtelDetection() {
@@ -225,13 +226,26 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAppLockPin(pin: String) {
+        val error = AmtelPinRules.validationError(pin)
+        _state.value = _state.value.copy(appLockPin = pin, appLockPinError = error)
+        scheduleWrite("appLockPin") {
+            if (AmtelPinRules.validationError(pin) == null) {
+                settings.setAppLockPin(pin)
+                if (pin.isBlank()) settings.setAppLockBiometrics(false)
+            }
+        }
+    }
+
+    fun setAppLockBiometrics(enabled: Boolean) {
+        viewModelScope.launch { settings.setAppLockBiometrics(enabled) }
+    }
+
     fun setSubscriptionId(id: Int) {
         // Only a SIM currently reported by Android can become the Amtel sending SIM.
         if (_state.value.simList.none { it.subscriptionId == id }) return
         viewModelScope.launch {
             settings.setAmtelSubscriptionId(id)
-            // One-time default: an explicit payment-source choice is never overwritten.
-            settings.ensurePaymentSmsSourceDefault(id)
         }
     }
 
@@ -390,6 +404,9 @@ class SettingsViewModel @Inject constructor(
 
     data class SettingsState(
         val pin: String = "",
+        val appLockPin: String = "",
+        val appLockPinError: String? = null,
+        val appLockBiometrics: Boolean = false,
         val subscriptionId: Int = -1,
         val amtelSimNotOnDevice: Boolean = false,
         val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,
@@ -413,6 +430,7 @@ class SettingsViewModel @Inject constructor(
         val masterSwitchOn: Boolean = false,
         val accountSignedIn: Boolean = false,
         val accountUsername: String? = null,
+        val accountFullName: String? = null,
         val automationReadiness: AutomationReadiness = AutomationReadiness.UNCHECKED,
         val updateChecking: Boolean = false,
         val updateMessage: String? = null,

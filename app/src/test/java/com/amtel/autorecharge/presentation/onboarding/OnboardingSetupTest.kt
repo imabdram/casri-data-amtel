@@ -13,17 +13,16 @@ class OnboardingSetupTest {
         overlayGranted = true,
         amtelSubscriptionId = 1,
         amtelSimNotOnDevice = false,
-        paymentSmsSimChosen = true,
         pinConfigured = true
     )
 
     @Test
     fun `steps are in the required order`() {
         assertEquals(
-            listOf("OVERLAY", "AMTEL_SIM", "PAYMENT_SMS_SIM", "AMTEL_PIN"),
+            listOf("OVERLAY", "AMTEL_SIM", "AMTEL_PIN"),
             OnboardingSetupStep.entries.map { it.name }
         )
-        assertEquals(listOf(1, 2, 3, 4), OnboardingSetupStep.entries.map { it.position })
+        assertEquals(listOf(1, 2, 3), OnboardingSetupStep.entries.map { it.position })
     }
 
     @Test
@@ -55,11 +54,6 @@ class OnboardingSetupTest {
     }
 
     @Test
-    fun `payment sms sim step reflects stored role`() {
-        assertTrue(complete.isSatisfied(OnboardingSetupStep.PAYMENT_SMS_SIM))
-        assertFalse(complete.copy(paymentSmsSimChosen = false).isSatisfied(OnboardingSetupStep.PAYMENT_SMS_SIM))
-    }
-
     @Test
     fun `pin step needs a saved pin or an explicit no-pin choice`() {
         val undecided = complete.copy(pinConfigured = false, pinSkipped = false)

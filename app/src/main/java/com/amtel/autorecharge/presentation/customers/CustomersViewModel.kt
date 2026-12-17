@@ -184,7 +184,15 @@ class CustomersViewModel @Inject constructor(
         )
         val duplicates = numbers.groupBy { it.second }.filterValues { it.size > 1 }.values.firstOrNull()
         if (duplicates != null) {
-            return "${duplicates.joinToString(" and ") { it.first }} must be different."
+            val samePrimaryPaymentAndAmtel = customer.payingNumber == customer.rechargeNumber &&
+                customer.payingNumber.startsWith("71")
+            val onlyAllowedPair = samePrimaryPaymentAndAmtel &&
+                duplicates.size == 2 &&
+                duplicates.any { it.first == "Payment number" } &&
+                duplicates.any { it.first == "Amtel recharge number" }
+            if (!onlyAllowedPair) {
+                return "${duplicates.joinToString(" and ") { it.first }} must be different."
+            }
         }
         for ((label, number) in numbers) {
             if (customerRepository.findByAnyNumberExcept(number, customer.id) != null) {

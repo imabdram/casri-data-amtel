@@ -10,6 +10,8 @@
     <color name="casri_primary">#FFB3263E</color>
     <color name="casri_accent">#FFF4C8CE</color>
     <color name="casri_danger">#FFD94B4B</color>
+    <color name="casri_success">#FF2E9B62</color>
+    <color name="casri_warning">#FFE0A52B</color>
     <color name="casri_surface_dark">#FF21171A</color>
     <color name="casri_overlay_border">#33FF8491</color>
 </resources>

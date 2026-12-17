@@ -10,23 +10,45 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -54,7 +76,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var sessionStore: OnlineSessionStore
@@ -80,8 +102,11 @@ class MainActivity : ComponentActivity() {
             CasriDataAmtelTheme(darkTheme = darkTheme) {
                 ForegroundCustomerSync(customerSyncRepository)
                 val context = LocalContext.current
+                val scope = rememberCoroutineScope()
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
+                val appLockPin by settings.appLockPin.collectAsStateWithLifecycle(initialValue = "")
+                val appLockBiometrics by settings.appLockBiometrics.collectAsStateWithLifecycle(initialValue = false)
                 val preferences = remember {
                     context.getSharedPreferences(ONBOARDING_PREFERENCES, Context.MODE_PRIVATE)
                 }
@@ -93,6 +118,24 @@ class MainActivity : ComponentActivity() {
                 }
                 var pinSkipped by rememberSaveable {
                     mutableStateOf(preferences.getBoolean(PIN_SKIPPED_KEY, false))
+                }
+                var appUnlocked by rememberSaveable { mutableStateOf(false) }
+                var lockStateInitialized by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(appLockPin) {
+                    if (!lockStateInitialized) {
+                        appUnlocked = appLockPin.isBlank()
+                        lockStateInitialized = true
+                    }
+                }
+                val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner, appLockPin) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP && appLockPin.isNotBlank()) {
+                            appUnlocked = false
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
                 val markAccountPromptSeen = {
                     preferences.edit().putBoolean(ACCOUNT_PROMPT_SEEN_KEY, true).apply()
@@ -106,8 +149,26 @@ class MainActivity : ComponentActivity() {
                         promptSeen = accountPromptSeen
                     )
                 Box {
-                    AppNavHost(navController = navController)
-                    if (!permissionsDone) {
+                    if (appLockPin.isNotBlank() && !appUnlocked) {
+                        AppLockScreen(
+                            expectedPin = appLockPin,
+                            biometricsEnabled = appLockBiometrics,
+                            onBiometric = { launchBiometricPrompt { appUnlocked = true } },
+                            onUnlocked = { appUnlocked = true },
+                            onSignOut = {
+                                scope.launch {
+                                    settings.setAppLockPin("")
+                                    sessionStore.clear()
+                                    appUnlocked = true
+                                }
+                            }
+                        )
+                    } else {
+                        AppNavHost(navController = navController)
+                    }
+                    if (appLockPin.isNotBlank() && !appUnlocked) {
+                        // The lock screen intentionally covers onboarding and navigation.
+                    } else if (!permissionsDone) {
                         PermissionOnboardingHost(
                             settings = settings,
                             pinSkipped = pinSkipped,
@@ -142,6 +203,74 @@ class MainActivity : ComponentActivity() {
         const val ACCOUNT_PROMPT_SEEN_KEY = "account_prompt_seen"
         const val PIN_SKIPPED_KEY = "pin_skipped"
     }
+
+    private fun launchBiometricPrompt(onSuccess: () -> Unit) {
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                onSuccess()
+            }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock casri data amtel")
+            .setSubtitle("Use your fingerprint or face to continue")
+            .setNegativeButtonText("Use PIN")
+            .build()
+        val canAuthenticate = BiometricManager.from(this).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        )
+        if (canAuthenticate == BiometricManager.BIOMETRIC_SUCCESS) {
+            prompt.authenticate(info)
+        }
+    }
+}
+
+@Composable
+private fun AppLockScreen(
+    expectedPin: String,
+    biometricsEnabled: Boolean,
+    onBiometric: () -> Unit,
+    onUnlocked: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    var enteredPin by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    LaunchedEffect(biometricsEnabled) {
+        if (biometricsEnabled) onBiometric()
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("App locked", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        Text("Enter your app PIN to continue.")
+        Spacer(Modifier.height(20.dp))
+        OutlinedTextField(
+            value = enteredPin,
+            onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
+            label = { Text("App PIN") },
+            singleLine = true,
+            isError = error,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = { if (enteredPin == expectedPin) onUnlocked() else error = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Unlock") }
+        if (biometricsEnabled) {
+            TextButton(onClick = onBiometric) {
+                Icon(Icons.Outlined.Fingerprint, contentDescription = null)
+                Spacer(Modifier.padding(start = 6.dp))
+                Text("Use biometrics")
+            }
+        }
+        if (error) Text("Incorrect PIN.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+        TextButton(onClick = onSignOut) { Text("Forgot PIN? Sign out") }
+    }
 }
 
 /**
@@ -168,8 +297,6 @@ private fun PermissionOnboardingHost(
         .collectAsStateWithLifecycle(initialValue = false)
     val overlayEnabled by settings.overlayEnabled
         .collectAsStateWithLifecycle(initialValue = true)
-    val paymentSmsSubscriptionId by settings.paymentSmsSubscriptionId
-        .collectAsStateWithLifecycle(initialValue = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS)
     val savedPin by settings.amtelPin
         .collectAsStateWithLifecycle(initialValue = "")
 
@@ -205,12 +332,10 @@ private fun PermissionOnboardingHost(
             overlayGranted = overlayGranted,
             amtelSubscriptionId = amtelSubscriptionId,
             amtelSimNotOnDevice = amtelSimNotOnDevice,
-            paymentSmsSimChosen = true,
             pinConfigured = savedPin.isNotBlank(),
             pinSkipped = pinSkipped
         ),
         simOptions = simOptions,
-        paymentSmsSubscriptionId = paymentSmsSubscriptionId,
         pinDraft = pinDraft,
         onPinDraftChange = { pinDraft = it },
         onSavePin = {
@@ -232,9 +357,6 @@ private fun PermissionOnboardingHost(
         },
         onAmtelNotOnDeviceChange = { notOnDevice ->
             scope.launch { settings.setAmtelSimNotOnDevice(notOnDevice) }
-        },
-        onSelectPaymentSim = { id ->
-            scope.launch { settings.setPaymentSmsSubscriptionId(id) }
         },
         onRequestSms = {
             smsLauncher.launch(

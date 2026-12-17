@@ -116,7 +116,10 @@ object CustomerCsvImporter {
             val paying2 = paying2Raw.takeIf { it.isNotBlank() }?.let(PhoneNormalizer::normalize)
             val recharge = PhoneNormalizer.normalize(rechargeRaw)
             val allNumbers = listOfNotNull(paying, paying2, recharge)
-            if (allNumbers.distinct().size != allNumbers.size) {
+            val samePrimaryPaymentAndAmtel = paying == recharge && paying.startsWith("71")
+            val hasOtherDuplicate = allNumbers.distinct().size != allNumbers.size &&
+                !(samePrimaryPaymentAndAmtel && paying2 != paying && paying2 != recharge)
+            if (hasOtherDuplicate) {
                 reject(CsvIssueReason.DUPLICATE_NUMBERS_IN_ROW)
                 return@forEach
             }
