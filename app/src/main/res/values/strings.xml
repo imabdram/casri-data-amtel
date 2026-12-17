@@ -192,4 +192,38 @@
     <string name="onboarding_account_title">Sign in to sync customers</string>
     <string name="onboarding_account_body">Sync customer records across your authorized phones. You can keep using local recharge offline.</string>
     <string name="onboarding_account_later">Later</string>
+
+    <!-- Customer CSV import -->
+    <string name="csv_import_action">Import customers from CSV</string>
+    <string name="csv_import_title">Import customers from CSV</string>
+    <string name="csv_import_description">Choose a UTF-8 CSV file with name, paying_number, recharge_number and plan columns. Optional columns: paying_number2 and enabled.</string>
+    <string name="csv_import_loading">Reading the selected file…</string>
+    <string name="csv_import_summary">%1$d ready · %2$d skipped · %3$d invalid</string>
+    <string name="csv_import_section_valid">Ready to import</string>
+    <string name="csv_import_section_skipped">Skipped</string>
+    <string name="csv_import_section_invalid">Invalid rows</string>
+    <string name="csv_import_valid_row">%1$s · %2$s · %3$s</string>
+    <string name="csv_import_valid_row_secondary">%1$s · %2$s · %3$s · second %4$s</string>
+    <string name="csv_import_confirm">Import %1$d customers</string>
+    <string name="csv_import_importing">Importing…</string>
+    <string name="csv_import_nothing_valid">There are no valid customers to import.</string>
+    <string name="csv_import_result_title">Import complete</string>
+    <string name="csv_import_result_summary">Imported %1$d customers and skipped %2$d.</string>
+    <string name="csv_import_close">Close</string>
+    <string name="csv_import_line">Line %1$d</string>
+    <string name="csv_import_error_empty">The selected file is empty.</string>
+    <string name="csv_import_error_missing_columns">Missing required columns: %1$s</string>
+    <string name="csv_import_error_malformed">The CSV file is malformed%1$s.</string>
+    <string name="csv_import_error_malformed_at_line"> on line %1$d</string>
+    <string name="csv_import_error_unreadable">The selected file could not be read.</string>
+    <string name="csv_import_reason_duplicate_in_file">Duplicate number %1$s (also on line %2$d)</string>
+    <string name="csv_import_reason_existing">Number %1$s already belongs to %2$s</string>
+    <string name="csv_import_reason_existing_unknown">Number %1$s already belongs to another customer</string>
+    <string name="csv_import_reason_missing_name">Customer name is required</string>
+    <string name="csv_import_reason_missing_paying">Payment number is required</string>
+    <string name="csv_import_reason_missing_recharge">Amtel recharge number is required</string>
+    <string name="csv_import_reason_duplicate_numbers">Payment and Amtel numbers in this row must be different</string>
+    <string name="csv_import_reason_invalid_plan">Unknown plan “%1$s”. Use Bulaal, Bulaal Lite, Tanaad Zone 1 or Tanaad Zone 2.</string>
+    <string name="csv_import_reason_invalid_enabled">Enabled must be true/false, yes/no or 1/0 (got “%1$s”)</string>
+    <string name="csv_import_reason_unknown">This row could not be imported</string>
 </resources>

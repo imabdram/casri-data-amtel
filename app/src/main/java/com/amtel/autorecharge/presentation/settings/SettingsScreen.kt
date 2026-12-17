@@ -195,6 +195,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.import(it) } }
 
+    val csvImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.previewCsvImport(it) } }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { activity?.let(viewModel::refreshPermissions) }
@@ -357,7 +361,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                 BackupSection(
                     state = state,
                     onExport = { exportLauncher.launch("casri_data_amtel_backup.json") },
-                    onImport = { importLauncher.launch(arrayOf("application/json")) }
+                    onImport = { importLauncher.launch(arrayOf("application/json")) },
+                    onImportCsv = {
+                        csvImportLauncher.launch(
+                            arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv")
+                        )
+                    }
                 )
 
                 AppearanceSection(state = state, viewModel = viewModel)
@@ -369,6 +378,20 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                 )
             }
         }
+    }
+
+    if (state.csvPreviewLoading || state.csvPreview != null ||
+        state.csvFileError != null || state.csvImportResult != null
+    ) {
+        CustomerCsvImportDialog(
+            loading = state.csvPreviewLoading,
+            preview = state.csvPreview,
+            fileError = state.csvFileError,
+            importing = state.csvImporting,
+            result = state.csvImportResult,
+            onConfirm = viewModel::confirmCsvImport,
+            onDismiss = viewModel::dismissCsvImport
+        )
     }
 }
 
@@ -847,7 +870,8 @@ private fun RechargeAutomationSection(
 private fun BackupSection(
     state: SettingsViewModel.SettingsState,
     onExport: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onImportCsv: () -> Unit
 ) {
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -893,6 +917,14 @@ private fun BackupSection(
                 modifier = Modifier.weight(1f)
             )
         }
+        CasriSecondaryButton(
+            text = stringResource(R.string.csv_import_action),
+            onClick = onImportCsv,
+            icon = Icons.Outlined.CloudDownload,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = CasriSpacing.Compact)
+        )
     }
 }
 

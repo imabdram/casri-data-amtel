@@ -15,10 +15,16 @@ import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.data.repository.CustomerCsvFileReader
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
 import com.amtel.autorecharge.domain.automation.AutomationReadiness
+import com.amtel.autorecharge.domain.customerimport.CsvFileError
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvImportResult
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvParseResult
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvPreview
+import com.amtel.autorecharge.domain.usecase.CustomerCsvImportUseCase
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
 import com.amtel.autorecharge.domain.ussd.DetectedSim
@@ -41,12 +47,15 @@ class SettingsViewModel @Inject constructor(
     private val readinessProvider: AndroidAutomationReadiness,
     private val sessionStore: OnlineSessionStore,
     private val backupUseCase: ExportImportBackupUseCase,
+    private val csvImportUseCase: CustomerCsvImportUseCase,
+    private val csvFileReader: CustomerCsvFileReader,
     private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state
     private val pendingWrites = mutableMapOf<String, Job>()
+    private var csvPreviewJob: Job? = null
 
     init {
         settings.amtelPin
@@ -316,6 +325,65 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun previewCsvImport(uri: Uri) {
+        if (_state.value.csvPreviewLoading) return
+        _state.value = _state.value.copy(
+            csvPreviewLoading = true,
+            csvPreview = null,
+            csvFileError = null,
+            csvImportResult = null
+        )
+        csvPreviewJob?.cancel()
+        csvPreviewJob = viewModelScope.launch {
+            val text = csvFileReader.read(uri).getOrElse { error ->
+                _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvFileError = CustomerCsvParseResult.Failure(
+                        error = CsvFileError.UNREADABLE_FILE,
+                        detail = error.message
+                    )
+                )
+                return@launch
+            }
+            when (val result = csvImportUseCase.preview(text)) {
+                is CustomerCsvParseResult.Success -> _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvPreview = result.preview
+                )
+                is CustomerCsvParseResult.Failure -> _state.value = _state.value.copy(
+                    csvPreviewLoading = false,
+                    csvFileError = result
+                )
+            }
+        }
+    }
+
+    fun confirmCsvImport() {
+        val preview = _state.value.csvPreview ?: return
+        if (_state.value.csvImporting) return
+        _state.value = _state.value.copy(csvImporting = true)
+        viewModelScope.launch {
+            val result = csvImportUseCase.commit(preview)
+            _state.value = _state.value.copy(
+                csvImporting = false,
+                csvPreview = null,
+                csvImportResult = result
+            )
+        }
+    }
+
+    fun dismissCsvImport() {
+        csvPreviewJob?.cancel()
+        csvPreviewJob = null
+        _state.value = _state.value.copy(
+            csvPreviewLoading = false,
+            csvPreview = null,
+            csvFileError = null,
+            csvImporting = false,
+            csvImportResult = null
+        )
+    }
+
     fun checkForUpdates() {
         if (_state.value.updateChecking) return
         _state.value = _state.value.copy(updateChecking = true, updateMessage = null, availableUpdate = null)
@@ -370,6 +438,11 @@ class SettingsViewModel @Inject constructor(
         val updateMessage: String? = null,
         val availableUpdate: AppUpdate? = null,
         val pinError: String? = null,
+        val csvPreviewLoading: Boolean = false,
+        val csvPreview: CustomerCsvPreview? = null,
+        val csvFileError: CustomerCsvParseResult.Failure? = null,
+        val csvImporting: Boolean = false,
+        val csvImportResult: CustomerCsvImportResult? = null,
         val onlineApiConfigured: Boolean = BuildConfig.ONLINE_API_BASE_URL.isNotBlank()
     )
 
