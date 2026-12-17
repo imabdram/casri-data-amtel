@@ -76,7 +76,9 @@ class RechargeOverlayService : Service() {
             findViewById<TextView>(R.id.overlayAmount).text = formatAmount(amount)
             findViewById<TextView>(R.id.overlayUssd).text = ussdCode
             findViewById<View>(R.id.overlayCancel).setOnClickListener {
-                sendBroadcast(Intent(ACTION_CANCEL_RECHARGE))
+                // Target the app explicitly so the dynamically registered, non-exported
+                // receiver in AndroidRechargeOverlayController always receives the event.
+                sendBroadcast(Intent(ACTION_CANCEL_RECHARGE).setPackage(packageName))
                 removeOverlay()
             }
             setOnTouchListener(object : View.OnTouchListener {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">casri data amtel</string>
+    <string name="app_name">Casri Data Amtel</string>
     <string name="channel_auto_recharge">casri data amtel service</string>
     <string name="service_active">casri data amtel: active</string>
     <string name="service_tap_to_open">Tap to open casri data amtel</string>

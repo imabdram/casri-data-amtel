@@ -90,6 +90,7 @@
 - [x] Updated Settings online account display to show the signed-in name and username with a person icon.
 - [x] Added optional encrypted app-lock PIN with reopen lock and sign-out-only recovery.
 - [x] Added optional biometric unlock with automatic prompt and visible retry action.
+- [x] Hardened the overlay Cancel broadcast delivery to the recharge queue.
 
 - [x] Added a Customer Details Save to contacts action with the Amtel number first and payment numbers after it through the native Android contact editor.
 

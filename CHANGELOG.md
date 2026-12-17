@@ -197,4 +197,5 @@
 - Settings now shows the signed-in name and username with a person icon for the online account section.
 - Added an optional encrypted app-lock PIN in Settings; the app requires it when reopened and offers sign-out as the only forgotten-PIN recovery.
 - Added optional biometric app unlock with automatic prompt and a visible fingerprint retry button.
+- Hardened the recharge overlay Cancel signal so it reliably reaches the waiting recharge queue.
 
