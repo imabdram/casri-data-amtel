@@ -16,6 +16,7 @@ import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.dao.PaymentFingerprintClaimDao
 import com.amtel.autorecharge.data.local.dao.TransactionDao
 import com.amtel.autorecharge.data.local.dao.UnknownPaymentDao
+import com.amtel.autorecharge.data.local.dao.WalletBalanceDao
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
@@ -26,6 +27,7 @@ import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import com.amtel.autorecharge.data.local.entity.WalletBalanceEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
@@ -43,9 +45,10 @@ import java.util.UUID
         AmtelSalesEventEntity::class,
         CustomerSyncOutboxEntity::class,
         CustomerSyncStateEntity::class,
-        PaymentFingerprintClaimEntity::class
+        PaymentFingerprintClaimEntity::class,
+        WalletBalanceEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -60,6 +63,7 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
     abstract fun externalRechargeDao(): ExternalRechargeDao
     abstract fun amtelSalesEventDao(): AmtelSalesEventDao
     abstract fun paymentFingerprintClaimDao(): PaymentFingerprintClaimDao
+    abstract fun walletBalanceDao(): WalletBalanceDao
 
     override suspend fun <T> runInTransaction(block: suspend () -> T): T =
         withTransaction { block() }
@@ -339,6 +343,23 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wallet_balances` (
+                        `wallet` TEXT NOT NULL,
+                        `balance` REAL NOT NULL,
+                        `currency` TEXT NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `source` TEXT NOT NULL,
+                        PRIMARY KEY(`wallet`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -348,7 +369,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
-            MIGRATION_9_10
+            MIGRATION_9_10,
+            MIGRATION_10_11
         )
     }
 }

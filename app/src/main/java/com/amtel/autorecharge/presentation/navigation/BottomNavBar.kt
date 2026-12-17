@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
@@ -33,7 +35,9 @@ fun BottomNavBar(navController: NavController) {
 
     NavigationBar(
         containerColor = colors.surface,
-        tonalElevation = 0.dp
+        tonalElevation = 0.dp,
+        // Keep the bar above gesture/three-button system navigation on every device.
+        windowInsets = NavigationBarDefaults.windowInsets
     ) {
         items.forEach { (screen, icon) ->
             NavigationBarItem(
@@ -44,7 +48,12 @@ fun BottomNavBar(navController: NavController) {
                         text = screen.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall
+                        // Five items share the width; a slightly tighter label keeps
+                        // "Transactions" from becoming "Transactio…" on narrow phones.
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.sp
+                        )
                     )
                 },
                 selected = currentRoute == screen.route,

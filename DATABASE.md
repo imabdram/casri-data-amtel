@@ -1,6 +1,6 @@
 # Database
 
-Room database version **10**, schema exported to `app/schemas`.
+Room database version **11**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -53,7 +53,7 @@ The payload never includes PINs, raw SMS, SIM subscription IDs, authentication s
 
 ## `customer_sync_state`
 
-One row (`id = 1`) stores the current data owner's account ID, registered device ID, server cursor, and last successful sync time. Signing out leaves this row and all local data intact. Confirming an account switch clears the old account's customers, tombstones, outbox, transactions, unknown payments, ignored numbers, external recharge records, and Amtel sales events before saving the new account reference. Device settings and bundle configuration remain local. Switching is blocked while a recharge is queued, being sent, or awaiting confirmation.
+One row (`id = 1`) stores the current data owner's account ID, registered device ID, server cursor, and last successful sync time. Signing out leaves this row and all local data intact. Confirming an account switch clears the old account's customers, tombstones, outbox, transactions, unknown payments, ignored numbers, external recharge records, Amtel sales events, and wallet balances before saving the new account reference. Device settings and bundle configuration remain local. Switching is blocked while a recharge is queued, being sent, or awaiting confirmation.
 
 ## `transactions`
 
@@ -94,6 +94,18 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | providerEventTimestamp | Long? | Timestamp stated by the provider, when available |
 | receivedAt | Long | Phone receive time |
 | fingerprint | String | Normalized provider/payment fingerprint, indexed |
+
+## `wallet_balances`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| wallet | String | Primary key: `SAHAL`, `EVCPLUS`, `ZAAD`, or `MYCASH` |
+| balance | Double | Latest trusted balance amount |
+| currency | String | `USD` or `SLSH`, derived only when the SMS states one unambiguously |
+| updatedAt | Long | Provider event time when present, otherwise phone receive time, epoch millis |
+| source | String | Safe source label (`SMS`); never the sender, phone number, or message body |
+
+Rows are written only from a successfully parsed, trusted payment SMS. The classifier rejects missing, negative, non-finite, mismatched, or multiply-stated balances and ambiguous currencies. A newer update replaces an older one per wallet; missing wallets are displayed as Unavailable rather than zero.
 
 ## `ignored_numbers`
 
@@ -143,7 +155,7 @@ Unmatched 913 confirmations are recorded here. A later matching payment within t
 
 Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
 
-Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+Version 11 adds `wallet_balances` for the Dashboard wallet summary. Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
 The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. New sync requests contain customer records only; transactions, payments, raw SMS, and USSD queue state are not synchronized.
 

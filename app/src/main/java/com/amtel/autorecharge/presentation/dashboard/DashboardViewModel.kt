@@ -10,13 +10,16 @@ import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.model.WalletBalance
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -34,7 +37,8 @@ class DashboardViewModel @Inject constructor(
     private val readinessProvider: AndroidAutomationReadiness,
     connectivityMonitor: ConnectivityMonitor,
     sessionStore: OnlineSessionStore,
-    private val customerSyncRepository: CustomerSyncRepository
+    private val customerSyncRepository: CustomerSyncRepository,
+    private val walletBalanceRepository: WalletBalanceRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -53,6 +57,22 @@ class DashboardViewModel @Inject constructor(
                 actionNeededCount = actionNeeded
             )
         }.onEach { _state.value = it }.launchIn(viewModelScope)
+
+        walletBalanceRepository.observeAll()
+            .onEach { balances ->
+                _state.value = _state.value.copy(
+                    walletBalances = balances,
+                    walletBalancesLoaded = true,
+                    walletBalancesError = null
+                )
+            }
+            .catch {
+                _state.value = _state.value.copy(
+                    walletBalancesLoaded = true,
+                    walletBalancesError = "Wallet balances could not be loaded."
+                )
+            }
+            .launchIn(viewModelScope)
 
         combine(
             settings.masterSwitch,
@@ -164,7 +184,10 @@ class DashboardViewModel @Inject constructor(
         val internetAvailable: Boolean = false,
         val accountSignedIn: Boolean = false,
         val queueLength: Int = 0,
-        val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null
+        val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null,
+        val walletBalances: List<WalletBalance> = emptyList(),
+        val walletBalancesLoaded: Boolean = false,
+        val walletBalancesError: String? = null
     )
 
     private data class ReadinessSettings(

@@ -1,6 +1,6 @@
 # Future database plan
 
-Status: **Development schema is implemented through migrations 0001–0003; customer-only Android sync is implemented. Other entity sync, safety hardening, and production setup remain pending.**
+Status (refreshed 2026-12-17): **Development and production schema migrations 0001–0003, customer-only Android sync, and the admin website foundation are implemented. Other entity sync and full cross-device/production/device verification remain pending.**
 
 ## Open questions before schema implementation
 
@@ -111,7 +111,7 @@ Do not implement schema changes until a feature task is approved. Each Room sche
 
 # Future Database & Authentication Plan
 
-**Status:** Partially implemented. The Android app uses Room as its local operational database; Neon customer sync and the admin website are implemented on development infrastructure. Other entities and production setup remain future work.
+**Status:** Partially implemented. The Android app uses Room as its local operational database; Neon customer sync and the admin website are implemented on development and recorded production infrastructure. Other entities, website customer editing, and full rollout verification remain future work.
 
 ## 1. Main goals
 

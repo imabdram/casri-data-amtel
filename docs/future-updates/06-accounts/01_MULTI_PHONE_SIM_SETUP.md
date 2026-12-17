@@ -1,6 +1,6 @@
 # Multi-phone setup and SIM roles
 
-Status: **Partially implemented — account login, device registration, customer sync, readiness/reporting, explicit Amtel-unavailable role, and device revocation are implemented; full SIM-role UI, operator website views, cross-phone routing, and production rollout remain pending**
+Status (refreshed 2026-12-17): **Partially implemented — account login, device registration, customer sync, readiness/reporting, explicit Amtel-unavailable role, and device revocation are implemented; full SIM-role UI, operator website views, cross-phone routing, and rollout verification remain pending**
 
 ## Open questions before implementation
 
@@ -16,7 +16,7 @@ Settled choices: the actual Android subscription ID stays local; each device syn
 
 - Android login, encrypted session storage, device enrollment, two-device cap, device revocation API and Needs-attention handling, explicit Amtel-unavailable role, and customer-only sync are implemented in the current branch.
 - Connected-network WorkManager background customer sync and the admin device list/revocation endpoint are implemented; unit/instrumentation verification remains pending.
-- Full per-role SIM setup UI, website customer/transaction views, cross-phone recharge routing, and production setup remain future work.
+- Full per-role SIM setup UI, website customer/transaction views, and cross-phone recharge routing remain future work. Production infrastructure is deployed; production operator and cross-phone verification remain pending.
 
 ## Goal
 

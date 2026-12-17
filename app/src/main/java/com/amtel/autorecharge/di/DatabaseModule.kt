@@ -53,4 +53,7 @@ object DatabaseModule {
     @Provides
     fun provideIgnoredNumberDao(database: AppDatabase) = database.ignoredNumberDao()
 
+    @Provides
+    fun provideWalletBalanceDao(database: AppDatabase) = database.walletBalanceDao()
+
 }

@@ -8,6 +8,7 @@
     <!-- Shared -->
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
     <string name="common_sign_in">Sign in</string>
     <string name="common_sign_out">Sign out</string>
     <string name="common_retry">Retry</string>
@@ -49,6 +50,13 @@
     <string name="dashboard_check_settings">Check settings</string>
     <string name="dashboard_no_confirmed">No confirmed recharges yet</string>
     <string name="dashboard_no_confirmed_desc">Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.</string>
+    <string name="dashboard_wallet_balances">Wallet balances</string>
+    <string name="dashboard_wallet_subtitle">Latest balance from trusted SMS</string>
+    <string name="dashboard_wallet_loading">Loading balances…</string>
+    <string name="dashboard_wallet_unavailable">Unavailable</string>
+    <string name="dashboard_wallet_not_received">Not received yet</string>
+    <string name="dashboard_wallet_from_sms">From SMS · %1$s</string>
+    <string name="dashboard_wallet_stale">Stale</string>
 
     <!-- Transactions -->
     <string name="transactions_title">Transactions</string>
@@ -120,12 +128,28 @@
     <string name="account_status_password_required">Password change required</string>
     <string name="account_status_needs_attention">Needs attention</string>
     <string name="account_unknown">Unknown</string>
-    <string name="account_this_phone">This phone</string>
-    <string name="account_device_status">Device status</string>
+    <string name="account_devices_title">Devices</string>
+    <string name="account_devices_count">%1$d/%2$d</string>
+    <string name="account_devices_loading">Loading devices…</string>
+    <string name="account_devices_offline">You are offline. Device changes need internet; the last loaded list is shown.</string>
+    <string name="account_devices_empty">No registered devices were loaded.</string>
+    <string name="account_device_this">This device</string>
+    <string name="account_device_status">Status</string>
     <string name="account_device_enrolled">Enrolled</string>
-    <string name="account_device_not_enrolled">Not enrolled</string>
     <string name="account_device_needs_attention">Needs attention</string>
-    <string name="account_device_explainer">This phone is registered separately. SIM selections and local data stay on this device.</string>
+    <string name="account_device_app_version">App version %1$s</string>
+    <string name="account_device_last_active">Last active %1$s</string>
+    <string name="account_device_remove">Remove device</string>
+    <string name="account_device_not_registered">This phone is signed in but is not registered to the account.</string>
+    <string name="account_device_register_this">Register this phone</string>
+    <string name="account_devices_limit_reached">This account has reached its two-device limit. Remove a device before registering another.</string>
+    <string name="account_devices_register_another">Register another device</string>
+    <string name="account_devices_scope_note">Device registration belongs to your account. SIM selection and local recharge data stay on each phone.</string>
+    <string name="account_devices_register_title">Register another device</string>
+    <string name="account_devices_register_body">Sign in on the other phone with this same account. That phone registers itself automatically when it signs in. This phone cannot register another device remotely. Each phone keeps its own SIM selection and local recharge data.</string>
+    <string name="account_devices_remove_title">Remove %1$s?</string>
+    <string name="account_devices_remove_body">That phone will stop syncing this account and must sign in again to re-register. Its local recharge records and SIM settings are not deleted.</string>
+    <string name="account_devices_remove_confirm">Remove device</string>
     <string name="account_re_enroll">Re-enroll this phone</string>
     <string name="account_registering">Registering…</string>
     <string name="account_sync_title">Customer sync</string>

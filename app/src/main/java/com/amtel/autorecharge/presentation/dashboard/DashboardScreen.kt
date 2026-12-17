@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,7 +33,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,8 +58,11 @@ import com.amtel.autorecharge.presentation.components.SectionHeader
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.formatTimeAgo
+import com.amtel.autorecharge.presentation.format.formatWalletAmount
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(
@@ -115,6 +123,8 @@ fun DashboardScreen(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
                     secondaryText = stringResource(R.string.dashboard_sales_today, formatMoney(state.todaySales))
                 )
+
+                WalletBalancesSection(state = state)
 
                 if (state.unknownPaymentsCount > 0) {
                     CasriBanner(
@@ -183,6 +193,98 @@ fun DashboardScreen(
                 RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun WalletBalancesSection(state: DashboardViewModel.DashboardState) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    SectionHeader(
+        title = stringResource(R.string.dashboard_wallet_balances),
+        subtitle = stringResource(R.string.dashboard_wallet_subtitle),
+        modifier = Modifier.padding(top = CasriSpacing.Tight)
+    )
+    WalletBalancesCard(
+        rows = WalletBalanceSummary.rows(state.walletBalances, now),
+        loading = !state.walletBalancesLoaded && state.walletBalancesError == null,
+        error = state.walletBalancesError,
+        now = now
+    )
+}
+
+@Composable
+internal fun WalletBalancesCard(
+    rows: List<WalletBalanceRow>,
+    loading: Boolean,
+    error: String?,
+    now: Long
+) {
+    CasriCard {
+        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
+            if (loading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.dashboard_wallet_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            error?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            rows.forEach { row ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(row.wallet.displayName, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = row.balance?.let {
+                                stringResource(
+                                    R.string.dashboard_wallet_from_sms,
+                                    formatTimeAgo(it.updatedAt, now)
+                                )
+                            } ?: stringResource(R.string.dashboard_wallet_not_received),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = row.balance?.let {
+                                formatWalletAmount(it.currency, it.balance)
+                            } ?: stringResource(R.string.dashboard_wallet_unavailable),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (row.balance == null) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                        if (row.stale) {
+                            Text(
+                                stringResource(R.string.dashboard_wallet_stale),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CasriTheme.colors.warning
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

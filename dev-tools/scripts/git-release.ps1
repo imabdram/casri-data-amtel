@@ -3,7 +3,8 @@ param(
     [string]$Notes,
     [string]$Remote = 'origin',
     [string]$Branch,
-    [switch]$SkipGitHubRelease
+    [switch]$SkipGitHubRelease,
+    [switch]$Yes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,7 @@ $ProjectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $VersionFile = Join-Path $ProjectRoot 'versions.gradle.kts'
 $ApkPath = Join-Path $ProjectRoot 'app\build\outputs\apk\release\app-release.apk'
 $gitArgs = @('-c', "safe.directory=$($ProjectRoot.Replace('\','/'))")
+$approvedOnlineApiBaseUrl = 'https://admin-web-two-flax.vercel.app'
 
 function Invoke-Git {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$GitArguments)
@@ -78,8 +80,10 @@ try {
     Write-Host "Release: $versionName ($tag)"
     Write-Host "APK: $ApkPath"
     Invoke-Git status --short
-    $stageAnswer = Read-Host 'Stage intended release changes only (explicit allowlist, excludes secrets/backups/logs)? Type STAGE'
-    if ($stageAnswer -cne 'STAGE') { Write-Host 'Cancelled before staging.'; exit 0 }
+    if (-not $Yes) {
+        $stageAnswer = Read-Host 'Stage intended release changes only (explicit allowlist, excludes secrets/backups/logs)? Type STAGE'
+        if ($stageAnswer -cne 'STAGE') { Write-Host 'Cancelled before staging.'; exit 0 }
+    }
 
     $allowed = @(
         'app/src','app/schemas','app/build.gradle.kts','versions.gradle.kts','build.gradle.kts','settings.gradle.kts',
@@ -87,7 +91,8 @@ try {
         'admin-web','database','docs','dev-tools/scripts','dev-tools/README.md',
         'README.md','CHANGELOG.md','TASKS.md','DECISIONS.md','ARCHITECTURE.md','DATABASE.md','IMPLEMENTED_LOGIC.md','REQUIREMENTS.md','SMS_FORMATS.md','USSD_FLOW.md','AGENTS.md','.gitignore','.gitattributes','PLAN_ALIGNMENT_AUDIT.md'
     )
-    Invoke-Git add -- $allowed
+    $allowed = @($allowed | Where-Object { Test-Path -LiteralPath (Join-Path $ProjectRoot $_) })
+    Invoke-Git add -- @allowed
     $staged = @(Invoke-Git diff --cached --name-only)
     $blockedPattern = '(\.env($|\.)|local\.properties$|\.jks$|\.keystore$|\.pem$|\.p12$|google-services\.json$|keystore\.properties$|release-signing\.properties$|(^|/)backups/|(^|/)test-results/|\.log$)'
     $blocked = @($staged | Where-Object { $_ -match $blockedPattern })
@@ -96,12 +101,16 @@ try {
     $staged | ForEach-Object { Write-Host "Staged: $_" }
 
     if (-not $Message) { $Message = "Release $versionName" }
-    $commitAnswer = Read-Host "Commit staged changes as '$Message'? Type COMMIT"
-    if ($commitAnswer -cne 'COMMIT') { Write-Host 'Cancelled before commit; changes remain staged.'; exit 0 }
+    if (-not $Yes) {
+        $commitAnswer = Read-Host "Commit staged changes as '$Message'? Type COMMIT"
+        if ($commitAnswer -cne 'COMMIT') { Write-Host 'Cancelled before commit; changes remain staged.'; exit 0 }
+    }
     Invoke-Git commit -m $Message
 
-    $pushAnswer = Read-Host "Push commit to $Remote/$Branch? Type PUSH"
-    if ($pushAnswer -cne 'PUSH') { Write-Host 'Commit created locally; push cancelled.'; exit 0 }
+    if (-not $Yes) {
+        $pushAnswer = Read-Host "Push commit to $Remote/$Branch? Type PUSH"
+        if ($pushAnswer -cne 'PUSH') { Write-Host 'Commit created locally; push cancelled.'; exit 0 }
+    }
     Invoke-Git push $Remote $Branch
     Write-Host "Committed and pushed to $Remote/$Branch."
 

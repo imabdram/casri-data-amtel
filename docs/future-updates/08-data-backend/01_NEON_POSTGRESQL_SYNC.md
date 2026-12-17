@@ -1,6 +1,6 @@
 # Future Neon/PostgreSQL synchronization
 
-Status: **Development schema, authenticated customer sync API, and Android customer-only outbox/pull/background sync are implemented; other entities, safety hardening, and production setup are pending.**
+Status (refreshed 2026-12-17): **Development and production customer-sync foundations, authenticated API, Android outbox/pull/background sync, and admin website deployment are implemented; other entities and full rollout verification remain pending.**
 
 ## Open questions before backend implementation
 
@@ -20,7 +20,7 @@ Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server route
 
 - Development Neon branch has migrations `0001`–`0003`; Managed Better Auth is enabled.
 - The customer sync API validates a strict allowlist, enforces account/device scope, stores idempotent events, and returns ordered events with a cursor. The Android app has stable customer UUIDs, an atomic Room outbox, cursor application, tombstones, device restriction handling, and WorkManager background sync.
-- Current cloud sync covers customers only. Transactions/payment facts, unknown payments, external recharges, ignored numbers, website customer editing, realtime hints, and production environment/DB setup remain pending.
+- Current cloud sync covers customers only. Transactions/payment facts, unknown payments, external recharges, ignored numbers, website customer editing, realtime hints, and complete cross-device/device/production verification remain pending.
 - The Amtel role state distinguishes “not on this device” from no SIM selection; an unselected or explicitly absent role blocks USSD, as does an off master switch. PIN is encrypted/masked locally and raw SMS cleanup is implemented; remaining hardening (full USSD timeout/recovery verification, broader conflict rollout, production sync rollout) still needs device/production validation.
 
 The goal for a later version is to let each person or operator keep their app data associated with their own account, while preserving the app’s offline behavior. Neon would host PostgreSQL storage behind an authenticated sync API; the Android app would not connect directly to the database.
@@ -37,7 +37,7 @@ Local outbox and sync cursor
 Authenticated sync API (customer sync implemented)
         |
         v
-Neon PostgreSQL (development branch; production pending)
+Neon PostgreSQL (development and production branches configured; rollout verification pending)
 ```
 
 ## Data ownership

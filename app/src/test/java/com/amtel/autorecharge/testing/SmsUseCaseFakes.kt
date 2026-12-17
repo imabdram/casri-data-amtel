@@ -7,13 +7,16 @@ import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
+import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.PlanType
+import com.amtel.autorecharge.domain.model.WalletBalance
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -100,6 +103,17 @@ class FakeIgnoredNumberRepository : IgnoredNumberRepository {
     override suspend fun getByNumber(number: String): IgnoredNumberEntity? = null
     override suspend fun insert(entity: IgnoredNumberEntity) = Unit
     override suspend fun delete(entity: IgnoredNumberEntity) = Unit
+}
+
+class FakeWalletBalanceRepository : WalletBalanceRepository {
+    val recorded = mutableListOf<ParsedSms.Payment>()
+
+    override fun observeAll(): Flow<List<WalletBalance>> = MutableStateFlow(emptyList())
+
+    override suspend fun recordFromPayment(payment: ParsedSms.Payment): Boolean {
+        recorded += payment
+        return true
+    }
 }
 
 class FakeBundleRepository : BundleRepository {

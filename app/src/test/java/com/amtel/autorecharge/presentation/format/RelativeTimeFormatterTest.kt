@@ -58,6 +58,18 @@ class RelativeTimeFormatterTest {
     }
 
     @Test
+    fun `time ago shows short elapsed labels`() {
+        assertEquals("just now", formatTimeAgo(now - 10_000, now))
+        assertEquals("10 min ago", formatTimeAgo(now - 10 * 60_000, now))
+        assertEquals("3 h ago", formatTimeAgo(now - 3 * 60 * 60_000, now))
+    }
+
+    @Test
+    fun `time ago falls back to the short date after a day`() {
+        assertEquals("14 Dec", formatTimeAgo(at(2026, 12, 14, 12, 0), now))
+    }
+
+    @Test
     fun `start of day is midnight of the same local day`() {
         val noon = at(2026, 12, 16, 12, 0)
         val midnight = at(2026, 12, 16, 0, 0)

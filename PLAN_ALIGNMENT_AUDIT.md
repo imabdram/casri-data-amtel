@@ -1,6 +1,6 @@
 # Plan alignment audit — casri data amtel
 
-Date: 2026-12-14
+Date: 2026-12-17
 
 This is a dated audit snapshot of source implementation versus product, UX, visual, and performance plans. A plan item is not treated as implemented just because it is documented. Later corrections and verification status are recorded below; use `IMPLEMENTED_LOGIC.md` and `TASKS.md` for current behavior and validation status.
 
@@ -20,7 +20,7 @@ Navigation and data:
 
 Visual system and screens:
 
-- A shared Material 3 design system is in place: teal/turquoise palette, typography, shapes, spacing, and reusable components (cards, buttons, segmented controls, search field, empty/loading/error states, status badges, avatars, section cards).
+- A shared Material 3 design system is in place: crimson/rose palette, typography, shapes, spacing, and reusable components (cards, buttons, segmented controls, search field, empty/loading/error states, status badges, avatars, section cards).
 - Light, dark, and system themes are supported and wired to the persisted theme setting.
 - Dashboard answers readiness, balance, and attention above the fold, with a responsive quick-actions grid and recent activity.
 - Customers has segmented tabs with counts, a clearable search field, customer cards with avatar and recharge summary, an empty state, a details sheet, and a labelled Add Customer action.

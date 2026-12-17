@@ -10,8 +10,28 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import javax.inject.Singleton
 import javax.inject.Inject
+
+/** A device registered to the signed-in operator account. */
+data class OnlineDevice(
+    val id: String,
+    val displayName: String,
+    val appVersion: String,
+    val amtelSendReady: Boolean,
+    val sahalSmsReady: Boolean,
+    val mycashSmsReady: Boolean,
+    val evcSmsReady: Boolean,
+    val lastSeenAt: Long?,
+    val createdAt: Long?
+)
+
+data class OnlineDeviceList(
+    val devices: List<OnlineDevice>,
+    val limit: Int,
+    val canRegister: Boolean
+)
 
 @Singleton
 class OnlineAuthRepository @Inject constructor(
@@ -59,6 +79,59 @@ class OnlineAuthRepository @Inject constructor(
         }
     }
 
+    /** Loads the active devices registered to the signed-in account from the server. */
+    suspend fun listDevices(): Result<OnlineDeviceList> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to manage account devices." }
+            check(session.deviceId.isNotBlank()) { "Register this phone before managing devices." }
+            val response = request("GET", "/api/mobile/devices", null, session.sessionCookies)
+            val array = response.getJSONArray("devices")
+            val devices = buildList(array.length()) {
+                for (index in 0 until array.length()) {
+                    val device = array.getJSONObject(index)
+                    add(
+                        OnlineDevice(
+                            id = device.getString("id"),
+                            displayName = device.optString("displayName", "Android device"),
+                            appVersion = device.optString("appVersion", "unknown"),
+                            amtelSendReady = device.optBoolean("amtelSendReady", false),
+                            sahalSmsReady = device.optBoolean("sahalSmsReady", false),
+                            mycashSmsReady = device.optBoolean("mycashSmsReady", false),
+                            evcSmsReady = device.optBoolean("evcSmsReady", false),
+                            lastSeenAt = device.optTimestamp("lastSeenAt"),
+                            createdAt = device.optTimestamp("createdAt")
+                        )
+                    )
+                }
+            }
+            OnlineDeviceList(
+                devices = devices,
+                limit = response.optInt("limit", 2).coerceAtLeast(1),
+                canRegister = response.optBoolean("canRegister", devices.size < 2)
+            )
+        }
+    }
+
+    /**
+     * Revokes another device in the account. The bearer session authenticates the operator and
+     * the server verifies that both the current and target device belong to the account.
+     */
+    suspend fun revokeDevice(deviceId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to manage account devices." }
+            check(session.deviceId.isNotBlank()) { "Register this phone before managing devices." }
+            check(deviceId != session.deviceId) { "The phone you are using cannot remove itself." }
+            request(
+                "DELETE",
+                "/api/mobile/devices",
+                JSONObject()
+                    .put("currentDeviceId", session.deviceId)
+                    .put("deviceId", deviceId),
+                session.sessionCookies
+            )
+        }.map { }
+    }
+
     private suspend fun registerDevice(session: OnlineSession): OnlineSession {
         val amtelSendReady = AmtelSimReadiness.isReady(
             settings.amtelSubscriptionId.first(),
@@ -83,20 +156,30 @@ class OnlineAuthRepository @Inject constructor(
 
     fun signOut() = sessionStore.clear()
 
-    private fun post(path: String, body: JSONObject, sessionCookies: String? = null): JSONObject {
+    private fun post(path: String, body: JSONObject, sessionCookies: String? = null): JSONObject =
+        request("POST", path, body, sessionCookies)
+
+    private fun request(
+        method: String,
+        path: String,
+        body: JSONObject?,
+        sessionCookies: String? = null
+    ): JSONObject {
         check(isConfigured) { OnlineApiConfiguration.MISSING_URL_MESSAGE }
         val baseUrl = BuildConfig.ONLINE_API_BASE_URL.trimEnd('/')
         val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
+            requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
-            doOutput = true
+            doOutput = body != null
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             sessionCookies?.let { setRequestProperty("Authorization", "Bearer $it") }
         }
         try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (body != null) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -105,6 +188,15 @@ class OnlineAuthRepository @Inject constructor(
             return json
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun JSONObject.optTimestamp(name: String): Long? {
+        val value = opt(name) ?: return null
+        return when (value) {
+            is Number -> value.toLong()
+            is String -> runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+            else -> null
         }
     }
 }

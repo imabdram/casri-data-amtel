@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.online.ConnectivityMonitor
 import com.amtel.autorecharge.data.online.OnlineAuthRepository
+import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.online.OnlineSession
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
@@ -135,6 +136,11 @@ class AccountViewModel @Inject constructor(
                         signedIn = true,
                         session = prepared,
                         pendingOutboxCount = 0,
+                        devices = emptyList(),
+                        devicesLoaded = false,
+                        devicesError = null,
+                        devicePendingRemoval = null,
+                        showRegisterDeviceInfo = false,
                         message = if (prepared.passwordChangeRequired) {
                             "Change your initial password before continuing."
                         } else {
@@ -142,6 +148,7 @@ class AccountViewModel @Inject constructor(
                         },
                         error = null
                     )
+                    refreshDevices()
                 } catch (failure: Exception) {
                     _state.value = _state.value.copy(
                         busy = false,
@@ -166,6 +173,7 @@ class AccountViewModel @Inject constructor(
                         session = session,
                         message = "Password changed. This phone is registered to the account."
                     )
+                    refreshDevices()
                 } catch (failure: Exception) {
                     _state.value = _state.value.copy(busy = false, error = failure.message ?: "Could not prepare customer sync.")
                 }
@@ -180,13 +188,114 @@ class AccountViewModel @Inject constructor(
 
     fun signOut() {
         authRepository.signOut()
-        _state.value = _state.value.copy(signedIn = false, session = null, message = "Signed out. Local app data is unchanged.", error = null)
+        _state.value = _state.value.copy(
+            signedIn = false,
+            session = null,
+            devices = emptyList(),
+            devicesLoaded = false,
+            devicesError = null,
+            devicePendingRemoval = null,
+            showRegisterDeviceInfo = false,
+            message = "Signed out. Local app data is unchanged.",
+            error = null
+        )
     }
 
     fun syncNow() {
         val current = _state.value
         if (current.syncState.status == CustomerSyncStatus.SYNCING || !current.syncState.canSync) return
         viewModelScope.launch { syncRepository.syncNow() }
+    }
+
+    /**
+     * Loads the account's registered devices. This is server-owned data; the card keeps the
+     * previous list visible while offline instead of pretending a local SIM setting is a device.
+     */
+    fun refreshDevices() {
+        val current = _state.value
+        val session = current.session ?: return
+        if (!current.signedIn || !current.online || session.passwordChangeRequired ||
+            session.deviceId.isBlank() || current.devicesLoading
+        ) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(devicesLoading = true, devicesError = null)
+            authRepository.listDevices()
+                .onSuccess { list ->
+                    _state.value = _state.value.copy(
+                        devices = list.devices,
+                        deviceLimit = list.limit,
+                        devicesLoading = false,
+                        devicesLoaded = true,
+                        devicesError = null
+                    )
+                }
+                .onFailure { failure ->
+                    _state.value = _state.value.copy(
+                        devicesLoading = false,
+                        devicesLoaded = true,
+                        devicesError = failure.message ?: "Could not load account devices."
+                    )
+                }
+        }
+    }
+
+    fun requestRemoveDevice(device: OnlineDevice) {
+        val current = _state.value
+        if (!DeviceManagementPolicy.canRemoveDevice(
+                device,
+                current.session?.deviceId,
+                current.online,
+                current.busy
+            )
+        ) return
+        _state.value = current.copy(devicePendingRemoval = device, error = null)
+    }
+
+    fun cancelRemoveDevice() {
+        _state.value = _state.value.copy(devicePendingRemoval = null)
+    }
+
+    fun confirmRemoveDevice() {
+        val target = _state.value.devicePendingRemoval ?: return
+        val current = _state.value
+        if (current.busy) return
+        if (!current.online) {
+            _state.value = current.copy(error = "Connect to the internet to remove a device.")
+            return
+        }
+        if (target.id == current.session?.deviceId) {
+            _state.value = current.copy(
+                devicePendingRemoval = null,
+                error = "The phone you are using cannot remove itself."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, error = null, message = null)
+            val result = authRepository.revokeDevice(target.id)
+            if (result.isSuccess) {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    devicePendingRemoval = null,
+                    devices = _state.value.devices.filterNot { it.id == target.id },
+                    message = "Device removed from this account. Its local recharge records and SIM settings were not changed."
+                )
+                refreshDevices()
+            } else {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = result.exceptionOrNull()?.message ?: "Could not remove the device."
+                )
+            }
+        }
+    }
+
+    fun showRegisterDeviceInfo() {
+        _state.value = _state.value.copy(showRegisterDeviceInfo = true)
+    }
+
+    fun dismissRegisterDeviceInfo() {
+        _state.value = _state.value.copy(showRegisterDeviceInfo = false)
     }
 
     /** Re-registers this phone using the existing prepareSession/register-device flow. */
@@ -214,6 +323,7 @@ class AccountViewModel @Inject constructor(
                     message = "This phone is registered to the account.",
                     error = null
                 )
+                refreshDevices()
             } catch (failure: Exception) {
                 _state.value = _state.value.copy(
                     busy = false,
@@ -232,6 +342,13 @@ class AccountViewModel @Inject constructor(
         val syncState: CustomerSyncUiState = CustomerSyncUiState(),
         val showAccountSwitchConfirmation: Boolean = false,
         val pendingOutboxCount: Int = 0,
+        val devices: List<OnlineDevice> = emptyList(),
+        val deviceLimit: Int = DeviceManagementPolicy.MAX_DEVICES,
+        val devicesLoading: Boolean = false,
+        val devicesLoaded: Boolean = false,
+        val devicesError: String? = null,
+        val devicePendingRemoval: OnlineDevice? = null,
+        val showRegisterDeviceInfo: Boolean = false,
         val error: String? = null,
         val message: String? = null
     )

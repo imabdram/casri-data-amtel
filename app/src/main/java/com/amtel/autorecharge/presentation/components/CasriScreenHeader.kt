@@ -23,6 +23,7 @@ fun CasriScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    leading: @Composable (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -31,6 +32,7 @@ fun CasriScreenHeader(
             .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
         verticalAlignment = Alignment.Top
     ) {
+        leading?.invoke()
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)

@@ -1,6 +1,6 @@
 # Accounts and sign-in
 
-Status: **account login, admin/operator creation, device registration/revocation, and customer sync implemented; production rollout and further hardening remain pending**
+Status (refreshed 2026-12-17): **account login, admin/operator creation, device registration/revocation, and customer sync implemented; production operator rollout verification and further hardening remain pending**
 
 ## Current account/password policy
 

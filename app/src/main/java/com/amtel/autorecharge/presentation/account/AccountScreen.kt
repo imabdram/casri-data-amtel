@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.account
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,13 +47,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
+import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriDangerButton
+import com.amtel.autorecharge.presentation.components.CasriMutedCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
@@ -69,20 +77,30 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // The app draws edge-to-edge; Account is a detail screen nested in the
+                // host Scaffold, so it must claim the status-bar inset itself.
+                .statusBarsPadding()
+                // Keep form fields above the keyboard instead of letting it cover them.
+                .imePadding()
         ) {
             CasriScreenHeader(
                 title = stringResource(R.string.account_title),
                 subtitle = stringResource(R.string.account_subtitle),
-                trailing = {
+                leading = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back)
+                        )
                     }
                 }
             )
-            when {
-                !state.signedIn -> SignInContent(state, viewModel)
-                state.session?.passwordChangeRequired == true -> PasswordChangeContent(state, viewModel)
-                else -> SignedInContent(state, viewModel)
+            Box(modifier = Modifier.weight(1f)) {
+                when {
+                    !state.signedIn -> SignInContent(state, viewModel)
+                    state.session?.passwordChangeRequired == true -> PasswordChangeContent(state, viewModel)
+                    else -> SignedInContent(state, viewModel)
+                }
             }
         }
 
@@ -104,6 +122,39 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 },
                 dismissButton = {
                     TextButton(onClick = viewModel::cancelAccountSwitch) { Text("Cancel") }
+                }
+            )
+        }
+
+        if (state.showRegisterDeviceInfo) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissRegisterDeviceInfo,
+                title = { Text(stringResource(R.string.account_devices_register_title)) },
+                text = { Text(stringResource(R.string.account_devices_register_body)) },
+                confirmButton = {
+                    TextButton(onClick = viewModel::dismissRegisterDeviceInfo) {
+                        Text(stringResource(R.string.common_ok))
+                    }
+                }
+            )
+        }
+
+        state.devicePendingRemoval?.let { device ->
+            AlertDialog(
+                onDismissRequest = viewModel::cancelRemoveDevice,
+                title = { Text(stringResource(R.string.account_devices_remove_title, device.displayName)) },
+                text = { Text(stringResource(R.string.account_devices_remove_body)) },
+                confirmButton = {
+                    CasriDangerButton(
+                        text = stringResource(R.string.account_devices_remove_confirm),
+                        onClick = viewModel::confirmRemoveDevice,
+                        enabled = state.online && !state.busy
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::cancelRemoveDevice) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
                 }
             )
         }
@@ -133,7 +184,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = CasriSpacing.Section)
-            .padding(bottom = CasriSpacing.Large),
+            .padding(top = CasriSpacing.Tight, bottom = CasriSpacing.Large),
         verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
     ) {
         if (!state.online) {
@@ -233,7 +284,7 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = CasriSpacing.Section)
-            .padding(bottom = CasriSpacing.Large),
+            .padding(top = CasriSpacing.Tight, bottom = CasriSpacing.Large),
         verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
     ) {
         if (!state.online) {
@@ -300,13 +351,16 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
 
 @Composable
 private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+    LaunchedEffect(state.signedIn, state.online, state.session?.deviceId) {
+        viewModel.refreshDevices()
+    }
     SyncPullToRefresh(state = state.syncState, onRefresh = viewModel::syncNow) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CasriSpacing.Section)
-                .padding(bottom = CasriSpacing.Large),
+                .padding(top = CasriSpacing.Tight, bottom = CasriSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {
             if (state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION) {
@@ -314,7 +368,7 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
             }
 
             AccountDetailsCard(state, viewModel)
-            ThisPhoneCard(state, viewModel)
+            DevicesCard(state, viewModel)
             CustomerSyncCard(state, viewModel)
             Spacer(Modifier.height(CasriSpacing.Compact))
         }
@@ -325,58 +379,223 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
 private fun AccountDetailsCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
     val session = state.session
     CasriCard {
-        Text(stringResource(R.string.account_card_title), style = MaterialTheme.typography.titleMedium)
-        DetailLine(stringResource(R.string.account_label_username), session?.username ?: stringResource(R.string.account_unknown))
-        DetailLine(stringResource(R.string.account_label_email), session?.email ?: stringResource(R.string.account_unknown))
-        DetailLine(
-            stringResource(R.string.account_label_status),
-            when {
-                session?.passwordChangeRequired == true -> stringResource(R.string.account_status_password_required)
-                state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION -> stringResource(R.string.account_status_needs_attention)
-                else -> stringResource(R.string.account_status_active)
+        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+            Text(stringResource(R.string.account_card_title), style = MaterialTheme.typography.titleMedium)
+            DetailLine(stringResource(R.string.account_label_username), session?.username ?: stringResource(R.string.account_unknown))
+            DetailLine(stringResource(R.string.account_label_email), session?.email ?: stringResource(R.string.account_unknown))
+            DetailLine(
+                stringResource(R.string.account_label_status),
+                when {
+                    session?.passwordChangeRequired == true -> stringResource(R.string.account_status_password_required)
+                    state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION -> stringResource(R.string.account_status_needs_attention)
+                    else -> stringResource(R.string.account_status_active)
+                }
+            )
+            state.message?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-        )
-        state.message?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            state.error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            CasriSecondaryButton(
+                text = stringResource(R.string.common_sign_out),
+                onClick = viewModel::signOut,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-        state.error?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-        Spacer(Modifier.height(CasriSpacing.Tight))
-        CasriSecondaryButton(
-            text = stringResource(R.string.common_sign_out),
-            onClick = viewModel::signOut,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
 @Composable
-private fun ThisPhoneCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+private fun DevicesCard(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
     val session = state.session
-    val enrolled = !session?.deviceId.isNullOrBlank()
+    val currentDeviceId = session?.deviceId
     val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
-    val deviceStatus = when {
-        needsAttention -> stringResource(R.string.account_device_needs_attention)
-        enrolled -> stringResource(R.string.account_device_enrolled)
-        else -> stringResource(R.string.account_device_not_enrolled)
-    }
+    val currentRegistered = DeviceManagementPolicy.currentDeviceRegistered(
+        state.devices,
+        currentDeviceId
+    )
+    val limitReached = DeviceManagementPolicy.limitReached(state.devices.size, state.deviceLimit)
+
     CasriCard {
-        Text(stringResource(R.string.account_this_phone), style = MaterialTheme.typography.titleMedium)
-        DetailLine(stringResource(R.string.account_device_status), deviceStatus)
-        Text(
-            stringResource(R.string.account_device_explainer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if ((!enrolled || needsAttention) && session?.passwordChangeRequired != true) {
-            Spacer(Modifier.height(CasriSpacing.Tight))
-            CasriSecondaryButton(
-                text = stringResource(if (state.busy) R.string.account_registering else R.string.account_re_enroll),
-                onClick = viewModel::reEnrollDevice,
-                enabled = state.online && !state.busy,
-                modifier = Modifier.fillMaxWidth()
+        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.account_devices_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (state.devicesLoaded) {
+                    Text(
+                        stringResource(
+                            R.string.account_devices_count,
+                            state.devices.size,
+                            state.deviceLimit
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (state.devicesLoading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.account_devices_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (!state.online) {
+                Text(
+                    stringResource(R.string.account_devices_offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            state.devicesError?.let { error ->
+                Text(
+                    error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                TextButton(
+                    onClick = viewModel::refreshDevices,
+                    enabled = state.online && !state.devicesLoading
+                ) {
+                    Text(stringResource(R.string.common_retry))
+                }
+            }
+
+            if (state.devicesLoaded && state.devices.isEmpty() && state.devicesError == null) {
+                Text(
+                    stringResource(R.string.account_devices_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            state.devices.forEach { device ->
+                DeviceRow(
+                    device = device,
+                    isCurrent = DeviceManagementPolicy.isCurrentDevice(device, currentDeviceId),
+                    needsAttention = needsAttention,
+                    canRemove = DeviceManagementPolicy.canRemoveDevice(
+                        device,
+                        currentDeviceId,
+                        state.online,
+                        state.busy
+                    ),
+                    onRemove = { viewModel.requestRemoveDevice(device) }
+                )
+            }
+
+            if (!currentRegistered &&
+                state.devicesError == null &&
+                (currentDeviceId.isNullOrBlank() || state.devicesLoaded)
+            ) {
+                Text(
+                    stringResource(R.string.account_device_not_registered),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                CasriSecondaryButton(
+                    text = stringResource(
+                        if (state.busy) R.string.account_registering else R.string.account_device_register_this
+                    ),
+                    onClick = viewModel::reEnrollDevice,
+                    enabled = state.online && !state.busy && !limitReached,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (limitReached) {
+                Text(
+                    stringResource(R.string.account_devices_limit_reached),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                CasriSecondaryButton(
+                    text = stringResource(R.string.account_devices_register_another),
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                CasriSecondaryButton(
+                    text = stringResource(R.string.account_devices_register_another),
+                    onClick = viewModel::showRegisterDeviceInfo,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Text(
+                stringResource(R.string.account_devices_scope_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(
+    device: OnlineDevice,
+    isCurrent: Boolean,
+    needsAttention: Boolean,
+    canRemove: Boolean,
+    onRemove: () -> Unit
+) {
+    CasriMutedCard {
+        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Micro)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    device.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                if (isCurrent) {
+                    Text(
+                        stringResource(R.string.account_device_this),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.account_device_app_version, device.appVersion),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            DetailLine(
+                stringResource(R.string.account_device_status),
+                stringResource(
+                    if (isCurrent && needsAttention) {
+                        R.string.account_device_needs_attention
+                    } else {
+                        R.string.account_device_enrolled
+                    }
+                )
+            )
+            device.lastSeenAt?.let { lastSeen ->
+                Text(
+                    stringResource(R.string.account_device_last_active, formatDateTime(lastSeen)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (!isCurrent) {
+                TextButton(onClick = onRemove, enabled = canRemove) {
+                    Text(stringResource(R.string.account_device_remove))
+                }
+            }
         }
     }
 }
@@ -386,46 +605,47 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
     val sync = state.syncState
     val syncing = sync.status == CustomerSyncStatus.SYNCING
     CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.account_sync_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            if (syncing) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(
-                    onClick = viewModel::syncNow,
-                    enabled = sync.canSync && !syncing
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_sync_now))
+        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.account_sync_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (syncing) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    IconButton(
+                        onClick = viewModel::syncNow,
+                        enabled = sync.canSync && !syncing
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_sync_now))
+                    }
                 }
             }
-        }
-        DetailLine(stringResource(R.string.account_sync_status), sync.status.label())
-        Text(
-            sync.message,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        DetailLine(
-            stringResource(R.string.account_sync_pending),
-            pluralStringResource(R.plurals.account_sync_pending_changes, sync.pendingCount, sync.pendingCount)
-        )
-        sync.lastSuccessfulSyncAt?.let { lastSync ->
-            DetailLine(stringResource(R.string.account_sync_last), formatDateTime(lastSync))
-        }
-        Spacer(Modifier.height(CasriSpacing.Tight))
-        CasriPrimaryButton(
-            text = stringResource(if (syncing) R.string.common_syncing else R.string.common_sync_now),
-            onClick = viewModel::syncNow,
-            enabled = sync.canSync && !syncing,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (sync.status == CustomerSyncStatus.NEEDS_ATTENTION) {
-            TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.account_sign_in_again))
+            DetailLine(stringResource(R.string.account_sync_status), sync.status.label())
+            Text(
+                sync.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            DetailLine(
+                stringResource(R.string.account_sync_pending),
+                pluralStringResource(R.plurals.account_sync_pending_changes, sync.pendingCount, sync.pendingCount)
+            )
+            sync.lastSuccessfulSyncAt?.let { lastSync ->
+                DetailLine(stringResource(R.string.account_sync_last), formatDateTime(lastSync))
+            }
+            CasriPrimaryButton(
+                text = stringResource(if (syncing) R.string.common_syncing else R.string.common_sync_now),
+                onClick = viewModel::syncNow,
+                enabled = sync.canSync && !syncing,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (sync.status == CustomerSyncStatus.NEEDS_ATTENTION) {
+                TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.account_sign_in_again))
+                }
             }
         }
     }
@@ -433,14 +653,23 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
 
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+        verticalAlignment = Alignment.Top
+    ) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(0.42f)
         )
-        Text(value, style = MaterialTheme.typography.bodySmall)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.58f)
+        )
     }
 }
 

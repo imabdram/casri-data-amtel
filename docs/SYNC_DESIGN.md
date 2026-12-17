@@ -1,8 +1,8 @@
-# Future sync database design
+# Sync database design and historical roadmap
 
 > This document is retained as a compatibility link for existing references. The maintained planning document is [Future Neon/PostgreSQL synchronization](future-updates/08-data-backend/01_NEON_POSTGRESQL_SYNC.md).
 
-This document describes a future optional sync service. The Android app remains fully functional offline and must not require Neon, PostgreSQL, or any network connection for SMS parsing, customer matching, or USSD execution.
+The customer-only sync service described here is now implemented through the Room outbox/cursor path, authenticated mobile API, and WorkManager background worker. This document retains the broader future roadmap for syncing additional entities. The Android app remains fully functional offline and must not require Neon, PostgreSQL, or any network connection for SMS parsing, customer matching, or USSD execution. For current implementation details, use `ARCHITECTURE.md`, `DATABASE.md`, and `IMPLEMENTED_LOGIC.md`.
 
 ## Future architecture
 
@@ -13,10 +13,10 @@ Room database (source of truth offline)
 Outbox / sync cursor (future)
         |
         v
-Optional authenticated sync API
+Authenticated customer sync API
         |
         v
-Neon PostgreSQL (future server storage)
+Neon PostgreSQL (customer sync deployed; broader entity sync remains future)
 ```
 
 ## Server tables

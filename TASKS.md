@@ -2,11 +2,14 @@
 
 ## Completed
 
+- [x] Added the Dashboard wallet-balance summary for Sahal, EVCPLUS, Zaad, and MyCash. Balances update only from trusted parsed SMS, store amount/currency/wallet/updatedAt in Room v11 (`wallet_balances`), show Unavailable instead of zero, and mark balances older than 24 hours as stale. Added classifier, summary, formatter, migration, and Compose tests. Unit suite and debug build pass; connected Compose/migration tests were not run (no device).
+- [x] Added the chunked dual-device payment-sync prompt plan under `docs/features/dual-device-payment-sync/`; implementation remains pending review and must follow prompts 00–08 in order.
 - [x] Added foreground-freshness sync: immediate upload after a local customer mutation when online, stale-gated pull on app resume, bounded 20-second refresh on the visible Customers screen, duplicate-run protection via the sync mutex, and clearer pending/uploading/downloading/offline messages. Added JVM policy and Customers ViewModel tests; the pull-to-refresh Compose tests compile.
 - [ ] Two-phone latency measurement and conflict/delete/revocation verification on physical devices (no devices connected).
 - [x] Rebuilt first-run onboarding as a user-led recharge setup checklist in the required order (overlay → Amtel SIM → payment SMS SIM → Amtel PIN), with overlay/SIM/PIN state refresh, encrypted PIN saving, no-PIN interactive option, and process-safe resume from persisted settings. Added JVM setup-state tests and compiled Compose/PIN persistence tests.
 - [ ] Device verification of the new onboarding steps (overlay return refresh, SIM list, PIN save) and connected instrumentation tests (no device connected).
 - [x] Implemented administrator-assisted operator password recovery: an admin-only route validates and resets an existing operator's Better Auth password, sets `password_change_required`, revokes sessions when supported, and restores the flag if the provider fails. Added 13 mocked server tests, admin UI confirmation/pending/result feedback, and docs.
+- [x] Refreshed online sync, account, deployment, database-plan, and UX audit documentation to distinguish implemented infrastructure from pending cross-device, production-account, and physical-device verification; marked superseded UX findings as historical.
 - [ ] Physical device, Vercel Preview, and production verification of the password-reset flow (not run).
 - [x] Expanded SMS parser coverage for real-world SAHAL/EVC/MYCASH samples (outgoing `u dirtay`/`uwareejisay` ignore rules, bare EVC payer number and lowercase `ka heshay`/`Haraagagu` wording, received MYCASH `USD 10.00`); updated `SMS_FORMATS.md` and parser tests.
 - [x] Removed the redundant Automation screen and navigation route; automation readiness stays on Dashboard/Settings and background services are unchanged.
@@ -52,6 +55,7 @@
 
 ## In Progress
 
+- [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, two-device limit, removal confirmation, offline state); no device was connected during implementation.
 - [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
 - [x] Validate the larger payer number font and avatar-free Unknown Payments layout with a debug build.
 - [x] Support both MYCASH merchant and subscriber variants, including merchant label and colon-formatted balance; parser tests added.

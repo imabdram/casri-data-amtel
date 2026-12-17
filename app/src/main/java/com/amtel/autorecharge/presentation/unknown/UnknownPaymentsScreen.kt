@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -322,8 +323,8 @@ private fun UnknownPaymentCard(
             )
         }
         Text(
-            text = "Payment number ${payment.payingNumber}",
-            style = MaterialTheme.typography.bodyMedium,
+            text = payment.payingNumber,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(top = CasriSpacing.Micro)
         )
         Text(
@@ -334,9 +335,13 @@ private fun UnknownPaymentCard(
         CasriPrimaryButton(
             text = "Add customer",
             onClick = onAddCustomer,
+            compact = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = CasriSpacing.Tight)
+        )
+        val secondaryActionColors = ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
         FlowRow(
             modifier = Modifier.padding(top = CasriSpacing.Micro),
@@ -344,17 +349,14 @@ private fun UnknownPaymentCard(
         ) {
             TextButton(
                 onClick = onDismiss,
+                colors = secondaryActionColors,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) { Text("Dismiss this payment") }
             TextButton(
                 onClick = onIgnore,
+                colors = secondaryActionColors,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Ignore future payments from this number") }
+            ) { Text("Ignore future payments") }
         }
-        Text(
-            text = "Dismiss removes this item only. Ignore stops future payments from this number.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
