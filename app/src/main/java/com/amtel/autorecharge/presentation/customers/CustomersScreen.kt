@@ -73,6 +73,7 @@ import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CustomerCard
+import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.components.RechargeConfirmationDialog
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.displayName
@@ -489,10 +490,40 @@ private fun CustomerDetailsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
             Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-                DetailLine(label = "Amtel recharge number", value = customer.rechargeNumber)
-                DetailLine(label = "Payment number", value = customer.payingNumber)
-                customer.payingNumber2?.let {
-                    DetailLine(label = "Additional payment number", value = it)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DetailLine(
+                        label = "Amtel recharge number",
+                        value = customer.rechargeNumber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NumberActions(
+                        value = customer.rechargeNumber,
+                        copyDescription = "Copy Amtel recharge number"
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DetailLine(
+                        label = "Payment number",
+                        value = customer.payingNumber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NumberActions(
+                        value = customer.payingNumber,
+                        copyDescription = "Copy payment number"
+                    )
+                }
+                customer.payingNumber2?.takeIf { it.isNotBlank() }?.let { second ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DetailLine(
+                            label = "Additional payment number",
+                            value = second,
+                            modifier = Modifier.weight(1f)
+                        )
+                        NumberActions(
+                            value = second,
+                            copyDescription = "Copy additional payment number"
+                        )
+                    }
                 }
             }
 
@@ -564,8 +595,8 @@ private fun DetailStat(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun DetailLine(label: String, value: String) {
-    Column {
+private fun DetailLine(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

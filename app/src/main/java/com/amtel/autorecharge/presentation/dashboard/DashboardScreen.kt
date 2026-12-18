@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -121,24 +123,18 @@ fun DashboardScreen(
 
                 BalanceHero(
                     amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
+                    label = stringResource(R.string.dashboard_evc_balance),
                     secondaryText = stringResource(R.string.dashboard_sales_today, formatMoney(state.todaySales))
                 )
 
                 WalletBalancesSection(state = state)
 
-                if (state.unknownPaymentsCount > 0) {
-                    CasriBanner(
-                        tone = CasriBannerTone.WARNING,
-                        title = stringResource(R.string.dashboard_unknown_banner_title, state.unknownPaymentsCount),
-                        message = stringResource(R.string.dashboard_unknown_banner_message),
-                        modifier = Modifier.padding(top = CasriSpacing.Micro)
-                    )
-                }
                 if (state.actionNeededCount > 0) {
                     CasriBanner(
                         tone = CasriBannerTone.ERROR,
                         title = stringResource(R.string.dashboard_action_needed_title, state.actionNeededCount),
-                        message = stringResource(R.string.dashboard_retry_message)
+                        message = stringResource(R.string.dashboard_retry_message),
+                        modifier = Modifier.clickable(onClick = onOpenTransactions)
                     )
                 }
 
@@ -168,6 +164,17 @@ fun DashboardScreen(
                         icon = Icons.Default.Warning,
                         tone = MetricTone.ERROR,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+                if (state.queueLength > 0) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.dashboard_queue_waiting,
+                            state.queueLength,
+                            state.queueLength
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -295,7 +302,7 @@ private fun OnlineStatusCard(
     onOpenAccount: () -> Unit
 ) {
     val statusColor = if (state.internetAvailable) CasriTheme.colors.success
-    else MaterialTheme.colorScheme.onSurfaceVariant
+    else MaterialTheme.colorScheme.error
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(

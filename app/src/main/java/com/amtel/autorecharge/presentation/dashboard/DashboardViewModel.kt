@@ -17,9 +17,12 @@ import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -44,6 +47,9 @@ class DashboardViewModel @Inject constructor(
     private val _state = MutableStateFlow(DashboardState())
     val state: StateFlow<DashboardState> = _state
     val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
+
+    /** Start of the current day; re-emitted at midnight so today's counters roll over. */
+    private val dayStart = MutableStateFlow(startOfDay())
 
     init {
         combine(
@@ -91,22 +97,31 @@ class DashboardViewModel @Inject constructor(
             refreshReadiness()
         }.launchIn(viewModelScope)
 
-        transactionRepository.observeTodayStats(startOfDay())
-            .onEach { stats ->
-                _state.value = _state.value.copy(
-                    todayRecharges = stats.todayRecharges,
-                    todayTotal = stats.todayTotal,
-                    pendingCount = stats.pendingCount,
-                    failedCount = stats.failedCount
-                )
+        // Day rollover: today's counters must not keep showing yesterday's window.
+        viewModelScope.launch {
+            while (true) {
+                delay(millisUntilNextMidnight(System.currentTimeMillis()) + 1_000L)
+                dayStart.value = startOfDay()
             }
-            .launchIn(viewModelScope)
+        }
 
-        amtelSalesEventRepository.observeTodaySales(startOfDay())
-            .onEach { sales ->
-                _state.value = _state.value.copy(todaySales = sales)
+        viewModelScope.launch {
+            dayStart.collectLatest { start ->
+                combine(
+                    transactionRepository.observeTodayStats(start),
+                    amtelSalesEventRepository.observeTodaySales(start)
+                ) { stats, sales -> stats to sales }
+                    .collect { (stats, sales) ->
+                        _state.value = _state.value.copy(
+                            todayRecharges = stats.todayRecharges,
+                            todayTotal = stats.todayTotal,
+                            pendingCount = stats.pendingCount,
+                            failedCount = stats.failedCount,
+                            todaySales = sales
+                        )
+                    }
             }
-            .launchIn(viewModelScope)
+        }
 
         transactionRepository.observeLastSuccessfulRecharge()
             .onEach { lastRecharge ->
@@ -165,6 +180,18 @@ class DashboardViewModel @Inject constructor(
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
+    }
+
+    private fun millisUntilNextMidnight(now: Long): Long {
+        val next = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return (next - now).coerceAtLeast(1_000L)
     }
 
     data class DashboardState(

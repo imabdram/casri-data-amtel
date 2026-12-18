@@ -90,6 +90,7 @@ fun PermissionOnboardingScreen(
     onSavePin: () -> Unit = {},
     onSkipPin: () -> Unit = {},
     onEnableOverlay: () -> Unit = {},
+    onReloadSims: () -> Unit = {},
     onSelectAmtelSim: (Int) -> Unit = {},
     onAmtelNotOnDeviceChange: (Boolean) -> Unit = {},
 ) {
@@ -173,11 +174,29 @@ fun PermissionOnboardingScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (simOptions.isEmpty()) {
-                    Text(
-                        "No SIMs detected yet. Allow phone access below to load them.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    if (!status.phoneGranted) {
+                        Text(
+                            "Phone access is needed to detect the SIMs on this phone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        CasriSecondaryButton(
+                            text = "Allow phone access",
+                            onClick = onRequestPhone,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            "No active SIMs were detected. Check that a SIM is inserted, then reload.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        CasriSecondaryButton(
+                            text = "Reload SIMs",
+                            onClick = onReloadSims,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 } else {
                     simOptions.forEach { sim ->
                         ChoiceRow(

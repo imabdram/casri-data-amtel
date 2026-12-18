@@ -2,13 +2,25 @@
 
 ## Completed
 
-- [x] App lock now re-engages after a configurable period of inactivity in the foreground (2 minutes by default, adjustable in Settings → App lock), in addition to the existing background lock. Added `AppLockTimeout` unit tests; the debug build passes. Device verification of the timer remains pending.
+- [x] Dashboard fixes: midnight rollover for today's stats and sales, visible recharge queue length, clickable needs-attention banner, removed the duplicate unknown-payments banner, EVC label as a string resource, error-colored offline dot, and corrected app-name casing/grammar. `assembleDebug` passes; the unit suite has 2 failures in unrelated areas (CSV import, PIN privacy).
+
+- [x] Onboarding Amtel SIM detection hardening: `SimSubscriptionReader` keeps one permission-gated reader, onboarding reloads SIMs when phone access changes, and the Amtel SIM step has inline "Allow phone access" / "Reload SIMs" actions with clearer empty-state messages. `assembleDebug` passes; device verification is pending.
+
+- [x] Account → Devices always shows this phone first with its model name and app version, even when unregistered, offline, or the server list is unavailable; other devices follow sorted by name. Added `DeviceManagementPolicy` display tests; targeted unit tests and the debug build pass.
+
+- [x] Account page improvements: the signed-in identity card now shows an initials avatar, a status pill (active / password change required / needs attention), and a labelled email row; device status no longer marks every device offline just because this phone is offline (other devices use their last server contact); added a self-service Change password action; and the "not registered" warning no longer flashes while devices are loading. Debug build passes; device visual check pending.
+
+- [x] Forgot PIN on the app-lock screen no longer signs out or removes the PIN. It opens an account sign-in form that unlocks only after the entered credentials are accepted, with the submit action disabled until both fields are typed. Debug build passes; device verification pending.
+
+- [x] Transaction details: call and small copy buttons for the Amtel recharge and payment numbers, remaining bundle time moved to the bottom in bold with a colour-coded progress bar, and a shared small copy action for the confirmation reference. Customer details now use the same call and copy actions for the Amtel, payment, and additional payment numbers. Debug build passes; device visual check pending.
+
+- [x] App lock now re-engages only after a configurable period of inactivity (2 minutes by default, adjustable in Settings → App lock), including time spent in the background; a quick app switch no longer forces the PIN screen. Added `AppLockTimeout` unit tests; the debug build passes. Device verification of the timer remains pending.
 
 - [x] App-lock PIN screen now uses a full themed `Surface` with safe-area insets and consistent content colors instead of the bare activity window. Debug build passes; visual verification on a device remains pending.
 
 - [x] App-lock PIN entry now requests the numeric keypad.
 
-- [x] Removed the active two-device limit: added the server migration to drop the old trigger, made mobile registration unlimited, and kept complete device listing/removal in the Android Account screen and admin website.
+- [x] Removed the active two-device limit: added the server migration to drop the old trigger, made mobile registration unlimited, and kept complete device listing/removal in the Android Account screen and admin website. Aligned the remaining documentation references with unlimited registration.
 
 - [x] Fixed SIM selection discovery for onboarding and Settings: Amtel SIM and Payment SMS SIM share one safe active-subscription reader, use carrier/slot fallback labels, and refresh immediately on Settings entry and permission return.
 
@@ -100,7 +112,7 @@
 
 - [x] Added a Customer Details Save to contacts action with the Amtel number first and payment numbers after it through the native Android contact editor.
 
-- [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, two-device limit, removal confirmation, offline state); no device was connected during implementation.
+- [ ] Verify the Account → Devices card on a physical device (device list, current-device badge, unlimited registration, removal confirmation, offline state); no device was connected during implementation.
 - [ ] Build and run targeted instrumentation tests for duplicate payment and Amtel number warnings.
 - [x] Validate the larger payer number font and avatar-free Unknown Payments layout with a debug build.
 - [x] Support both MYCASH merchant and subscriber variants, including merchant label and colon-formatted balance; parser tests added.

@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.account
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,22 +50,29 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
+import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriDangerButton
 import com.amtel.autorecharge.presentation.components.CasriMutedCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriReadiness
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
+import com.amtel.autorecharge.presentation.components.CasriStatusPill
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+
+private const val DAY_MS = 24 * 60 * 60 * 1000L
 
 @Composable
 fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
@@ -97,7 +107,8 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
             Box(modifier = Modifier.weight(1f)) {
                 when {
                     !state.signedIn -> SignInContent(state, viewModel)
-                    state.session?.passwordChangeRequired == true -> PasswordChangeContent(state, viewModel)
+                    state.session?.passwordChangeRequired == true || state.showPasswordChange ->
+                        PasswordChangeContent(state, viewModel)
                     else -> SignedInContent(state, viewModel)
                 }
             }
@@ -259,6 +270,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
 
 @Composable
 private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+    val required = state.session?.passwordChangeRequired == true
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -293,9 +305,18 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             )
         }
         CasriCard {
-            Text(stringResource(R.string.account_set_password_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.account_set_password_explainer),
+                stringResource(
+                    if (required) R.string.account_set_password_title
+                    else R.string.account_change_password_title
+                ),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                stringResource(
+                    if (required) R.string.account_set_password_explainer
+                    else R.string.account_change_password_explainer
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -340,8 +361,8 @@ private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMode
             )
         }
         CasriSecondaryButton(
-            text = stringResource(R.string.common_sign_out),
-            onClick = viewModel::signOut,
+            text = stringResource(if (required) R.string.common_sign_out else R.string.common_cancel),
+            onClick = if (required) viewModel::signOut else viewModel::cancelPasswordChange,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(CasriSpacing.Compact))
@@ -374,6 +395,12 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
                 viewModel = viewModel
             )
             TextButton(
+                onClick = viewModel::startPasswordChange,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.account_change_password_title))
+            }
+            TextButton(
                 onClick = {
                     if (state.syncState.pendingCount > 0) showSignOutConfirmation = true
                     else viewModel.signOut()
@@ -405,17 +432,48 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
 @Composable
 private fun AccountDetailsCard(state: AccountViewModel.AccountState) {
     val session = state.session
+    val displayName = session?.fullName?.takeIf { it.isNotBlank() }
+        ?: session?.username
+        ?: stringResource(R.string.account_unknown)
+    val passwordRequired = session?.passwordChangeRequired == true
+    val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
     CasriCard {
         Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-            Text(
-                session?.fullName?.takeIf { it.isNotBlank() } ?: session?.username
-                    ?: stringResource(R.string.account_unknown),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(
-                "@${session?.username ?: stringResource(R.string.account_unknown)} · ${session?.email ?: stringResource(R.string.account_unknown)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CasriAvatar(name = displayName, size = 44.dp)
+                Spacer(Modifier.width(CasriSpacing.Tight))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        displayName,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "@${session?.username ?: stringResource(R.string.account_unknown)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                CasriStatusPill(
+                    text = when {
+                        passwordRequired -> stringResource(R.string.account_status_password_required)
+                        needsAttention -> stringResource(R.string.account_status_needs_attention)
+                        else -> stringResource(R.string.account_status_active)
+                    },
+                    readiness = if (passwordRequired || needsAttention) {
+                        CasriReadiness.NEEDS_ATTENTION
+                    } else {
+                        CasriReadiness.ALLOWED
+                    }
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            DetailLine(
+                stringResource(R.string.account_label_email),
+                session?.email ?: stringResource(R.string.account_unknown)
             )
             state.message?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -435,14 +493,29 @@ private fun DevicesCard(
     val session = state.session
     val currentDeviceId = session?.deviceId
     val needsAttention = state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION
+    val syncing = state.syncState.status == CustomerSyncStatus.SYNCING
     val connectionLabel = when {
-        state.syncState.status == CustomerSyncStatus.SYNCING -> "Syncing"
-        state.online -> "Online"
-        else -> "Offline"
+        syncing -> stringResource(R.string.account_sync_status_syncing)
+        state.online -> stringResource(R.string.common_online)
+        else -> stringResource(R.string.common_offline)
+    }
+    val connectionColor = when {
+        syncing -> MaterialTheme.colorScheme.tertiary
+        state.online -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
     }
     val currentRegistered = DeviceManagementPolicy.currentDeviceRegistered(
         state.devices,
         currentDeviceId
+    )
+    val thisDeviceName = remember {
+        "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android device" }
+    }
+    val displayedDevices = DeviceManagementPolicy.devicesForDisplay(
+        devices = state.devices,
+        currentDeviceId = currentDeviceId,
+        currentDeviceName = thisDeviceName,
+        currentAppVersion = BuildConfig.VERSION_NAME
     )
 
     CasriCard {
@@ -459,15 +532,12 @@ private fun DevicesCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.width(CasriSpacing.Tight))
                 }
                 Text(
                     connectionLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = when (connectionLabel) {
-                        "Offline" -> MaterialTheme.colorScheme.error
-                        "Syncing" -> MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.primary
-                    }
+                    color = connectionColor
                 )
             }
 
@@ -515,26 +585,25 @@ private fun DevicesCard(
                 )
             }
 
-            state.devices.sortedWith(
-                compareByDescending<OnlineDevice> { it.id == currentDeviceId }
-                    .thenBy { it.displayName }
-            ).forEach { device ->
+            displayedDevices.forEach { item ->
                 DeviceRow(
-                    device = device,
-                    isCurrent = DeviceManagementPolicy.isCurrentDevice(device, currentDeviceId),
+                    device = item.device,
+                    isCurrent = item.isCurrent,
+                    registered = currentRegistered,
                     needsAttention = needsAttention,
-                    canRemove = DeviceManagementPolicy.canRemoveDevice(
-                        device,
+                    canRemove = !item.isCurrent && DeviceManagementPolicy.canRemoveDevice(
+                        item.device,
                         currentDeviceId,
                         state.online,
                         state.busy
                     ),
                     online = state.online,
-                    onRemove = { viewModel.requestRemoveDevice(device) }
+                    onRemove = { viewModel.requestRemoveDevice(item.device) }
                 )
             }
 
             if (!currentRegistered &&
+                !state.devicesLoading &&
                 state.devicesError == null &&
                 (currentDeviceId.isNullOrBlank() || state.devicesLoaded)
             ) {
@@ -572,11 +641,27 @@ private fun DevicesCard(
 private fun DeviceRow(
     device: OnlineDevice,
     isCurrent: Boolean,
+    registered: Boolean,
     needsAttention: Boolean,
     canRemove: Boolean,
     online: Boolean,
     onRemove: () -> Unit
 ) {
+    val ready = device.amtelSendReady &&
+        device.sahalSmsReady &&
+        device.mycashSmsReady &&
+        device.evcSmsReady
+    // This phone's connectivity says nothing about the other devices, so only the current
+    // device uses it; the others are judged by their last server contact.
+    val stale = device.lastSeenAt?.let { System.currentTimeMillis() - it > DAY_MS } ?: true
+    val statusText = when {
+        isCurrent && !registered -> stringResource(R.string.account_device_not_registered_status)
+        isCurrent && !online -> stringResource(R.string.account_device_offline)
+        isCurrent && needsAttention -> stringResource(R.string.account_device_needs_attention)
+        !isCurrent && stale -> stringResource(R.string.account_device_offline)
+        ready -> stringResource(R.string.account_device_ready)
+        else -> stringResource(R.string.account_device_needs_attention)
+    }
     CasriMutedCard {
         Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Micro)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -598,17 +683,7 @@ private fun DeviceRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            DetailLine(
-                stringResource(R.string.account_device_status),
-                when {
-                    !online -> "Offline"
-                    device.lastSeenAt != null &&
-                        System.currentTimeMillis() - device.lastSeenAt > 24 * 60 * 60 * 1000L -> "Offline"
-                    isCurrent && needsAttention -> stringResource(R.string.account_device_needs_attention)
-                    device.amtelSendReady && device.sahalSmsReady && device.mycashSmsReady && device.evcSmsReady -> "Ready"
-                    else -> stringResource(R.string.account_device_needs_attention)
-                }
-            )
+            DetailLine(stringResource(R.string.account_device_status), statusText)
             device.lastSeenAt?.let { lastSeen ->
                 Text(
                     stringResource(R.string.account_device_last_active, formatDateTime(lastSeen)),

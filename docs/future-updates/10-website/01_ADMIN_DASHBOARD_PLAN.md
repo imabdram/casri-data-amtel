@@ -23,7 +23,7 @@ Deploy the private administrator site in `admin-web/` on Vercel. The admin creat
 - Sign in/out and force the first password change.
 - View account counts, status, and active devices.
 - Create operator accounts with username, contact email, display name, and confirmed initial password.
-- List an operator's registered devices and revoke one to free a two-device slot; never expose SIM subscription IDs.
+- List an operator's registered devices and revoke one when it is lost or retired; never expose SIM subscription IDs.
 - Enforce unique usernames/emails, 10-character minimum initial/new password, server-side authorization, CSRF/origin checks, and rate limits.
 - Show whether the operator still needs to change the initial password.
 - Do not expose database credentials, auth cookies, or passwords to browser code or logs.

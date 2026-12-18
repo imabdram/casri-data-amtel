@@ -8,13 +8,13 @@ Status (refreshed 2026-12-17): **Development and production customer-sync founda
 2. Verify the intended Neon project/branch, rotate the database credential shared in chat, and provision separate development/staging data before production.
 3. Configure the trusted Vercel origins and production environment values. Email verification and setup/reset emails are not part of this project.
 4. Approve exact schema fields, data retention, encryption, account export/deletion, and backup/restore procedures.
-5. Define atomic device registration/revocation and the maximum-two-device race behavior.
+5. Keep atomic device registration/revocation idempotent by installation ID with no active-device count limit.
 6. Finalize upload/pull API shapes, cursor advancement, idempotency, event ordering, and schema version compatibility.
 7. Define transaction conflict/send-claim semantics so two phones cannot send the same shared eligible transaction.
 8. Decide initial-sync behavior for existing Room data and data already present on both phones.
 9. Confirm whether Realtime is first-release scope or a later wake-up optimization.
 
-Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server routes provide the authenticated application API; Neon stays behind that API; Room remains local-first; one operator owns an account with at most two devices; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized. Customer conflicts use latest-edit-wins via `updatedAt` with version/sequence tie-break; website edits must use the same fields; deletes remain tombstones. The Amtel PIN is masked/encrypted locally, raw SMS is cleared locally after 30 days, and background customer sync uses WorkManager without invoking USSD. Do not reuse a database credential exposed in chat.
+Settled choices: Neon Postgres and Neon Managed Better Auth; Vercel server routes provide the authenticated application API; Neon stays behind that API; Room remains local-first; one operator owns an account with no device-count limit; PINs/raw SMS and physical SIM subscription IDs are not uploaded; role-level device capabilities are synchronized. Customer conflicts use latest-edit-wins via `updatedAt` with version/sequence tie-break; website edits must use the same fields; deletes remain tombstones. The Amtel PIN is masked/encrypted locally, raw SMS is cleared locally after 30 days, and background customer sync uses WorkManager without invoking USSD. Do not reuse a database credential exposed in chat.
 
 ## Current implementation snapshot (2026-12-15)
 

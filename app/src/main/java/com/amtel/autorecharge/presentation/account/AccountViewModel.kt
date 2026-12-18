@@ -171,6 +171,7 @@ class AccountViewModel @Inject constructor(
                         busy = false,
                         signedIn = true,
                         session = session,
+                        showPasswordChange = false,
                         message = "Password changed. This phone is registered to the account."
                     )
                     refreshDevices()
@@ -191,6 +192,7 @@ class AccountViewModel @Inject constructor(
         _state.value = _state.value.copy(
             signedIn = false,
             session = null,
+            showPasswordChange = false,
             devices = emptyList(),
             devicesLoaded = false,
             devicesError = null,
@@ -297,6 +299,15 @@ class AccountViewModel @Inject constructor(
         _state.value = _state.value.copy(showRegisterDeviceInfo = false)
     }
 
+    /** Opens the password form on demand, not only when the account requires an initial change. */
+    fun startPasswordChange() {
+        _state.value = _state.value.copy(showPasswordChange = true, error = null, message = null)
+    }
+
+    fun cancelPasswordChange() {
+        _state.value = _state.value.copy(showPasswordChange = false, error = null, message = null)
+    }
+
     /** Re-registers this phone using the existing prepareSession/register-device flow. */
     fun reEnrollDevice() {
         val current = _state.value
@@ -347,6 +358,7 @@ class AccountViewModel @Inject constructor(
         val devicesError: String? = null,
         val devicePendingRemoval: OnlineDevice? = null,
         val showRegisterDeviceInfo: Boolean = false,
+        val showPasswordChange: Boolean = false,
         val error: String? = null,
         val message: String? = null
     )

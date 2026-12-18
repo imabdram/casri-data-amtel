@@ -98,6 +98,9 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var customerSyncRepository: CustomerSyncRepository
 
+    @Inject
+    lateinit var authRepository: com.amtel.autorecharge.data.online.OnlineAuthRepository
+
     /** Refreshed for every touch or key event so the inactivity timer restarts. */
     private var lastInteractionAtMs = SystemClock.elapsedRealtime()
 
@@ -121,7 +124,6 @@ class MainActivity : FragmentActivity() {
             CasriDataAmtelTheme(darkTheme = darkTheme) {
                 ForegroundCustomerSync(customerSyncRepository)
                 val context = LocalContext.current
-                val scope = rememberCoroutineScope()
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
                 val appLockPinValue by settings.appLockPin.collectAsStateWithLifecycle(
@@ -156,9 +158,20 @@ class MainActivity : FragmentActivity() {
                     lockStateInitialized = true
                 }
                 val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner, appLockPin) {
+                DisposableEffect(lifecycleOwner, appLockPin, appLockTimeoutMs) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_STOP && appLockPin?.isNotBlank() == true) {
+                        // Leaving the app does not lock it: the inactivity timeout does. This
+                        // check covers the time spent in the background, in case the process
+                        // was frozen and the foreground timer did not run.
+                        if (event == Lifecycle.Event.ON_RESUME &&
+                            appLockPin?.isNotBlank() == true &&
+                            appUnlocked &&
+                            AppLockTimeout.isExpired(
+                                lastInteractionAtMs,
+                                SystemClock.elapsedRealtime(),
+                                appLockTimeoutMs
+                            )
+                        ) {
                             appUnlocked = false
                         }
                     }
@@ -205,12 +218,8 @@ class MainActivity : FragmentActivity() {
                             biometricsEnabled = appLockBiometrics,
                             onBiometric = { launchBiometricPrompt(unlock) },
                             onUnlocked = unlock,
-                            onSignOut = {
-                                scope.launch {
-                                    settings.setAppLockPin("")
-                                    sessionStore.clear()
-                                    appUnlocked = true
-                                }
+                            onVerifyCredentials = { identifier, password ->
+                                authRepository.signIn(identifier, password).map { }
                             }
                         )
                     } else {
@@ -287,10 +296,16 @@ private fun AppLockScreen(
     biometricsEnabled: Boolean,
     onBiometric: () -> Unit,
     onUnlocked: () -> Unit,
-    onSignOut: () -> Unit
+    onVerifyCredentials: suspend (identifier: String, password: String) -> Result<Unit>
 ) {
     var enteredPin by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var recovering by rememberSaveable { mutableStateOf(false) }
+    var identifier by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var credentialError by remember { mutableStateOf<String?>(null) }
+    var verifying by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(biometricsEnabled) {
         if (biometricsEnabled) onBiometric()
     }
@@ -314,40 +329,112 @@ private fun AppLockScreen(
                 modifier = Modifier.size(44.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text("App locked", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Enter your app PIN to continue.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
-            OutlinedTextField(
-                value = enteredPin,
-                onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
-                label = { Text("App PIN") },
-                singleLine = true,
-                isError = error,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { if (enteredPin == expectedPin) onUnlocked() else error = true },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Unlock") }
-            if (biometricsEnabled) {
-                TextButton(onClick = onBiometric) {
-                    Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-                    Spacer(Modifier.padding(start = 6.dp))
-                    Text("Use biometrics")
+            if (recovering) {
+                Text("Sign in to unlock", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Enter your account credentials to continue. Your app PIN stays unchanged.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(24.dp))
+                OutlinedTextField(
+                    value = identifier,
+                    onValueChange = { identifier = it; credentialError = null },
+                    label = { Text("Email or username") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; credentialError = null },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                val canSubmit = identifier.isNotBlank() && password.isNotBlank() && !verifying
+                Button(
+                    onClick = {
+                        if (identifier.isBlank() || password.isBlank()) return@Button
+                        verifying = true
+                        credentialError = null
+                        scope.launch {
+                            val result = onVerifyCredentials(identifier.trim(), password)
+                            verifying = false
+                            result
+                                .onSuccess { onUnlocked() }
+                                .onFailure {
+                                    credentialError = it.message ?: "Sign-in failed. Check your details and try again."
+                                }
+                        }
+                    },
+                    enabled = canSubmit,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (verifying) "Signing in…" else "Sign in & unlock") }
+                if (credentialError != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = credentialError.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
+                TextButton(
+                    onClick = {
+                        recovering = false
+                        password = ""
+                        credentialError = null
+                    }
+                ) { Text("Back to PIN") }
+            } else {
+                Text("App locked", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Enter your app PIN to continue.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(24.dp))
+                OutlinedTextField(
+                    value = enteredPin,
+                    onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
+                    label = { Text("App PIN") },
+                    singleLine = true,
+                    isError = error,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        if (enteredPin.isBlank()) return@Button
+                        if (enteredPin == expectedPin) onUnlocked() else error = true
+                    },
+                    enabled = enteredPin.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Unlock") }
+                if (biometricsEnabled) {
+                    TextButton(onClick = onBiometric) {
+                        Icon(Icons.Outlined.Fingerprint, contentDescription = null)
+                        Spacer(Modifier.padding(start = 6.dp))
+                        Text("Use biometrics")
+                    }
+                }
+                if (error) {
+                    Text("Incorrect PIN.", color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(
+                    onClick = {
+                        recovering = true
+                        credentialError = null
+                    }
+                ) { Text("Forgot PIN?") }
             }
-            if (error) {
-                Text("Incorrect PIN.", color = MaterialTheme.colorScheme.error)
-            }
-            TextButton(onClick = onSignOut) { Text("Forgot PIN? Sign out") }
         }
     }
 }
@@ -382,6 +469,12 @@ private fun PermissionOnboardingHost(
     val refresh = {
         status = readOnboardingStatus(context)
         overlayGranted = canDrawOverlays(context)
+        simOptions = loadSimOptions(context)
+    }
+
+    // Phone access can be granted from the system dialog or from Settings; reload whenever it
+    // changes so the SIM choices do not stay stuck on the pre-permission empty list.
+    LaunchedEffect(status.phoneGranted) {
         simOptions = loadSimOptions(context)
     }
 
@@ -431,6 +524,7 @@ private fun PermissionOnboardingHost(
             onPinSkipped()
         },
         onEnableOverlay = { openOverlaySettings(context) },
+        onReloadSims = { refresh() },
         onSelectAmtelSim = { id ->
             scope.launch { settings.setAmtelSubscriptionId(id) }
         },

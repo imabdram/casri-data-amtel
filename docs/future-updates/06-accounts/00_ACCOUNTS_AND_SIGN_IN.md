@@ -23,7 +23,7 @@ Status (refreshed 2026-12-17): **account login, admin/operator creation, device 
 
 ## Account ownership and devices
 
-- One account belongs to one operator. Each operator may enroll up to two phones.
+- One account belongs to one operator. An operator may enroll any number of phones; each registered device is listed in the Account screen and the admin website so stale ones can be removed.
 - A phone selects its own Amtel sending SIM and payment SMS receiving SIM. SIM subscription IDs stay local and are not synchronized.
 - Local Room, SMS processing, and USSD continue to work when signed out or offline.
 - Signing out does not delete local data. Account switching and pending sync data require explicit handling before sync is enabled.

@@ -1,9 +1,9 @@
 package com.amtel.autorecharge.presentation
 
 /**
- * Decides when the foreground app lock should re-engage after the operator stops interacting
- * with the app. Backgrounding the app still locks immediately; this covers the case where the
- * app stays visible but idle.
+ * Decides when the app lock should re-engage after the operator stops interacting with the
+ * app. The same inactivity window applies while the app stays open and while it is in the
+ * background, so a quick app switch does not force the PIN screen.
  */
 object AppLockTimeout {
 

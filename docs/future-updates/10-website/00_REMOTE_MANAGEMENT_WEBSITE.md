@@ -8,7 +8,7 @@ Status: **Future planning — the protected admin website and account/device API
 2. Define the first operator website release scope: read-only customers/transactions only, or customer edits as well.
 3. Decide website field masking and which roles/actions can view payment and phone details.
 4. **(Settled 2026-12-15)** Website customer edits use the same latest-edit-wins policy as Android: compare `updatedAt`, then `entityVersion` or server sequence; website edits must send both fields. Deletes use tombstones.
-5. Define the device selection and user experience for any future recharge request when zero, one, or two devices are eligible.
+5. Define the device selection and user experience for any future recharge request when zero, one, or many devices are eligible.
 6. Decide whether the initial online website release includes any recharge request capability; default plan is no, until a separately approved safety phase.
 7. Confirm operational status semantics, notification channel, audit retention, and user-facing behavior when phones are offline or background-restricted.
 

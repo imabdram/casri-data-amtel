@@ -21,7 +21,7 @@
     <string name="common_offline">Offline</string>
 
     <!-- Dashboard -->
-    <string name="dashboard_title">Casri Data Amtel</string>
+    <string name="dashboard_title">casri data amtel</string>
     <string name="dashboard_subtitle">Automatic Recharge Controller</string>
     <string name="dashboard_sales_today">Sales today %1$s</string>
     <string name="dashboard_retry_message">Retry, approve or dismiss them from Transactions.</string>
@@ -30,11 +30,14 @@
     <string name="dashboard_today">Today</string>
     <string name="dashboard_pending">Pending</string>
     <string name="dashboard_failed">Failed</string>
+    <string name="dashboard_evc_balance">Amtel EVC balance</string>
+    <plurals name="dashboard_queue_waiting">
+        <item quantity="one">%1$d recharge waiting in the queue</item>
+        <item quantity="other">%1$d recharges waiting in the queue</item>
+    </plurals>
     <string name="dashboard_unknown_payments">Unknown payments</string>
     <string name="dashboard_unknown_subtitle">Payments not matched to a customer</string>
     <string name="dashboard_unknown_waiting">%1$d waiting for a customer</string>
-    <string name="dashboard_unknown_banner_title">%1$d Unknown payments, add a customers</string>
-    <string name="dashboard_unknown_banner_message">payments did not matched to a customer.</string>
     <string name="dashboard_action_needed_title">%1$d transaction(s) need attention</string>
     <string name="dashboard_recent_activity">Recent activity</string>
     <string name="dashboard_recent_subtitle">Latest confirmed recharge</string>
@@ -119,6 +122,8 @@
     <string name="account_confirm_password">Confirm new password</string>
     <string name="account_updating">Updating…</string>
     <string name="account_set_password_action">Set password</string>
+    <string name="account_change_password_title">Change password</string>
+    <string name="account_change_password_explainer">Enter your current password, then choose a new one (10+ characters).</string>
     <string name="account_offline_password">You are offline. Password changes need internet.</string>
     <string name="account_card_title">Account</string>
     <string name="account_label_username">Username</string>
@@ -135,12 +140,15 @@
     <string name="account_devices_empty">No registered devices were loaded.</string>
     <string name="account_device_this">This device</string>
     <string name="account_device_status">Status</string>
+    <string name="account_device_ready">Ready</string>
+    <string name="account_device_offline">Offline</string>
     <string name="account_device_enrolled">Enrolled</string>
     <string name="account_device_needs_attention">Needs attention</string>
     <string name="account_device_app_version">App version %1$s</string>
     <string name="account_device_last_active">Last active %1$s</string>
     <string name="account_device_remove">Remove device</string>
     <string name="account_device_not_registered">This phone is signed in but is not registered to the account.</string>
+    <string name="account_device_not_registered_status">Not registered on this account</string>
     <string name="account_device_register_this">Register this phone</string>
     <string name="account_devices_register_another">Register another device</string>
     <string name="account_devices_scope_note">Device registration belongs to your account. SIM selection and local recharge data stay on each phone.</string>

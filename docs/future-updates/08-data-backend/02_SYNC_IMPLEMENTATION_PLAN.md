@@ -106,9 +106,9 @@ Before upload implementation, enumerate fields against Room entities and approve
 ### Phase 1 — Backend and account foundation
 
 1. Create development/staging Neon branches and least-privilege roles; add migrations and synthetic seed data.
-2. Implement first-admin bootstrap, admin-created operator account, username login/recovery, device registration, two-device cap, and revocation.
+2. Implement first-admin bootstrap, admin-created operator account, username login/recovery, unlimited device registration, and revocation.
 3. Implement account-scoped API authorization and server-side validation.
-4. Add tests for account isolation, unauthorized access, admin/operator permissions, device-cap races, and revocation.
+4. Add tests for account isolation, unauthorized access, admin/operator permissions, concurrent device-registration idempotency, and revocation.
 
 **Exit:** auth and API contract work from website and Android test clients; no database credential is present client-side.
 
@@ -155,7 +155,7 @@ Before upload implementation, enumerate fields against Room entities and approve
 - A payment processed on Phone 1 becomes visible as the same eligible transaction on Phone 2; sending on Phone 2 uses Phone 2's local Amtel SIM and is protected from a simultaneous send on Phone 1.
 - New customer on one phone appears on the other; deletion tombstone removes it after sync; a stale offline edit cannot resurrect a deleted customer silently.
 - Duplicate/reordered/partial upload and pull, process death during apply, cursor persistence failure, and schema version mismatch.
-- Two-device registration race, device removal and slot reuse, revoked phone reconnect, and two phones with different SIM layouts.
+- Concurrent device registration from multiple phones, device removal and re-registration, revoked phone reconnect, and two phones with different SIM layouts.
 - Transaction confirmation/reversal facts remain idempotent and auditable. Ordinary customer/transaction sync never queues USSD.
 - No real SMS, PIN, phone, or financial data in tests, logs, and benchmarks.
 

@@ -2,7 +2,21 @@
 
 # Unreleased
 
+- Dashboard cleanup: today's counters and sales now roll over at midnight instead of keeping yesterday's window; the recharge queue length is shown under the metrics; the needs-attention banner opens Transactions; the duplicate unknown-payments banner was removed; the EVC balance label moved to a string resource; the offline indicator uses the error color; and the app name/grammar in dashboard strings were corrected. Debug build passes.
+
+- Onboarding SIM detection is more reliable: it reloads as soon as phone access changes, offers an inline "Allow phone access" action in the Amtel SIM step, and adds a "Reload SIMs" action when no active SIM is found. Debug build passes; device verification is pending.
+
+- Account → Devices now always lists this phone first, with its model name and app version, even when it is unregistered, offline, or the server list is unavailable; other registered devices follow sorted by name.
+
+- Improved the Account page: the signed-in card shows an initials avatar, an account status pill, and a labelled email row; device rows no longer show "Offline" just because this phone is offline; a Change password action is now available without waiting for a required initial change; and the "not registered" warning waits for the device list to finish loading.
+
+- Forgot PIN on the app-lock screen no longer signs out or removes the PIN. It now asks for the operator account credentials and unlocks only after they are accepted; the sign-in action stays disabled until both fields are typed.
+
+- Transaction details now have call and small copy buttons beside the Amtel recharge number and the payment number, and the remaining bundle time sits at the bottom in bold with a colour-coded progress bar. The confirmation reference keeps its copy action. Customer details use the same call and copy actions for the Amtel, payment, and additional payment numbers.
+
 - App lock now actually appears on a cold start: the lock state waits for the stored PIN to load instead of briefly assuming the app is unlocked. The inactivity timeout is chosen with a slider in Settings, and biometric unlock accepts strong or weak biometrics (fingerprint or face) with the PIN still available.
+
+- Leaving the app no longer locks it immediately. The PIN screen appears only after the configured inactivity timeout, including time spent in the background, so switching apps briefly keeps you signed in.
 
 - Dual-phone synchronization now covers transaction history, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events in addition to customers. Every local create/status change writes a sanitized outbox event in the same Room transaction, and the receiving phone applies remote events idempotently through the latest-edit-wins rule (`updatedAt`, then entity version, then server sequence). Remote history is read-only: it never starts USSD, recharges, parses SMS, or posts notifications. Room v13 adds stable `syncId`, `syncVersion`, `updatedAt`, and tombstone columns to the five history tables.
 

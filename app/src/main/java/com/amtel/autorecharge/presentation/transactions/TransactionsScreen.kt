@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,13 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -39,12 +38,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +70,8 @@ import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CasriTextAction
+import com.amtel.autorecharge.presentation.components.CopyValueButton
+import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.components.StatusBadge
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.components.TransactionRow
@@ -83,6 +84,7 @@ import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatRemainingBundleTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -389,7 +391,6 @@ private fun TransactionDetailsSheet(
     onSendBundle: () -> Unit,
     onDismissTransaction: () -> Unit
 ) {
-    val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var now by remember(transaction.id) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(transaction.id, transaction.status) {
@@ -451,23 +452,30 @@ private fun TransactionDetailsSheet(
             }
 
             CasriCard(contentPadding = PaddingValues(CasriSpacing.Screen)) {
-                DetailLine("Amtel recharge number", transaction.rechargeNumber)
-                DetailLine("Payment number", transaction.payingNumber)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DetailLine(
+                        "Amtel recharge number",
+                        transaction.rechargeNumber,
+                        Modifier.weight(1f)
+                    )
+                    NumberActions(
+                        value = transaction.rechargeNumber,
+                        copyDescription = "Copy Amtel recharge number"
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DetailLine("Payment number", transaction.payingNumber, Modifier.weight(1f))
+                    NumberActions(
+                        value = transaction.payingNumber,
+                        copyDescription = "Copy payment number"
+                    )
+                }
                 DetailLine("Plan", transaction.plan.displayWithCode())
-                if (transaction.status == TransactionStatus.CONFIRMED) {
-                    if (transaction.plan == PlanType.TANAAD_ZONE_1 ||
-                        transaction.plan == PlanType.TANAAD_ZONE_2
-                    ) {
-                        DetailLine("Bundle expiry", "No expiry date")
-                    } else {
-                        val durationMs = bundleExpiryDurationMs(transaction.plan, bundleLabel)
-                        if (durationMs != null) {
-                            DetailLine(
-                                "Time remaining",
-                                formatRemainingBundleTime(transaction.timestamp + durationMs, now)
-                            )
-                        }
-                    }
+                if (transaction.status == TransactionStatus.CONFIRMED &&
+                    (transaction.plan == PlanType.TANAAD_ZONE_1 ||
+                        transaction.plan == PlanType.TANAAD_ZONE_2)
+                ) {
+                    DetailLine("Bundle expiry", "No expiry date")
                 }
                 DetailLine(
                     "USSD code",
@@ -482,16 +490,10 @@ private fun TransactionDetailsSheet(
                 transaction.amtelConfirmationRef?.let { confirmationRef ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DetailLine("Confirmation reference", confirmationRef, Modifier.weight(1f))
-                        IconButton(
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(confirmationRef))
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy confirmation reference"
-                            )
-                        }
+                        CopyValueButton(
+                            value = confirmationRef,
+                            description = "Copy confirmation reference"
+                        )
                     }
                 }
                 DetailLine("Recorded", formatDateTime(transaction.receivedAt))
@@ -515,6 +517,21 @@ private fun TransactionDetailsSheet(
 
                 else -> {
                     CasriSecondaryButton(text = "Close", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            if (transaction.status == TransactionStatus.CONFIRMED &&
+                transaction.plan != PlanType.TANAAD_ZONE_1 &&
+                transaction.plan != PlanType.TANAAD_ZONE_2
+            ) {
+                val durationMs = bundleExpiryDurationMs(transaction.plan, bundleLabel)
+                if (durationMs != null) {
+                    Spacer(Modifier.height(CasriSpacing.Tight))
+                    BundleTimeRemaining(
+                        expiryTimestamp = transaction.timestamp + durationMs,
+                        durationMs = durationMs,
+                        now = now
+                    )
                 }
             }
         }
@@ -577,13 +594,54 @@ private fun BundlePickerSheet(
 }
 
 @Composable
-private fun DetailLine(label: String, value: String, modifier: Modifier = Modifier) {
+private fun DetailLine(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueStyle: TextStyle = MaterialTheme.typography.bodyLarge
+) {
     Column(modifier = modifier.padding(vertical = 2.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+        Text(text = value, style = valueStyle)
+    }
+}
+
+@Composable
+private fun BundleTimeRemaining(expiryTimestamp: Long, durationMs: Long, now: Long) {
+    val remainingMs = (expiryTimestamp - now).coerceAtLeast(0L)
+    val fraction = if (durationMs > 0L) {
+        (remainingMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val progressColor = when {
+        fraction <= 0.15f -> MaterialTheme.colorScheme.error
+        fraction <= 0.35f -> CasriTheme.colors.warning
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = "Time remaining",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = formatRemainingBundleTime(expiryTimestamp, now),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp),
+            color = progressColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
     }
 }
