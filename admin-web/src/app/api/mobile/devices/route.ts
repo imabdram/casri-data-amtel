@@ -39,6 +39,6 @@ export async function POST(request: NextRequest) {
     `;
     return NextResponse.json({ deviceId: device.id }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return NextResponse.json({ error: "This operator already has two active devices. Remove an existing device to continue." }, { status: 409 });
+    return NextResponse.json({ error: "Device registration is temporarily unavailable." }, { status: 503 });
   }
 }
