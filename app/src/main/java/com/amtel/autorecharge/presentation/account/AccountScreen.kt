@@ -767,6 +767,11 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                 enabled = sync.canSync && !syncing,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (sync.blockedCount > 0) {
+                TextButton(onClick = viewModel::retryBlockedEvents, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.account_sync_retry_blocked))
+                }
+            }
             if (sync.status == CustomerSyncStatus.NEEDS_ATTENTION) {
                 when (sync.attentionKind) {
                     SyncAttentionKind.DEVICE -> {

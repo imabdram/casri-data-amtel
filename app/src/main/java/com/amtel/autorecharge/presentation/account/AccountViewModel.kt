@@ -279,6 +279,12 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch { syncRepository.syncNow() }
     }
 
+    /** Explicitly retries events quarantined after a permanent rejection. */
+    fun retryBlockedEvents() {
+        if (_state.value.syncState.status == CustomerSyncStatus.SYNCING) return
+        viewModelScope.launch { syncRepository.retryBlockedEvents() }
+    }
+
     /**
      * Loads the account's registered devices. This is server-owned data; the card keeps the
      * previous list visible while offline instead of pretending a local SIM setting is a device.

@@ -145,7 +145,7 @@ class CustomerRepositoryImpl @Inject constructor(
             .put("createdAt", customer.createdAt)
             .put("updatedAt", customer.updatedAt)
             .toString()
-        outboxDao.insertIfAbsent(
+        outboxDao.coalesceAndInsert(
             CustomerSyncOutboxEntity(
                 eventId = UUID.randomUUID().toString(),
                 entityId = customer.syncId,

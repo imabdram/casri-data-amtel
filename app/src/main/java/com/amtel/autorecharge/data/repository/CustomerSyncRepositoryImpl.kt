@@ -60,6 +60,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     private val _attention = MutableStateFlow<SyncAttention?>(null)
     private val _syncError = MutableStateFlow<String?>(null)
     private var lastSessionIdentity: String? = sessionStore.get()?.identityKey()
+    private var lastOnline: Boolean = connectivityMonitor.online.value
     private val _remoteEventsRemain = MutableStateFlow(false)
     private val syncLock = kotlinx.coroutines.sync.Mutex()
     override val state: StateFlow<CustomerSyncUiState> = _state
@@ -149,6 +150,10 @@ class CustomerSyncRepositoryImpl @Inject constructor(
             combine(connectivityMonitor.online, sessionStore.session) { online, session ->
                 online to session
             }.collect { (online, session) ->
+                // A regained connection should retry immediately instead of waiting out the
+                // backoff accumulated while offline.
+                if (online && !lastOnline) outboxDao.resetRetryBackoff()
+                lastOnline = online
                 if (!online || session == null || session.passwordChangeRequired || session.deviceId.isBlank()) return@collect
                 if (stateDao.get() == null) activateAccount(session.accountId, session.deviceId)
                 syncAutomatically()
@@ -177,9 +182,18 @@ class CustomerSyncRepositoryImpl @Inject constructor(
 
     override suspend fun syncNow(): CustomerSyncAttempt =
         withContext(Dispatchers.IO) {
-            // An explicit/manual sync is the recovery path for events quarantined earlier and
-            // for a recoverable attention state. Retrying is safe: the same error is re-detected.
+            // An explicit/manual sync skips backoff and may re-check a recoverable attention
+            // state. Quarantined events stay quarantined until the user asks to retry them.
+            outboxDao.resetRetryBackoff()
+            performSync(ignoreBackoff = true, allowAttentionRecovery = true)
+        }
+
+    override suspend fun retryBlockedEvents(): CustomerSyncAttempt =
+        withContext(Dispatchers.IO) {
+            // Explicit recovery for events quarantined by a permanent rejection. An event
+            // that is still invalid is isolated and blocked again.
             outboxDao.requeueBlocked()
+            outboxDao.resetRetryBackoff()
             performSync(ignoreBackoff = true, allowAttentionRecovery = true)
         }
 
@@ -384,7 +398,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     }
 
     companion object {
-        private const val MAX_UPLOAD_EVENTS = 100
+        private const val MAX_UPLOAD_EVENTS = 250
         private const val MAX_RETURNED_EVENTS = 500
         private const val RETRY_BASE_DELAY_MS = 30_000L
         private const val RETRY_MAX_DELAY_MS = 6 * 60 * 60 * 1000L

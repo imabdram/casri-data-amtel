@@ -126,7 +126,7 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
         entityVersion: Int,
         payload: JSONObject?
     ) {
-        customerSyncOutboxDao().insertIfAbsent(
+        customerSyncOutboxDao().coalesceAndInsert(
             CustomerSyncOutboxEntity(
                 eventId = UUID.randomUUID().toString(),
                 entityId = entityId,

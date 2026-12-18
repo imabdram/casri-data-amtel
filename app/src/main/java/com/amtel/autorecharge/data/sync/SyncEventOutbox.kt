@@ -32,7 +32,7 @@ internal object SyncEventOutbox {
         entityVersion: Int,
         payload: JSONObject?
     ) {
-        outboxDao.insertIfAbsent(
+        outboxDao.coalesceAndInsert(
             newEvent(entityType, entityId, operation, entityVersion, payload?.toString())
         )
     }

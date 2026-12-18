@@ -90,26 +90,29 @@ class HistoryOutboxSyncTest {
         assertEquals(saved.syncVersion, first.entityVersion)
 
         transactions.updateStatus(id, TransactionStatus.SENT)
+        val afterSent = outbox.getReadyForBackup().single()
         transactions.confirm(id, "REF-SYNTHETIC")
+        val afterConfirm = outbox.getReadyForBackup().single()
 
-        val versions = outbox.getReadyForBackup()
-            .filter { it.entityId == saved.syncId }
-            .map { it.entityVersion }
-        assertEquals(3, versions.size)
-        assertEquals(versions.sorted(), versions)
-        assertEquals(versions.distinct().size, versions.size)
+        // Older snapshots are coalesced; the remaining event is always the newest version.
+        assertTrue(first.entityVersion < afterSent.entityVersion)
+        assertTrue(afterSent.entityVersion < afterConfirm.entityVersion)
+        assertEquals(saved.syncId, afterConfirm.entityId)
     }
 
     @Test
-    fun unknownPaymentInsertDismissAndDeleteQueueTombstone() = runBlocking {
+    fun unknownPaymentInsertDismissAndDeleteCoalesceToTombstone() = runBlocking {
+        val outbox = database.customerSyncOutboxDao()
         val id = unknownPayments.insert(unknownPayment())
+        val afterInsert = outbox.getReadyForBackup().single()
         unknownPayments.dismiss(id)
+        val afterDismiss = outbox.getReadyForBackup().single()
         unknownPayments.delete(id)
+        val afterDelete = outbox.getReadyForBackup().single()
 
-        val events = database.customerSyncOutboxDao().getReadyForBackup()
-        assertEquals(3, events.size)
-        assertEquals(3, events.map { it.entityVersion }.distinct().size)
-        val lastPayload = JSONObject(checkNotNull(events.maxByOrNull { it.entityVersion }?.payload))
+        assertTrue(afterInsert.entityVersion < afterDismiss.entityVersion)
+        assertTrue(afterDismiss.entityVersion < afterDelete.entityVersion)
+        val lastPayload = JSONObject(checkNotNull(afterDelete.payload))
         assertEquals(true, lastPayload.getBoolean("deleted"))
         assertEquals(false, lastPayload.has("rawSms"))
     }

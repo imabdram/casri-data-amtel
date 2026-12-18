@@ -105,8 +105,15 @@ test("requires updatedAt in customer sync payloads", () => {
   assert.equal(validateSyncRequest(request(deviceA, [event()])).ok, true);
 });
 
-test("rejects upload batches larger than 100 events", () => {
-  assert.equal(validateSyncRequest(request(deviceA, Array.from({ length: 101 }, () => event()))).ok, false);
+test("rejects upload batches larger than the contract limit", () => {
+  assert.equal(
+    validateSyncRequest(request(deviceA, Array.from({ length: MAX_SYNC_UPLOAD_EVENTS + 1 }, () => event()))).ok,
+    false
+  );
+  assert.equal(
+    validateSyncRequest(request(deviceA, Array.from({ length: MAX_SYNC_UPLOAD_EVENTS }, () => event()))).ok,
+    true
+  );
 });
 
 test("accepts Amtel sale and reversal read-model events", () => {

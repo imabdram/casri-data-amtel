@@ -1,4 +1,4 @@
-export const MAX_SYNC_UPLOAD_EVENTS = 100;
+export const MAX_SYNC_UPLOAD_EVENTS = 250;
 export const MAX_SYNC_RETURN_EVENTS = 500;
 /** Defensive bound: real sanitized events are far smaller than this. */
 export const MAX_SYNC_EVENT_PAYLOAD_BYTES = 16_384;

@@ -46,10 +46,16 @@ interface CustomerSyncRepository {
     suspend fun syncNow(): CustomerSyncAttempt
 
     /**
-     * Sync from background work. Unlike [syncNow], this does not requeue events quarantined by a
-     * previous permanent rejection; a foreground/user action is the recovery path.
+     * Sync from background work. This never requeues quarantined events and never skips the
+     * persisted retry backoff.
      */
     suspend fun syncInBackground(): CustomerSyncAttempt = syncNow()
+
+    /**
+     * Explicit user recovery for events quarantined by a permanent rejection. Manual Sync
+     * alone intentionally leaves blocked events untouched.
+     */
+    suspend fun retryBlockedEvents(): CustomerSyncAttempt = syncNow()
     suspend fun pendingCount(): Int
     suspend fun accountDataOwner(): String?
     suspend fun activateAccount(accountId: String, deviceId: String)

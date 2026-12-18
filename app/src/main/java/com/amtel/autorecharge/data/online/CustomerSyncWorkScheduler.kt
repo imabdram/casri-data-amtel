@@ -6,6 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +37,9 @@ class CustomerSyncWorkScheduler @Inject constructor(
     fun enqueueSync() {
         val request = OneTimeWorkRequestBuilder<CustomerSyncWorker>()
             .setConstraints(networkConstraint)
+            // Start as soon as the system allows; fall back to normal scheduling when the
+            // expedited quota is exhausted (periodic work cannot be expedited).
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         workManager.enqueueUniqueWork(ONE_TIME_WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }

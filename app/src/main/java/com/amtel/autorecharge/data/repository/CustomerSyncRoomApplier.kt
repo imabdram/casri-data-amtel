@@ -426,7 +426,7 @@ internal class CustomerSyncRoomApplier(
             .put("isEnabled", customer.isEnabled)
             .put("createdAt", customer.createdAt)
             .put("updatedAt", customer.updatedAt)
-        outboxDao.insertIfAbsent(
+        outboxDao.coalesceAndInsert(
             CustomerSyncOutboxEntity(
                 eventId = UUID.randomUUID().toString(),
                 entityId = customer.syncId,

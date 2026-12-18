@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +60,7 @@ class CustomerRepositorySyncTest {
     }
 
     @Test
-    fun updateAndDeleteQueueVersionedUpsertAndTombstone() = runBlocking {
+    fun updateAndDeleteCoalesceToNewestVersionedTombstone() = runBlocking {
         val id = repository.save(
             CustomerEntity(
                 name = "Before",
@@ -68,17 +69,21 @@ class CustomerRepositorySyncTest {
                 plan = PlanType.BULAAL
             )
         )
+        val afterSave = database.customerSyncOutboxDao().getReadyForBackup().single()
         val before = checkNotNull(database.customerDao().getById(id))
         repository.update(before.copy(name = "After"))
+        val afterUpdate = database.customerSyncOutboxDao().getReadyForBackup().single()
         val updated = checkNotNull(database.customerDao().getById(id))
         repository.delete(updated)
 
         val deleted = checkNotNull(database.customerDao().getByIdIncludingDeleted(id))
-        val events = database.customerSyncOutboxDao().getReadyForBackup()
-        val ordered = events.sortedBy { it.entityVersion }
-        assertEquals(3, ordered.size)
-        assertEquals(listOf("upsert", "upsert", "delete"), ordered.map { it.operation })
-        assertEquals(3, deleted.entityVersion)
+        val afterDelete = database.customerSyncOutboxDao().getReadyForBackup().single()
+        assertEquals("upsert", afterSave.operation)
+        assertEquals("upsert", afterUpdate.operation)
+        assertEquals("delete", afterDelete.operation)
+        assertTrue(afterSave.entityVersion < afterUpdate.entityVersion)
+        assertTrue(afterUpdate.entityVersion < afterDelete.entityVersion)
+        assertEquals(afterDelete.entityVersion, deleted.entityVersion)
         assertNotNull(deleted.deletedAt)
         assertEquals(0, repository.getAll().first().size)
     }
@@ -107,5 +112,41 @@ class CustomerRepositorySyncTest {
         outbox.scheduleRetry(listOf(afterPartialSuccess.eventId), nextAttemptAt = 500)
         assertEquals(0, outbox.getReady(now = 499, limit = 100).size)
         assertEquals(afterPartialSuccess.eventId, outbox.getReady(now = 500, limit = 100).single().eventId)
+
+        // A manual retry or regained connection must not wait for the backoff window.
+        outbox.resetRetryBackoff()
+        assertEquals(afterPartialSuccess.eventId, outbox.getReady(now = 0, limit = 100).single().eventId)
+    }
+
+    @Test
+    fun newerSnapshotCoalescesOlderPendingButNeverBlockedEvents() = runBlocking {
+        val outbox = database.customerSyncOutboxDao()
+        val pending = CustomerSyncOutboxEntity(
+            eventId = "pending-1",
+            entityId = "entity-1",
+            operation = "upsert",
+            entityVersion = 1,
+            payload = "{}",
+            createdAt = 1
+        )
+        val blocked = CustomerSyncOutboxEntity(
+            eventId = "blocked-1",
+            entityId = "entity-2",
+            operation = "upsert",
+            entityVersion = 1,
+            payload = "{}",
+            status = CustomerSyncOutboxEntity.BLOCKED,
+            createdAt = 2
+        )
+        outbox.insertIfAbsent(pending)
+        outbox.insertIfAbsent(blocked)
+
+        outbox.coalesceAndInsert(pending.copy(eventId = "pending-2", entityVersion = 2, createdAt = 3))
+        outbox.coalesceAndInsert(blocked.copy(eventId = "blocked-2", entityVersion = 2, createdAt = 4))
+
+        assertEquals(
+            setOf("pending-2", "blocked-1", "blocked-2"),
+            outbox.getReadyForBackup().map { it.eventId }.toSet()
+        )
     }
 }

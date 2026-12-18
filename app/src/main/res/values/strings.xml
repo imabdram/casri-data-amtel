@@ -175,6 +175,7 @@
         <item quantity="other">%1$d saved changes are still waiting to upload. They stay on this phone and sync after you sign in again; uninstalling the app now would permanently lose them.</item>
     </plurals>
     <string name="account_sign_in_again">Sign in again</string>
+    <string name="account_sync_retry_blocked">Retry blocked changes</string>
     <string name="account_sync_status_offline">Offline</string>
     <string name="account_sync_status_pending">Pending</string>
     <string name="account_sync_status_syncing">Syncing</string>

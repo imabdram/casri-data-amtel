@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
+import com.amtel.autorecharge.data.sync.OutboxCoalescingPolicy
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -39,6 +41,31 @@ interface CustomerSyncOutboxDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(event: CustomerSyncOutboxEntity): Long
 
+    @Query("SELECT * FROM customer_sync_outbox WHERE entityId = :entityId")
+    suspend fun getForEntity(entityId: String): List<CustomerSyncOutboxEntity>
+
+    @Query("DELETE FROM customer_sync_outbox WHERE eventId IN (:eventIds)")
+    suspend fun deleteByIds(eventIds: List<String>)
+
+    /**
+     * Stores the newest snapshot for an entity and removes older pending/retrying snapshots
+     * that it fully supersedes. Blocked events are kept for explicit recovery.
+     */
+    @Transaction
+    suspend fun coalesceAndInsert(event: CustomerSyncOutboxEntity): Long {
+        val superseded = getForEntity(event.entityId)
+            .filter {
+                OutboxCoalescingPolicy.canSupersede(
+                    existingVersion = it.entityVersion,
+                    existingStatus = it.status,
+                    incomingVersion = event.entityVersion
+                )
+            }
+            .map { it.eventId }
+        if (superseded.isNotEmpty()) deleteByIds(superseded)
+        return insertIfAbsent(event)
+    }
+
     @Query("DELETE FROM customer_sync_outbox WHERE eventId IN (:eventIds)")
     suspend fun deleteAcknowledged(eventIds: List<String>)
 
@@ -56,6 +83,10 @@ interface CustomerSyncOutboxDao {
 
     @Query("UPDATE customer_sync_outbox SET status = 'PENDING', attempts = 0, nextAttemptAt = 0 WHERE status = 'BLOCKED'")
     suspend fun requeueBlocked()
+
+    /** A manual retry or regained connection should not wait for the exponential backoff. */
+    @Query("UPDATE customer_sync_outbox SET status = 'PENDING', attempts = 0, nextAttemptAt = 0 WHERE status = 'RETRY'")
+    suspend fun resetRetryBackoff()
 
     @Query("SELECT COUNT(*) FROM customer_sync_outbox WHERE status = 'BLOCKED'")
     fun observeBlockedCount(): Flow<Int>
