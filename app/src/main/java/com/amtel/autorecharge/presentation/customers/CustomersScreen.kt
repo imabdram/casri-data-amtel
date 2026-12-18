@@ -122,9 +122,9 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Add Customer") }
+                    text = { Text("Add customer") }
                 )
             }
         }

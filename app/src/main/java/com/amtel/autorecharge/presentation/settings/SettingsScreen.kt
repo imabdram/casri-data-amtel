@@ -1215,35 +1215,13 @@ private fun AppInfoSection(
 }
 
 @Composable
-private fun SectionIcon(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(CasriSizes.IconSmall)
-        )
-    }
-}
-
-@Composable
 private fun ValueBadge(text: String) {
-    Surface(
-        shape = RoundedCornerShape(CasriSizes.PillCorner),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    )
 }
 
 @Composable

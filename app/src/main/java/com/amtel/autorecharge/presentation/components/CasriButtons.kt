@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSizes
 
-private val ButtonShape = RoundedCornerShape(16.dp)
+private val ButtonShape = RoundedCornerShape(10.dp)
 
 @Composable
 fun CasriPrimaryButton(
@@ -72,11 +72,11 @@ fun CasriSecondaryButton(
         modifier = modifier.heightIn(min = CasriSizes.ButtonHeight),
         border = BorderStroke(
             1.dp,
-            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            else MaterialTheme.colorScheme.outline
+            if (enabled) MaterialTheme.colorScheme.outline
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )
     ) {

@@ -4,12 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.domain.model.TransactionStatus
-import com.amtel.autorecharge.presentation.theme.CasriSizes
 import com.amtel.autorecharge.presentation.theme.CasriTheme
 
 enum class StatusTone { SUCCESS, WARNING, ERROR, NEUTRAL }
@@ -58,27 +54,21 @@ fun StatusBadge(
     modifier: Modifier = Modifier
 ) {
     val visual = status.visual()
-    val (container, content) = statusColors(visual.tone)
-    Surface(
+    val (_, content) = statusColors(visual.tone)
+    Row(
         modifier = modifier,
-        shape = RoundedCornerShape(CasriSizes.PillCorner),
-        color = container
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .background(content, CircleShape)
-            )
-            Text(
-                text = visual.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = content
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(content, CircleShape)
+        )
+        Text(
+            text = visual.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

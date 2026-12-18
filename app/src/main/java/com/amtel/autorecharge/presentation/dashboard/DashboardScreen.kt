@@ -19,11 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -143,21 +139,16 @@ fun DashboardScreen(
                     MetricCard(
                         title = stringResource(R.string.dashboard_today),
                         value = state.todayRecharges.toString(),
-                        icon = Icons.Default.CheckCircle,
-                        tone = MetricTone.SUCCESS,
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
                         title = stringResource(R.string.dashboard_pending),
                         value = state.pendingCount.toString(),
-                        icon = Icons.Default.Schedule,
-                        tone = MetricTone.WARNING,
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
                         title = stringResource(R.string.dashboard_failed),
                         value = state.failedCount.toString(),
-                        icon = Icons.Default.Warning,
                         tone = MetricTone.ERROR,
                         modifier = Modifier.weight(1f)
                     )
@@ -400,18 +391,12 @@ private fun RecentActivityCard(
     }
     CasriCard(onClick = onOpenTransactions) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(CasriTheme.colors.successContainer, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = CasriTheme.colors.success
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = CasriTheme.colors.success,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(CasriSpacing.Compact))
             Column(modifier = Modifier.weight(1f)) {
                 Text(last.customerName, style = MaterialTheme.typography.titleSmall)

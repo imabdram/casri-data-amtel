@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,22 +51,25 @@ fun CasriStatusPill(
     modifier: Modifier = Modifier
 ) {
     val semantic = CasriTheme.colors
-    val (container: Color, content: Color) = when (readiness) {
-        CasriReadiness.ALLOWED -> semantic.successContainer to semantic.success
-        CasriReadiness.NOT_ALLOWED -> MaterialTheme.colorScheme.errorContainer to
-            MaterialTheme.colorScheme.onErrorContainer
-        CasriReadiness.NEEDS_ATTENTION -> semantic.warningContainer to semantic.warning
+    val content = when (readiness) {
+        CasriReadiness.ALLOWED -> semantic.success
+        CasriReadiness.NOT_ALLOWED -> MaterialTheme.colorScheme.error
+        CasriReadiness.NEEDS_ATTENTION -> semantic.warning
     }
-    Surface(
+    Row(
         modifier = modifier,
-        shape = RoundedCornerShape(CasriSizes.PillCorner),
-        color = container
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(content, CircleShape)
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = content,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -97,19 +99,12 @@ fun SettingsSection(
                 .padding(horizontal = CasriSpacing.Screen, vertical = CasriSpacing.Compact),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(CasriSizes.IconSmall)
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(CasriSizes.IconSmall)
+            )
             Spacer(Modifier.width(CasriSpacing.Compact))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium)

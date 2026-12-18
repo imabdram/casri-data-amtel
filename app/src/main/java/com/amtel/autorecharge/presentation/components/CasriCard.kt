@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +37,8 @@ fun CasriCard(
             shape = shape,
             color = containerColor,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }
@@ -46,7 +48,8 @@ fun CasriCard(
             shape = shape,
             color = containerColor,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }

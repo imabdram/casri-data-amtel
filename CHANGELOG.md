@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Unslop polish pass on the Android UI: moved the app chrome from red/pink-tinted surfaces to a warm neutral paper-and-ink ramp with red kept as the single accent; removed colored icon bubbles and filled status pills; switched the bottom navigation to outlined icons at one size; tightened card/button/field radii and button height; added tabular figures to money and count styles; softened card shadows to hairlines; and replaced developer-facing URL/build strings with plain user copy. `assembleDebug` passes; device visual verification is pending.
+
 - Faster sync: pending outbox snapshots for the same entity are coalesced to the newest version (quarantined `BLOCKED` events are kept), the upload batch limit is now 250 events, a manual retry or regained connection clears retry backoff, ordinary manual Sync no longer re-queues blocked events (a separate Retry blocked changes action does), and one-time sync work is expedited when Android's quota allows. Added a pure coalescing-policy test and extended the compiled outbox instrumentation test. Unit/contract tests, `assembleDebug`, and `assembleDebugAndroidTest` pass; no device verification was performed.
 
 - Hardened transaction/unknown-payment history durability. The server now rejects oversized event payloads, invalid timestamps, and unknown plan values, and a new contract test proves a fresh device can restore a multi-page history (>500 events) without skipping any event. The phone's pull loop uses an explicit cursor-progress policy so a non-advancing server response cannot loop forever. Sign-out and account-switch confirmations now name all saved changes (not only customers) and state that uninstalling or switching before upload permanently loses data that exists only on the phone. Added compiled instrumentation tests for atomic history outbox writes, monotonic versions, tombstones, duplicate inserts, and raw-SMS cleanup preserving structured history. Server events have no retention job and are documented as kept indefinitely until an approved policy exists. Unit/contract tests and `assembleDebug` pass; no device fresh-install or two-device verification was performed, and nothing was deployed.
@@ -264,4 +266,3 @@
 - App lock now re-engages after a configurable period without interaction while the app stays open (2 minutes by default), in addition to locking when the app goes to the background. The timeout is adjusted in Settings → App lock.
 
 - The app-lock PIN screen now draws a full themed surface with safe-area insets instead of the bare activity window, so it is readable and consistent in light and dark themes.
-

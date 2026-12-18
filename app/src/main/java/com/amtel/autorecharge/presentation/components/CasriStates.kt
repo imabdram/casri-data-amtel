@@ -59,8 +59,8 @@ fun CasriEmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(34.dp)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp)
             )
         }
         Spacer(Modifier.size(CasriSpacing.Screen))
@@ -123,14 +123,14 @@ fun CasriErrorState(
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(30.dp)
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(32.dp)
             )
         }
         Spacer(Modifier.size(CasriSpacing.Screen))

@@ -1,27 +1,16 @@
 package com.amtel.autorecharge.presentation.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
-import com.amtel.autorecharge.presentation.theme.CasriTheme
 
 enum class MetricTone { NEUTRAL, SUCCESS, WARNING, ERROR }
 
@@ -29,55 +18,33 @@ enum class MetricTone { NEUTRAL, SUCCESS, WARNING, ERROR }
 fun MetricCard(
     title: String,
     value: String,
-    icon: ImageVector,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
     tone: MetricTone = MetricTone.NEUTRAL
 ) {
     val colors = MaterialTheme.colorScheme
-    val semantic = CasriTheme.colors
-    val (iconContainer, iconTint) = when (tone) {
-        MetricTone.NEUTRAL -> colors.secondaryContainer to colors.onSecondaryContainer
-        MetricTone.SUCCESS -> semantic.successContainer to semantic.success
-        MetricTone.WARNING -> semantic.warningContainer to semantic.warning
-        MetricTone.ERROR -> colors.errorContainer to colors.onErrorContainer
-    }
+    val valueColor = if (tone == MetricTone.ERROR) colors.error else colors.onSurface
 
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = colors.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 1.dp
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.45f))
     ) {
-        Column(modifier = Modifier.padding(CasriSpacing.Compact)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(iconContainer, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(Modifier.width(CasriSpacing.Tight))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        Column(modifier = Modifier.padding(CasriSpacing.Screen)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
-                color = colors.onSurface,
+                color = valueColor,
                 modifier = Modifier.padding(top = CasriSpacing.Tight),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

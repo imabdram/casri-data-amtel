@@ -22,10 +22,10 @@
 
     <!-- Dashboard -->
     <string name="dashboard_title">casri data amtel</string>
-    <string name="dashboard_subtitle">Automatic Recharge Controller</string>
+    <string name="dashboard_subtitle">Automatic recharge</string>
     <string name="dashboard_sales_today">Sales today %1$s</string>
     <string name="dashboard_retry_message">Retry, approve or dismiss them from Transactions.</string>
-    <string name="dashboard_today_title">Today at a glance</string>
+    <string name="dashboard_today_title">Today</string>
     <string name="dashboard_today_subtitle">Confirmed recharge activity · %1$s today</string>
     <string name="dashboard_today">Today</string>
     <string name="dashboard_pending">Pending</string>
@@ -99,7 +99,7 @@
     <string name="settings_online_signed_in_as">Signed in as %1$s</string>
     <string name="settings_online_optional">Online access is optional. Local recharge works offline.</string>
     <string name="settings_online_manage">Manage account</string>
-    <string name="settings_online_unavailable">Customer sync is unavailable in this app build. Configure a publicly reachable ONLINE_API_BASE_URL and rebuild.</string>
+    <string name="settings_online_unavailable">Customer sync is not set up for this build.</string>
     <string name="settings_operator_fallback">operator</string>
 
     <!-- Account -->
@@ -113,7 +113,7 @@
     <string name="account_password">Password</string>
     <string name="account_signing_in">Signing in…</string>
     <string name="account_offline_sign_in">You are offline. Sign-in needs internet, but local recharge keeps working.</string>
-    <string name="account_online_unavailable">Online service URL is not configured in this app build. Offline app functions are unaffected.</string>
+    <string name="account_online_unavailable">Online sync is not set up for this build. Offline app functions are unaffected.</string>
     <string name="account_set_password_title">Set your password</string>
     <string name="account_set_password_explainer">Your account uses an initial password. Choose a new one before syncing customers.</string>
     <string name="account_current_password">Current or initial password</string>
