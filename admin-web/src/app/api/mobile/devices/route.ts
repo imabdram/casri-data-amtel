@@ -23,7 +23,7 @@ type DeviceRow = {
 export async function GET(request: NextRequest) {
   const operator = await requireOperator(request);
   if (!operator || operator.status !== "active") {
-    return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+    return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   }
   const sql = requireDatabase();
   const devices = await sql<DeviceRow[]>`
@@ -45,12 +45,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401 });
+  if (!operator || operator.status !== "active") return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   const body = await request.json().catch(() => null);
   const installationId = typeof body?.installationId === "string" ? body.installationId : "";
   const displayName = typeof body?.displayName === "string" ? body.displayName.trim().slice(0, 100) : "Android device";
   const appVersion = typeof body?.appVersion === "string" ? body.appVersion.slice(0, 40) : "unknown";
-  if (!/^[0-9a-f-]{36}$/i.test(installationId)) return NextResponse.json({ error: "Invalid device identifier." }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(installationId)) return NextResponse.json({ code: "invalid_request", error: "Invalid device identifier." }, { status: 400, headers: noStore });
   const sql = requireDatabase();
   try {
     const [device] = await sql<{ id: string }[]>`
@@ -77,19 +77,19 @@ export async function POST(request: NextRequest) {
     `;
     return NextResponse.json({ deviceId: device.id }, { headers: noStore });
   } catch {
-    return NextResponse.json({ error: "Device registration is temporarily unavailable." }, { status: 503, headers: noStore });
+    return NextResponse.json({ code: "device_registration_unavailable", error: "Device registration is temporarily unavailable." }, { status: 503, headers: noStore });
   }
 }
 
 export async function DELETE(request: NextRequest) {
   const operator = await requireOperator(request);
   if (!operator || operator.status !== "active") {
-    return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+    return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   }
   const validation = validateDeviceRemovalRequest(await request.json().catch(() => null));
   if (!validation.ok || !validation.data) {
     return NextResponse.json(
-      { error: validation.error ?? "Invalid device removal request." },
+      { code: "invalid_request", error: validation.error ?? "Invalid device removal request." },
       { status: 400, headers: noStore }
     );
   }
@@ -126,7 +126,7 @@ export async function DELETE(request: NextRequest) {
       limit 1
     `;
     if (!existing) {
-      return NextResponse.json({ error: "Device not found for this account." }, { status: 404, headers: noStore });
+      return NextResponse.json({ code: "device_not_found", error: "Device not found for this account." }, { status: 404, headers: noStore });
     }
   }
   return NextResponse.json({ revoked: true }, { headers: noStore });

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.People
@@ -43,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
@@ -69,7 +66,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
-    onOpenUnknownPayments: () -> Unit,
     onOpenCustomers: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -177,18 +173,6 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                QuickActionCard(
-                    title = stringResource(R.string.dashboard_unknown_payments),
-                    subtitle = if (state.unknownPaymentsCount > 0) {
-                        stringResource(R.string.dashboard_unknown_waiting, state.unknownPaymentsCount)
-                    } else {
-                        stringResource(R.string.dashboard_unknown_subtitle)
-                    },
-                    icon = Icons.Default.Warning,
-                    badge = state.unknownPaymentsCount.takeIf { it > 0 },
-                    onClick = onOpenUnknownPayments
-                )
 
                 SectionHeader(
                     title = stringResource(R.string.dashboard_recent_activity),
@@ -391,76 +375,6 @@ private fun AutomationCard(
                 CasriTextAction(text = stringResource(R.string.dashboard_check_settings), onClick = onOpenSettings)
             }
         }
-    }
-}
-
-@Composable
-private fun QuickActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    badge: Int? = null
-) {
-    CasriCard(
-        modifier = modifier,
-        onClick = onClick,
-        contentPadding = PaddingValues(CasriSpacing.Compact)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            Spacer(Modifier.width(CasriSpacing.Tight))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
-            }
-            if (badge != null) {
-                SurfaceBadge(count = badge)
-            } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SurfaceBadge(count: Int) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onErrorContainer
-        )
     }
 }
 

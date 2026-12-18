@@ -6,6 +6,8 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.amtel.autorecharge.data.local.AmtelSimReadiness
+import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
@@ -52,7 +54,8 @@ class TransactionsViewModel @Inject constructor(
     private val executeRecharge: ExecuteRechargeUseCase,
     private val ussdQueueManager: UssdQueueManager,
     private val customerSyncRepository: CustomerSyncRepository,
-    private val onlineAuthRepository: OnlineAuthRepository
+    private val onlineAuthRepository: OnlineAuthRepository,
+    private val settings: SettingsDataStore
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TransactionsState())
@@ -87,6 +90,14 @@ class TransactionsViewModel @Inject constructor(
         .cachedIn(viewModelScope)
 
     init {
+        combine(settings.amtelSubscriptionId, settings.amtelSimNotOnDevice) { id, notOnDevice ->
+            AmtelSimReadiness.isReady(id, notOnDevice)
+        }
+            .onEach { ready ->
+                _state.value = _state.value.copy(amtelSimReady = ready)
+            }
+            .launchIn(viewModelScope)
+
         bundleRepository.getAll()
             .onEach { bundles ->
                 _state.value = _state.value.copy(bundles = bundles.filter { it.isEnabled })
@@ -344,7 +355,8 @@ class TransactionsViewModel @Inject constructor(
         val remoteRechargeLoading: Boolean = false,
         val remoteRechargeRequestId: String? = null,
         val remoteRechargeStatus: String? = null,
-        val remoteRechargeMessage: String? = null
+        val remoteRechargeMessage: String? = null,
+        val amtelSimReady: Boolean = true
     )
 
     enum class TransactionFilter(val label: String) {

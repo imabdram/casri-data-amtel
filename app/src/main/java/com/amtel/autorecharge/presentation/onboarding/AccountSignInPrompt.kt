@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.amtel.autorecharge.R
 
-/** Decides whether the one-time optional sign-in prompt may be shown. Never forces sign-in. */
+/** Decides whether the optional sign-in prompt may be shown after onboarding. Never forces sign-in. */
 object AccountPromptEligibility {
     fun shouldOffer(
         apiConfigured: Boolean,
@@ -17,7 +17,7 @@ object AccountPromptEligibility {
     ): Boolean = apiConfigured && !signedIn && !passwordChangeRequired && !promptSeen
 }
 
-/** One-time optional sign-in prompt shown at the end of first-run onboarding. */
+/** One-time optional sign-in prompt shown after first-run onboarding for installs that are still signed out. */
 @Composable
 fun AccountSignInPromptDialog(
     onSignIn: () -> Unit,

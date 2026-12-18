@@ -168,7 +168,8 @@ class CustomerSyncRoomApplierTest {
         version: Int,
         plan: String = PlanType.BULAAL.name,
         name: String = "Remote name",
-        updatedAt: Long = 1
+        updatedAt: Long = 1,
+        deviceId: String? = null
     ) = PulledCustomerEvent(
         sequence = version.toLong(),
         eventId = UUID.randomUUID().toString(),
@@ -177,6 +178,7 @@ class CustomerSyncRoomApplierTest {
         operation = "upsert",
         entityVersion = version,
         updatedAt = updatedAt,
+        deviceId = deviceId,
         payload = JSONObject()
             .put("name", name)
             .put("payingNumber", "252710000001")
@@ -333,21 +335,175 @@ class CustomerSyncRoomApplierTest {
         assertEquals(null, database.ignoredNumberDao().getByNumber("710000009"))
     }
 
+    @Test
+    fun acknowledgedEchoDoesNotClearDeviceLocalTransactionFields() = runBlocking {
+        val local = com.amtel.autorecharge.data.local.entity.TransactionEntity(
+            uniqueKey = "SAHAL-ECHO-1",
+            provider = "SAHAL",
+            customerId = 42,
+            customerName = "Amina",
+            payingNumber = "252710000001",
+            rechargeNumber = "252710000002",
+            amount = 2.5,
+            plan = PlanType.BULAAL,
+            ussdCode = "*918*252710000002*2*5*PIN#",
+            status = com.amtel.autorecharge.domain.model.TransactionStatus.QUEUED,
+            rawSms = "private local sms",
+            timestamp = 5,
+            receivedAt = 5,
+            fingerprint = "fp-echo",
+            updatedAt = 5
+        )
+        val localId = database.transactionDao().insert(local)
+        val saved = checkNotNull(database.transactionDao().getById(localId))
+        val eventId = UUID.randomUUID().toString()
+        database.customerSyncOutboxDao().insertIfAbsent(
+            CustomerSyncOutboxEntity(
+                eventId = eventId,
+                entityId = saved.syncId,
+                entityType = "transaction",
+                operation = "upsert",
+                entityVersion = saved.syncVersion,
+                payload = "{}",
+                createdAt = 1
+            )
+        )
+
+        applier.applyResponse(
+            acknowledgedEventIds = listOf(eventId),
+            events = listOf(
+                historyEvent(
+                    entityType = "transaction",
+                    entityId = saved.syncId,
+                    eventId = eventId,
+                    version = saved.syncVersion,
+                    sequence = 1,
+                    updatedAt = saved.updatedAt,
+                    payload = JSONObject()
+                        .put("uniqueKey", saved.uniqueKey)
+                        .put("provider", saved.provider)
+                        .put("amount", saved.amount)
+                        .put("plan", saved.plan.name)
+                        .put("status", saved.status.name)
+                        .put("timestamp", saved.timestamp)
+                        .put("fingerprint", saved.fingerprint)
+                        .put("updatedAt", saved.updatedAt)
+                )
+            ),
+            cursor = 1
+        )
+
+        val current = checkNotNull(database.transactionDao().getBySyncId(saved.syncId))
+        assertEquals(42L, current.customerId ?: -1L)
+        assertEquals(saved.ussdCode, current.ussdCode)
+        assertEquals("private local sms", current.rawSms)
+        assertEquals(0, database.customerSyncOutboxDao().count())
+    }
+
+    @Test
+    fun remoteUnknownPaymentTombstoneHidesItWithoutHardDelete() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "unknown_payment", entityId, version = 1, sequence = 1, updatedAt = 10,
+                    payload = JSONObject()
+                        .put("uniqueKey", "U-TOMBSTONE").put("provider", "MYCASH").put("amount", 1.0)
+                        .put("isDismissed", false).put("timestamp", 10).put("fingerprint", "fp-u-2")
+                        .put("updatedAt", 10).put("deleted", false)
+                )
+            ),
+            cursor = 1
+        )
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "unknown_payment", entityId, version = 2, sequence = 2, updatedAt = 20,
+                    payload = JSONObject()
+                        .put("uniqueKey", "U-TOMBSTONE").put("provider", "MYCASH").put("amount", 1.0)
+                        .put("isDismissed", true).put("timestamp", 10).put("fingerprint", "fp-u-2")
+                        .put("updatedAt", 20).put("deleted", true)
+                )
+            ),
+            cursor = 2
+        )
+
+        val current = checkNotNull(database.unknownPaymentDao().getBySyncId(entityId))
+        assertEquals(20L, current.deletedAt ?: -1L)
+        assertEquals(true, current.isDismissed)
+        assertEquals(0, database.unknownPaymentDao().getActive().first().size)
+    }
+
+    @Test
+    fun ownDeviceEventIsSkippedEvenAfterItsOutboxRowIsGone() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+
+        applier.applyResponse(
+            acknowledgedEventIds = emptyList(),
+            events = listOf(event(entityId, version = 1, deviceId = "synthetic-device")),
+            cursor = 1,
+            localDeviceId = "synthetic-device"
+        )
+
+        assertEquals(null, database.customerDao().getBySyncId(entityId))
+        assertEquals(1, database.customerSyncStateDao().get()?.cursor)
+    }
+
+    @Test
+    fun remoteQueuedTransactionIsHistoryAndNotLocalUssdWork() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+
+        applier.applyResponse(
+            acknowledgedEventIds = emptyList(),
+            events = listOf(
+                historyEvent(
+                    entityType = "transaction",
+                    entityId = entityId,
+                    version = 1,
+                    sequence = 1,
+                    updatedAt = 10,
+                    deviceId = "other-device",
+                    payload = JSONObject()
+                        .put("uniqueKey", "SAHAL-REMOTE-QUEUED")
+                        .put("provider", "SAHAL")
+                        .put("amount", 2.5)
+                        .put("plan", "BULAAL")
+                        .put("status", "QUEUED")
+                        .put("timestamp", 10)
+                        .put("fingerprint", "fp-remote-queued")
+                        .put("updatedAt", 10)
+                )
+            ),
+            cursor = 1,
+            localDeviceId = "synthetic-device"
+        )
+
+        val saved = checkNotNull(database.transactionDao().getBySyncId(entityId))
+        assertEquals("QUEUED", saved.status.name)
+        assertEquals(true, saved.remoteApplied)
+        assertEquals(0, database.transactionDao().getQueued().size)
+    }
+
     private fun historyEvent(
         entityType: String,
         entityId: String,
         version: Int,
         sequence: Long,
         updatedAt: Long,
-        payload: JSONObject
+        payload: JSONObject,
+        eventId: String = UUID.randomUUID().toString(),
+        deviceId: String? = null
     ) = PulledCustomerEvent(
         sequence = sequence,
-        eventId = UUID.randomUUID().toString(),
+        eventId = eventId,
         entityId = entityId,
         entityType = entityType,
         operation = "upsert",
         entityVersion = version,
         updatedAt = updatedAt,
-        payload = payload
+        payload = payload,
+        deviceId = deviceId
     )
 }

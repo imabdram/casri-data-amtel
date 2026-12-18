@@ -2,6 +2,7 @@ package com.amtel.autorecharge.domain.sync
 
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.SyncAttentionKind
 
 /**
  * Pure decisions shared by the sync repository and the UI so foreground refreshes stay
@@ -26,4 +27,17 @@ object CustomerSyncRefreshPolicy {
 object CustomerSyncTriggerPolicy {
     fun shouldTriggerUpload(pending: Int, online: Boolean, sessionEligible: Boolean): Boolean =
         pending > 0 && online && sessionEligible
+}
+
+/**
+ * A needs-attention state must not last for the life of the process. A manual retry may
+ * re-check any reason except missing build configuration, and a changed session/device
+ * identity invalidates the old reason automatically.
+ */
+object SyncAttentionRecoveryPolicy {
+    fun canRetry(kind: SyncAttentionKind?, allowRetry: Boolean): Boolean =
+        kind != null && allowRetry && kind != SyncAttentionKind.CONFIGURATION
+
+    fun clearsOnSessionChange(kind: SyncAttentionKind?): Boolean =
+        kind != null && kind != SyncAttentionKind.CONFIGURATION
 }

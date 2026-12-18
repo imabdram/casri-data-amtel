@@ -162,22 +162,52 @@ export async function requireAdmin(request: NextRequest, allowPasswordChange = f
   return admin && (!admin.passwordChangeRequired || allowPasswordChange) ? admin : null;
 }
 
-export async function requireOperator(request: NextRequest, allowPasswordChange = false): Promise<OperatorPrincipal | null> {
+export type OperatorAccessFailure =
+  | "authentication_required"
+  | "account_access_denied"
+  | "account_suspended"
+  | "account_inactive"
+  | "password_change_required";
+
+export type OperatorAccess =
+  | { ok: true; operator: OperatorPrincipal }
+  | { ok: false; reason: OperatorAccessFailure };
+
+/**
+ * Distinguishes an expired/missing session from a suspended account, an account the
+ * operator no longer belongs to, and a forced password change. Mobile clients use the
+ * reason to decide whether re-signing in can actually recover sync.
+ */
+export async function resolveOperatorAccess(
+  request: NextRequest,
+  allowPasswordChange = false,
+): Promise<OperatorAccess> {
   const authorization = request.headers.get("authorization") ?? "";
   const encoded = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const user = await getAuthUserFromCookies(decodeAuthCookies(encoded), request.nextUrl.origin);
-  if (!user) return null;
+  if (!user) return { ok: false, reason: "authentication_required" };
   const sql = requireDatabase();
   const [operator] = await sql<OperatorPrincipal[]>`
     select auth_user_id as id, email::text, username::text, account_id as "accountId", status,
       password_change_required as "passwordChangeRequired"
     from app.account_members
-    where auth_user_id = ${user.id} and status <> 'suspended'
+    where auth_user_id = ${user.id}
     limit 1
   `;
-  if (!operator) return null;
-  if (!operatorAccessAllowed(operator, { allowPasswordChange })) return null;
-  return operator;
+  if (!operator) return { ok: false, reason: "account_access_denied" };
+  if (operator.status === "suspended") return { ok: false, reason: "account_suspended" };
+  if (operator.status !== "active" && operator.status !== "invited") {
+    return { ok: false, reason: "account_inactive" };
+  }
+  if (!operatorAccessAllowed(operator, { allowPasswordChange })) {
+    return { ok: false, reason: "password_change_required" };
+  }
+  return { ok: true, operator };
+}
+
+export async function requireOperator(request: NextRequest, allowPasswordChange = false): Promise<OperatorPrincipal | null> {
+  const access = await resolveOperatorAccess(request, allowPasswordChange);
+  return access.ok ? access.operator : null;
 }
 
 export function isSameOriginRequest(request: NextRequest) {

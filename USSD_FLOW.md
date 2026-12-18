@@ -43,6 +43,14 @@ Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled
 7. If no `913` confirmation SMS arrives within 60 seconds, the transaction is marked `FAILED` with "Confirmation timeout".
 8. A normal `913` SMS updates `latestEvcBalance`, records a unique sale event, and marks the most recent matching `SENT`/`SENDING` transaction `CONFIRMED`. If none matches, a recent failed transaction can still be reconciled; otherwise the confirmation is stored as an external recharge. A reversal is recorded as a negative sales event, does not update EVC balance, and does not confirm a transaction.
 
+## Locked screen and background operation
+
+- Android may delay background work to save battery, and manufacturer power management can be stricter than stock Android. Exempting the app from battery optimization helps the foreground service and boot restart run, but it is **not a guarantee** that every recharge is processed while the phone is locked.
+- The app never disables battery optimization itself. Onboarding and **Settings → Permissions & background → Background operation** show the current exemption status and open Android's own battery screen. If that screen cannot be opened, both show manual instructions (Android Settings → Apps → casri data amtel → Battery → Unrestricted).
+- Silent USSD (a PIN is configured) may work while the phone is locked. Interactive USSD prompts (no PIN configured, or a carrier prompt) can require unlocking and user input, so they cannot be completed on a locked screen by the app.
+- A recharge is not successful until the app receives the expected confirmation SMS. `SENT` only means the USSD request was submitted; the 60-second confirmation timeout still applies.
+- The app does not bypass the lock screen, keep the display awake, or weaken device security for this. Exemption status is only one input to automation readiness; it never makes automation "ready" by itself.
+
 ## Safety and device edge cases
 
 - `SmsBroadcastReceiver` joins every PDU from a multipart SMS before parsing; this is required for long SAHAL messages.

@@ -9,7 +9,6 @@ import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
-import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.model.WalletBalance
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
@@ -35,7 +34,6 @@ class DashboardViewModel @Inject constructor(
     private val application: Application,
     private val transactionRepository: TransactionRepository,
     private val amtelSalesEventRepository: AmtelSalesEventRepository,
-    private val unknownPaymentRepository: UnknownPaymentRepository,
     private val settings: SettingsDataStore,
     private val readinessProvider: AndroidAutomationReadiness,
     connectivityMonitor: ConnectivityMonitor,
@@ -54,12 +52,10 @@ class DashboardViewModel @Inject constructor(
     init {
         combine(
             settings.latestEvcBalance,
-            unknownPaymentRepository.getActiveCount(),
             transactionRepository.getActionNeededCount()
-        ) { balance, unknownCount, actionNeeded ->
+        ) { balance, actionNeeded ->
             _state.value.copy(
                 evcBalance = balance,
-                unknownPaymentsCount = unknownCount,
                 actionNeededCount = actionNeeded
             )
         }.onEach { _state.value = it }.launchIn(viewModelScope)
@@ -202,7 +198,6 @@ class DashboardViewModel @Inject constructor(
         val todaySales: Double = 0.0,
         val pendingCount: Int = 0,
         val failedCount: Int = 0,
-        val unknownPaymentsCount: Int = 0,
         val actionNeededCount: Int = 0,
         val subscriptionId: Int = -1,
         val amtelSimNotOnDevice: Boolean = false,

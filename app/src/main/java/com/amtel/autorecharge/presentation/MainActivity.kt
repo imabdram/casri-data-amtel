@@ -72,8 +72,11 @@ import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
 import com.amtel.autorecharge.presentation.navigation.AppNavHost
 import com.amtel.autorecharge.presentation.navigation.Screen
+import com.amtel.autorecharge.presentation.account.AccountViewModel
 import com.amtel.autorecharge.presentation.onboarding.AccountPromptEligibility
 import com.amtel.autorecharge.presentation.onboarding.AccountSignInPromptDialog
+import com.amtel.autorecharge.presentation.onboarding.FirstRunAccessPolicy
+import com.amtel.autorecharge.presentation.onboarding.FirstRunSignInScreen
 import com.amtel.autorecharge.presentation.onboarding.OnboardingSetupState
 import com.amtel.autorecharge.presentation.onboarding.OnboardingSimOption
 import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
@@ -126,6 +129,7 @@ class MainActivity : FragmentActivity() {
                 val context = LocalContext.current
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
+                val session by sessionStore.session.collectAsStateWithLifecycle()
                 val appLockPinValue by settings.appLockPin.collectAsStateWithLifecycle(
                     initialValue = APP_LOCK_PIN_NOT_LOADED
                 )
@@ -210,9 +214,15 @@ class MainActivity : FragmentActivity() {
                         passwordChangeRequired = sessionStore.get()?.passwordChangeRequired == true,
                         promptSeen = accountPromptSeen
                     )
+                val requiresFirstRunSignIn = FirstRunAccessPolicy.requiresSignIn(
+                    onboardingCompleted = permissionsDone,
+                    signedIn = signedIn,
+                    passwordChangeRequired = session?.passwordChangeRequired == true
+                )
                 Box {
                     val pin = appLockPin
-                    if (pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)) {
+                    val locked = pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)
+                    if (locked) {
                         AppLockScreen(
                             expectedPin = pin,
                             biometricsEnabled = appLockBiometrics,
@@ -222,11 +232,16 @@ class MainActivity : FragmentActivity() {
                                 authRepository.signIn(identifier, password).map { }
                             }
                         )
+                    } else if (requiresFirstRunSignIn) {
+                        // First run must sign in before the setup checklist or the app is usable.
+                        FirstRunSignInScreen(viewModel = hiltViewModel<AccountViewModel>())
                     } else {
                         AppNavHost(navController = navController)
                     }
-                    if (pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)) {
+                    if (locked) {
                         // The lock screen intentionally covers onboarding and navigation.
+                    } else if (requiresFirstRunSignIn) {
+                        // The sign-in gate intentionally covers onboarding until it succeeds.
                     } else if (!permissionsDone) {
                         PermissionOnboardingHost(
                             settings = settings,
@@ -592,14 +607,5 @@ private fun readOnboardingStatus(context: Context): OnboardingStatus {
     )
 }
 
-private fun openBatterySettings(context: Context) {
-    val requestIntent = Intent(
-        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-        Uri.parse("package:${context.packageName}")
-    )
-    try {
-        context.startActivity(requestIntent)
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    }
-}
+private fun openBatterySettings(context: Context): Boolean =
+    com.amtel.autorecharge.presentation.components.BatterySettingsLauncher.open(context)

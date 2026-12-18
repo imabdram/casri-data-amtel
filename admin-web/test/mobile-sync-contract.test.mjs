@@ -69,6 +69,20 @@ function validated(input) {
   return result.data;
 }
 
+test("distinguishes request-level from event-level validation failures", () => {
+  const badDevice = validateSyncRequest({ deviceId: "not-a-uuid", cursor: 0, events: [] });
+  const badCursor = validateSyncRequest({ deviceId: deviceA, cursor: -1, events: [] });
+  const unknownField = validateSyncRequest({ ...request(deviceA), pin: "1234" });
+  const badEvent = validateSyncRequest(request(deviceA, [event({ entityType: "not_real" })]));
+
+  for (const result of [badDevice, badCursor, unknownField]) {
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "invalid_request");
+  }
+  assert.equal(badEvent.ok, false);
+  assert.equal(badEvent.code, "invalid_event");
+});
+
 test("rejects secrets and unknown fields in event and customer payloads", () => {
   const topLevelSecret = validateSyncRequest({ ...request(deviceA), pin: "1234" });
   const eventSecret = validateSyncRequest(request(deviceA, [event({ rawSms: "private" })]));
@@ -89,6 +103,94 @@ test("requires updatedAt in customer sync payloads", () => {
 
 test("rejects upload batches larger than 100 events", () => {
   assert.equal(validateSyncRequest(request(deviceA, Array.from({ length: 101 }, () => event()))).ok, false);
+});
+
+test("accepts Amtel sale and reversal read-model events", () => {
+  const sale = event({
+    entityType: "amtel_sales_event",
+    payload: {
+      schemaVersion: 1,
+      eventType: "amtel_sale_upsert",
+      eventRef: "SALE-1",
+      amount: 2,
+      isReversal: false,
+      timestamp: 1_700_000_000_000,
+      receivedAt: 1_700_000_000_100,
+      updatedAt: 1_700_000_000_100,
+    },
+  });
+  const reversal = event({
+    entityType: "amtel_sales_event",
+    payload: {
+      schemaVersion: 1,
+      eventType: "amtel_sale_upsert",
+      eventRef: "REV-1",
+      reversedRef: "SALE-1",
+      amount: 2,
+      isReversal: true,
+      timestamp: 1_700_000_001_000,
+      receivedAt: 1_700_000_001_100,
+      updatedAt: 1_700_000_001_100,
+    },
+  });
+
+  assert.equal(validateSyncRequest(request(deviceA, [sale, reversal])).ok, true);
+  assert.equal(validateSyncRequest(request(deviceA, [event({
+    entityType: "amtel_sales_event",
+    payload: { ...sale.payload, isReversal: "yes" },
+  })])).ok, false);
+});
+
+test("accepts transaction status updates and unknown-payment tombstones", () => {
+  const transaction = event({
+    entityType: "transaction",
+    payload: {
+      schemaVersion: 1,
+      eventType: "transaction_upsert",
+      uniqueKey: "SAHAL-1",
+      provider: "SAHAL",
+      customerName: "Synthetic Customer",
+      payingNumber: "252710000001",
+      rechargeNumber: "252710000002",
+      amount: 2.5,
+      plan: "BULAAL",
+      status: "CONFIRMED",
+      timestamp: 1_700_000_000_000,
+      receivedAt: 1_700_000_000_100,
+      fingerprint: "fp-1",
+      updatedAt: 1_700_000_000_200,
+      amtelConfirmationRef: "REF-1",
+    },
+  });
+  const tombstone = event({
+    entityType: "unknown_payment",
+    payload: {
+      schemaVersion: 1,
+      eventType: "unknown_payment_upsert",
+      uniqueKey: "MYCASH-1",
+      provider: "MYCASH",
+      senderName: "Sender",
+      payingNumber: "252710000003",
+      amount: 1,
+      isDismissed: true,
+      timestamp: 1_700_000_000_000,
+      receivedAt: 1_700_000_000_100,
+      fingerprint: "fp-2",
+      updatedAt: 1_700_000_000_200,
+      deleted: true,
+    },
+  });
+
+  assert.equal(validateSyncRequest(request(deviceA, [transaction, tombstone])).ok, true);
+});
+
+test("only ignored numbers may be deleted", () => {
+  const deleted = (entityType) => event({ entityType, operation: "delete", payload: null });
+
+  assert.equal(validateSyncRequest(request(deviceA, [deleted("ignored_number")])).ok, true);
+  for (const entityType of ["transaction", "unknown_payment", "external_recharge", "amtel_sales_event"]) {
+    assert.equal(validateSyncRequest(request(deviceA, [deleted(entityType)])).ok, false, entityType);
+  }
 });
 
 test("only returns events belonging to the authenticated account", async () => {
@@ -145,5 +247,7 @@ test("two registered devices converge by pulling the same customer event", async
   assert.equal(phoneB.events.length, 1);
   assert.equal(phoneB.events[0].entityId, entityId);
   assert.equal(phoneB.events[0].payload.name, "Synthetic Customer");
+  // Origin is returned so a phone can skip echoes of its own uploads.
+  assert.equal(phoneB.events[0].deviceId, deviceA);
   assert.equal(phoneB.cursor, 1);
 });

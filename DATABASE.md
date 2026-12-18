@@ -1,6 +1,6 @@
 # Database
 
-Room database version **13**, schema exported to `app/schemas`.
+Room database version **14**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -78,6 +78,7 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | providerEventTimestamp | Long? | Timestamp stated by the provider, when available |
 | receivedAt | Long | Phone receive time |
 | fingerprint | String | Normalized provider/payment fingerprint, indexed |
+| remoteApplied | Boolean | True when the row was written by another device's sync event. Startup USSD recovery skips these rows; an explicit user retry clears the flag. |
 
 ## `unknown_payments`
 
@@ -156,7 +157,7 @@ Unmatched 913 confirmations are recorded here. A later matching payment within t
 
 Every parsed 913 sale and reversal is recorded once by `eventRef`. Dashboard sales today sums normal events and subtracts reversal events, so a duplicated SMS cannot double-count a sale.
 
-Version 11 adds `wallet_balances` for the Dashboard wallet summary. Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
+Version 14 adds `transactions.remoteApplied` so another phone's synchronized in-flight recharge is never replayed as local USSD work by startup recovery; existing rows stored with the bare `PIN` display placeholder are backfilled as remote, while locally formatted USSD rows stay local. Version 11 adds `wallet_balances` for the Dashboard wallet summary. Version 10 masks any legacy PIN-bearing USSD codes stored in transactions without changing rows. Version 9 adds `payment_fingerprint_claims` and backfills one claim per existing nonblank fingerprint across transactions and unknown payments. Version 8 adds customer server sequence tracking and transaction send timestamps. Version 7 adds customer sync UUID/version/update/tombstone columns, the customer outbox and sync-state tables, and an initial-upload event for every customer existing at migration time. Version 6 adds `amtel_sales_events` and its unique event-reference/date indexes. Version 5 adds compound indexes for transaction status/date and reconciliation lookups, plus compound indexes for active unknown payments and external recharge number/date queries. Version 4 adds provider event timestamps, receive timestamps, and normalized payment fingerprints to transactions and unknown payments. Version 3 added `external_recharges`.
 
 The v6-to-v7 migration assigns each existing customer a stable UUID and creates one version-1 upsert event in the same migration. The shared event envelope allows sanitized history event types for dual-phone synchronization. Raw SMS bodies, PINs, exact USSD codes, SIM subscription IDs, credentials, and local auto-increment IDs are never synchronized.
 
@@ -177,7 +178,7 @@ Local auto-increment `id` values stay device-local and are never sent. `external
 
 The explicit “Amtel SIM is not on this device” role is stored in Settings DataStore, not Room, so it requires no Room schema migration. It is separate from the `-1` “no Amtel SIM selected” state. Either state disables recharge execution; choosing an Amtel SIM clears the explicit unavailable flag. Device registration sends only the resulting readiness boolean, never the Android SIM subscription ID.
 
-Background sync is scheduled by WorkManager and uses `customer_sync_outbox` and `customer_sync_state` for every synchronized entity type. Version 12 added the outbox `entityType` discriminator; version 13 adds the stable sync identity and version columns above. Local event creation and remote read-model application are implemented for customers, transactions, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events. Physical two-phone verification remains outstanding.
+Background sync is scheduled by WorkManager and uses `customer_sync_outbox` and `customer_sync_state` for every synchronized entity type. Version 12 added the outbox `entityType` discriminator; version 13 adds the stable sync identity and version columns above; version 14 adds `transactions.remoteApplied`. The server also returns each event's origin `deviceId`, so a phone skips echoes of its own uploads instead of overwriting device-local fields. Local event creation and remote read-model application are implemented for customers, transactions, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events. Physical two-phone verification remains outstanding.
 
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.
 

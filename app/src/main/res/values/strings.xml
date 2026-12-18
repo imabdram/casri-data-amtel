@@ -35,9 +35,6 @@
         <item quantity="one">%1$d recharge waiting in the queue</item>
         <item quantity="other">%1$d recharges waiting in the queue</item>
     </plurals>
-    <string name="dashboard_unknown_payments">Unknown payments</string>
-    <string name="dashboard_unknown_subtitle">Payments not matched to a customer</string>
-    <string name="dashboard_unknown_waiting">%1$d waiting for a customer</string>
     <string name="dashboard_action_needed_title">%1$d transaction(s) need attention</string>
     <string name="dashboard_recent_activity">Recent activity</string>
     <string name="dashboard_recent_subtitle">Latest confirmed recharge</string>
@@ -108,6 +105,8 @@
     <!-- Account -->
     <string name="account_title">Account</string>
     <string name="account_subtitle">Online access is optional; local recharge keeps working offline.</string>
+    <string name="first_run_sign_in_title">Sign in to get started</string>
+    <string name="first_run_sign_in_subtitle">Sign in before setting up casri data amtel on this phone.</string>
     <string name="account_sign_in_title">Sign in</string>
     <string name="account_sign_in_explainer">Sign in to sync customer records across your authorized phones. Local recharge still works offline.</string>
     <string name="account_username_or_email">Username or email</string>
@@ -189,8 +188,21 @@
     <string name="onboarding_notifications_desc">Shows recharge results and alerts.</string>
     <string name="onboarding_notifications_action">Allow notifications</string>
     <string name="onboarding_battery_title">Battery optimization</string>
-    <string name="onboarding_battery_desc">Keeps automatic recharge running when the screen is off.</string>
+    <string name="onboarding_battery_desc">Helps Android deliver automatic recharge in the background. It cannot guarantee locked-screen USSD.</string>
     <string name="onboarding_battery_action">Open battery settings</string>
+
+    <!-- Background operation guidance (onboarding and Settings) -->
+    <string name="background_operation_title">Background operation</string>
+    <string name="background_operation_battery_label">Battery optimization</string>
+    <string name="background_operation_status_unrestricted">Unrestricted</string>
+    <string name="background_operation_status_restricted">Restricted</string>
+    <string name="background_operation_status_unknown">Unknown</string>
+    <string name="background_operation_battery_explain">Android and the phone manufacturer may delay background work to save battery. Unrestricted battery use gives automatic recharge the best chance, but it does not guarantee locked-screen USSD on every device or carrier.</string>
+    <string name="background_operation_ussd_explain">Silent USSD may work while the phone is locked. Interactive USSD prompts can require unlocking and user input.</string>
+    <string name="background_operation_confirmation">A recharge is not successful until the app receives the expected confirmation SMS.</string>
+    <string name="background_operation_open_settings">Open battery settings</string>
+    <string name="background_operation_open_settings_desc">Opens Android battery settings for casri data amtel</string>
+    <string name="background_operation_fallback">Could not open battery settings. Open Android Settings → Apps → casri data amtel → Battery and choose Unrestricted.</string>
     <string name="onboarding_continue_later">Continue later</string>
     <string name="onboarding_continue_app">Continue to app</string>
     <string name="onboarding_finish_hint">You can finish setup anytime from Settings.</string>

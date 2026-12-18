@@ -46,5 +46,8 @@ data class TransactionEntity(
     val syncVersion: Int = 1,
     @androidx.room.ColumnInfo(defaultValue = "0")
     val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    /** True when this row was written by another device's sync event, not local work. */
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val remoteApplied: Boolean = false
 )

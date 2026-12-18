@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
+import com.amtel.autorecharge.presentation.components.BackgroundOperationGuidance
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriReadiness
@@ -72,7 +73,7 @@ data class OnboardingSimOption(val id: Int, val label: String)
  * permission request, settings screen, USSD call, SMS, or recharge on its own.
  *
  * Steps are always shown in [OnboardingSetupStep] order:
- * overlay -> Amtel SIM -> Amtel PIN.
+ * overlay -> Amtel PIN -> Amtel SIM.
  */
 @Composable
 fun PermissionOnboardingScreen(
@@ -80,7 +81,7 @@ fun PermissionOnboardingScreen(
     onRequestSms: () -> Unit,
     onRequestPhone: () -> Unit,
     onRequestNotifications: () -> Unit,
-    onOpenBatterySettings: () -> Unit,
+    onOpenBatterySettings: () -> Boolean,
     onContinueLater: () -> Unit,
     onFinish: () -> Unit,
     setup: OnboardingSetupState = OnboardingSetupState(),
@@ -153,7 +154,72 @@ fun PermissionOnboardingScreen(
                 }
             }
 
-            // 2. Amtel SIM
+            // 2. Amtel PIN
+            var pinVisible by remember { mutableStateOf(false) }
+            val pinError = AmtelPinRules.validationError(pinDraft)
+            SetupStep(
+                step = OnboardingSetupStep.AMTEL_PIN,
+                statusText = when {
+                    setup.pinConfigured -> "Saved"
+                    setup.pinSkipped -> "No PIN (interactive USSD)"
+                    else -> "Not set"
+                },
+                readiness = if (setup.pinConfigured) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
+            ) {
+                Text(
+                    "The PIN is used to build the USSD command locally. It is encrypted on this phone and is never uploaded during sync.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = pinDraft,
+                    onValueChange = onPinDraftChange,
+                    label = { Text("Amtel PIN (optional)") },
+                    singleLine = true,
+                    isError = pinDraft.isNotEmpty() && pinError != null,
+                    visualTransformation = if (pinVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    trailingIcon = {
+                        IconButton(onClick = { pinVisible = !pinVisible }) {
+                            Icon(
+                                imageVector = if (pinVisible) {
+                                    Icons.Outlined.VisibilityOff
+                                } else {
+                                    Icons.Outlined.Visibility
+                                },
+                                contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
+                            )
+                        }
+                    },
+                    supportingText = {
+                        Text(
+                            when {
+                                pinDraft.isEmpty() -> "Leave empty to use interactive USSD."
+                                pinError != null -> pinError
+                                else -> "PIN looks valid. Tap Save PIN to store it."
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                CasriSecondaryButton(
+                    text = "Save PIN",
+                    onClick = onSavePin,
+                    enabled = pinDraft.isNotEmpty() && pinError == null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!setup.pinConfigured && !setup.pinSkipped) {
+                    TextButton(onClick = onSkipPin) {
+                        Text("Continue without PIN (interactive USSD)")
+                    }
+                }
+            }
+
+            // 3. Amtel SIM
             val amtelLabel = simOptions.firstOrNull { it.id == setup.amtelSubscriptionId }?.label
             SetupStep(
                 step = OnboardingSetupStep.AMTEL_SIM,
@@ -225,71 +291,6 @@ fun PermissionOnboardingScreen(
                 }
             }
 
-            // 3. Amtel PIN
-            var pinVisible by remember { mutableStateOf(false) }
-            val pinError = AmtelPinRules.validationError(pinDraft)
-            SetupStep(
-                step = OnboardingSetupStep.AMTEL_PIN,
-                statusText = when {
-                    setup.pinConfigured -> "Saved"
-                    setup.pinSkipped -> "No PIN (interactive USSD)"
-                    else -> "Not set"
-                },
-                readiness = if (setup.pinConfigured) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
-            ) {
-                Text(
-                    "The PIN is used to build the USSD command locally. It is encrypted on this phone and is never uploaded during sync.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = pinDraft,
-                    onValueChange = onPinDraftChange,
-                    label = { Text("Amtel PIN (optional)") },
-                    singleLine = true,
-                    isError = pinDraft.isNotEmpty() && pinError != null,
-                    visualTransformation = if (pinVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    trailingIcon = {
-                        IconButton(onClick = { pinVisible = !pinVisible }) {
-                            Icon(
-                                imageVector = if (pinVisible) {
-                                    Icons.Outlined.VisibilityOff
-                                } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
-                            )
-                        }
-                    },
-                    supportingText = {
-                        Text(
-                            when {
-                                pinDraft.isEmpty() -> "Leave empty to use interactive USSD."
-                                pinError != null -> pinError
-                                else -> "PIN looks valid. Tap Save PIN to store it."
-                            }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CasriSecondaryButton(
-                    text = "Save PIN",
-                    onClick = onSavePin,
-                    enabled = pinDraft.isNotEmpty() && pinError == null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!setup.pinConfigured && !setup.pinSkipped) {
-                    TextButton(onClick = onSkipPin) {
-                        Text("Continue without PIN (interactive USSD)")
-                    }
-                }
-            }
-
             Spacer(Modifier.height(CasriSpacing.Tight))
             Text("Permissions & background", style = MaterialTheme.typography.titleSmall)
 
@@ -316,13 +317,12 @@ fun PermissionOnboardingScreen(
                     onAction = onRequestNotifications
                 )
             }
-            SetupItem(
-                title = "Battery optimization",
-                description = "Keeps automatic recharge running when the screen is off.",
-                granted = status.batteryOptimizationIgnored,
-                actionLabel = "Open battery settings",
-                onAction = onOpenBatterySettings
-            )
+            CasriCard {
+                BackgroundOperationGuidance(
+                    batteryExempt = status.batteryOptimizationIgnored,
+                    onOpenBatterySettings = onOpenBatterySettings
+                )
+            }
 
             Spacer(Modifier.height(CasriSpacing.Compact))
             if (allSet) {

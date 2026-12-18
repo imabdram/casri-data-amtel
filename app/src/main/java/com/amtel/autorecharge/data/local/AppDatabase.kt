@@ -48,7 +48,7 @@ import java.util.UUID
         PaymentFingerprintClaimEntity::class,
         WalletBalanceEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -462,6 +462,20 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        /**
+         * Marks synced transactions so startup recovery never treats another phone's
+         * in-flight recharge as local USSD work.
+         */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `remoteApplied` INTEGER NOT NULL DEFAULT 0")
+                // Rows written by the sync applier are the only ones stored with the bare
+                // "PIN" display placeholder; local rows always carry a formatted masked code.
+                // Marking them prevents a pre-update synced recharge from entering USSD recovery.
+                db.execSQL("UPDATE `transactions` SET `remoteApplied` = 1 WHERE `ussdCode` = 'PIN'")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -474,7 +488,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
-            MIGRATION_12_13
+            MIGRATION_12_13,
+            MIGRATION_13_14
         )
     }
 }

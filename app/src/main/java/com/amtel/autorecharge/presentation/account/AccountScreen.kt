@@ -57,6 +57,7 @@ import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
+import com.amtel.autorecharge.domain.repository.SyncAttentionKind
 import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
@@ -172,7 +173,7 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SignInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+internal fun SignInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -269,7 +270,7 @@ private fun SignInContent(state: AccountViewModel.AccountState, viewModel: Accou
 }
 
 @Composable
-private fun PasswordChangeContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
+internal fun PasswordChangeContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
     val required = state.session?.passwordChangeRequired == true
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -736,8 +737,38 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                 modifier = Modifier.fillMaxWidth()
             )
             if (sync.status == CustomerSyncStatus.NEEDS_ATTENTION) {
-                TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.account_sign_in_again))
+                when (sync.attentionKind) {
+                    SyncAttentionKind.DEVICE -> {
+                        CasriSecondaryButton(
+                            text = stringResource(R.string.account_device_register_this),
+                            onClick = viewModel::reEnrollDevice,
+                            enabled = state.online && !state.busy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        // Registration reuses the current session; if it expired, sign in again.
+                        TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.account_sign_in_again))
+                        }
+                    }
+                    SyncAttentionKind.PASSWORD_CHANGE -> TextButton(
+                        onClick = viewModel::startPasswordChange,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.account_change_password_title))
+                    }
+                    SyncAttentionKind.ACCOUNT_ACCESS, SyncAttentionKind.CONFIGURATION -> Unit
+                    SyncAttentionKind.AUTHENTICATION -> TextButton(
+                        onClick = viewModel::signOut,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.account_sign_in_again))
+                    }
+                    SyncAttentionKind.INVALID_REQUEST, null -> TextButton(
+                        onClick = viewModel::syncNow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.common_retry))
+                    }
                 }
             }
         }

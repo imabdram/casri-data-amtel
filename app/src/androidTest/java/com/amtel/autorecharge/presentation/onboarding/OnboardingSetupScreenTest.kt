@@ -47,7 +47,7 @@ class OnboardingSetupScreenTest {
                     onRequestSms = {},
                     onRequestPhone = {},
                     onRequestNotifications = {},
-                    onOpenBatterySettings = {},
+                    onOpenBatterySettings = { true },
                     onContinueLater = {},
                     onFinish = {},
                     setup = setup,

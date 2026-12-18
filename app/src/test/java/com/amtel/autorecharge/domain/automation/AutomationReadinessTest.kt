@@ -75,6 +75,17 @@ class AutomationReadinessTest {
     }
 
     @Test
+    fun `battery exemption alone never makes automation ready`() {
+        val result = AutomationReadinessEvaluator.evaluate(
+            AutomationReadinessInputs(masterSwitchOn = true, batteryOptimizationIgnored = true)
+        )
+
+        assertEquals(AutomationReadinessStatus.ACTION_NEEDED, result.status)
+        assertFalse(result.isReady)
+        assertFalse(AutomationRequirement.BATTERY_OPTIMIZATION in result.missing)
+    }
+
+    @Test
     fun `battery optimization being on is action needed`() {
         val result = AutomationReadinessEvaluator.evaluate(
             readyInputs.copy(batteryOptimizationIgnored = false)

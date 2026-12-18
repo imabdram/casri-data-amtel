@@ -63,20 +63,26 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions WHERE status = 'QUEUED' ORDER BY timestamp ASC")
+    // Startup recovery only manages work this phone originated. Rows written by another
+    // device's sync event are read-only history and must never send USSD here.
+    @Query("SELECT * FROM transactions WHERE status = 'QUEUED' AND remoteApplied = 0 ORDER BY timestamp ASC")
     suspend fun getQueued(): List<TransactionEntity>
 
-    @Query("SELECT * FROM transactions WHERE status = 'SENDING' ORDER BY timestamp ASC")
+    @Query("SELECT * FROM transactions WHERE status = 'SENDING' AND remoteApplied = 0 ORDER BY timestamp ASC")
     suspend fun getSending(): List<TransactionEntity>
 
-    @Query("SELECT * FROM transactions WHERE status = 'SENT' ORDER BY sentAt ASC")
+    @Query("SELECT * FROM transactions WHERE status = 'SENT' AND remoteApplied = 0 ORDER BY sentAt ASC")
     suspend fun getSent(): List<TransactionEntity>
 
     @Query("UPDATE transactions SET sentAt = :sentAt WHERE id = :id AND status = 'SENT' AND sentAt IS NULL")
-    suspend fun setSentAtIfMissing(id: Long, sentAt: Long)
+    suspend fun setSentAtIfMissing(id: Long, sentAt: Long): Int
 
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
+
+    /** An explicit user retry makes a synced row local in-flight work again. */
+    @Query("UPDATE transactions SET remoteApplied = 0 WHERE id = :id")
+    suspend fun clearRemoteApplied(id: Long)
 
     @Query("SELECT * FROM transactions WHERE syncId = :syncId LIMIT 1")
     suspend fun getBySyncId(syncId: String): TransactionEntity?

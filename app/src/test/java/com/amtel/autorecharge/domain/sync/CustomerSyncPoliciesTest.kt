@@ -2,6 +2,7 @@ package com.amtel.autorecharge.domain.sync
 
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.SyncAttentionKind
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,5 +71,24 @@ class CustomerSyncPoliciesTest {
     fun `nothing pending or no eligible session does not trigger`() {
         assertFalse(CustomerSyncTriggerPolicy.shouldTriggerUpload(pending = 0, online = true, sessionEligible = true))
         assertFalse(CustomerSyncTriggerPolicy.shouldTriggerUpload(pending = 3, online = true, sessionEligible = false))
+    }
+
+    @Test
+    fun `manual retry can re-check every attention reason except missing configuration`() {
+        for (kind in SyncAttentionKind.entries - SyncAttentionKind.CONFIGURATION) {
+            assertTrue(kind.name, SyncAttentionRecoveryPolicy.canRetry(kind, allowRetry = true))
+            assertFalse(kind.name, SyncAttentionRecoveryPolicy.canRetry(kind, allowRetry = false))
+        }
+        assertFalse(SyncAttentionRecoveryPolicy.canRetry(SyncAttentionKind.CONFIGURATION, allowRetry = true))
+        assertFalse(SyncAttentionRecoveryPolicy.canRetry(null, allowRetry = true))
+    }
+
+    @Test
+    fun `session change clears all attention reasons except missing configuration`() {
+        for (kind in SyncAttentionKind.entries - SyncAttentionKind.CONFIGURATION) {
+            assertTrue(kind.name, SyncAttentionRecoveryPolicy.clearsOnSessionChange(kind))
+        }
+        assertFalse(SyncAttentionRecoveryPolicy.clearsOnSessionChange(SyncAttentionKind.CONFIGURATION))
+        assertFalse(SyncAttentionRecoveryPolicy.clearsOnSessionChange(null))
     }
 }

@@ -244,7 +244,7 @@ class UssdQueueManager internal constructor(
 
     private companion object {
         const val CONFIRMATION_TIMEOUT_MS = 60_000L
-        const val OVERLAY_COUNTDOWN_MS = 5_000L
+        const val OVERLAY_COUNTDOWN_MS = 10_000L
     }
 }
 

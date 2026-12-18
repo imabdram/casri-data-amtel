@@ -34,7 +34,10 @@ class PermissionOnboardingScreenTest {
         var finished = 0
     }
 
-    private fun show(status: OnboardingStatus = OnboardingStatus()): Counters {
+    private fun show(
+        status: OnboardingStatus = OnboardingStatus(),
+        batterySettingsOpen: Boolean = true
+    ): Counters {
         val counters = Counters()
         composeRule.setContent {
             CasriDataAmtelTheme {
@@ -43,7 +46,10 @@ class PermissionOnboardingScreenTest {
                     onRequestSms = { counters.sms++ },
                     onRequestPhone = { counters.phone++ },
                     onRequestNotifications = { counters.notifications++ },
-                    onOpenBatterySettings = { counters.battery++ },
+                    onOpenBatterySettings = {
+                        counters.battery++
+                        batterySettingsOpen
+                    },
                     onContinueLater = { counters.continued++ },
                     onFinish = { counters.finished++ }
                 )
@@ -78,7 +84,10 @@ class PermissionOnboardingScreenTest {
                     },
                     onRequestPhone = { counters.phone++ },
                     onRequestNotifications = { counters.notifications++ },
-                    onOpenBatterySettings = { counters.battery++ },
+                    onOpenBatterySettings = {
+                        counters.battery++
+                        true
+                    },
                     onContinueLater = { counters.continued++ },
                     onFinish = { counters.finished++ }
                 )
@@ -117,6 +126,29 @@ class PermissionOnboardingScreenTest {
         assertEquals(1, counters.battery)
         assertEquals(0, counters.sms)
         assertEquals(0, counters.phone)
+    }
+
+    @Test
+    fun lockedScreenLimitsAreExplained() {
+        show()
+
+        composeRule.onNodeWithText(
+            "Silent USSD may work while the phone is locked. Interactive USSD prompts can require unlocking and user input."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "A recharge is not successful until the app receives the expected confirmation SMS."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun batterySettingsFallbackIsShownWhenNoSettingsActivityOpens() {
+        show(batterySettingsOpen = false)
+
+        composeRule.onNodeWithText("Open battery settings").performClick()
+
+        composeRule.onNodeWithText(
+            "Could not open battery settings. Open Android Settings → Apps → casri data amtel → Battery and choose Unrestricted."
+        ).assertIsDisplayed()
     }
 
     @Test

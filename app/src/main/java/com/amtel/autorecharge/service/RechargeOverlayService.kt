@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ProgressBar
 import android.widget.TextView
 import com.amtel.autorecharge.R
 import dagger.hilt.android.AndroidEntryPoint
@@ -35,8 +36,8 @@ class RechargeOverlayService : Service() {
         val customerName = intent?.getStringExtra(EXTRA_TITLE) ?: "Recharge"
         val rechargeNumber = intent?.getStringExtra(EXTRA_NUMBER) ?: ""
         val amount = intent?.getDoubleExtra(EXTRA_AMOUNT, 0.0) ?: 0.0
-        val ussdCode = intent?.getStringExtra(EXTRA_USSD_CODE) ?: ""
-        val durationMs = intent?.getIntExtra(EXTRA_DURATION_MS, 5000) ?: 5000
+        val ussdCode = intent?.getStringExtra(EXTRA_USSD_CODE).orEmpty()
+        val durationMs = intent?.getIntExtra(EXTRA_DURATION_MS, 10_000) ?: 10_000
 
         showOverlay(customerName, rechargeNumber, amount, ussdCode, durationMs)
         return START_NOT_STICKY
@@ -66,15 +67,17 @@ class RechargeOverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = 100
+            gravity = Gravity.CENTER
         }
 
         overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_recharge, null).apply {
             findViewById<TextView>(R.id.overlayTitle).text = customerName
             findViewById<TextView>(R.id.overlayNumber).text = rechargeNumber
             findViewById<TextView>(R.id.overlayAmount).text = formatAmount(amount)
-            findViewById<TextView>(R.id.overlayUssd).text = ussdCode
+            findViewById<TextView>(R.id.overlayUssd).apply {
+                text = ussdCode
+                visibility = if (ussdCode.isBlank()) View.GONE else View.VISIBLE
+            }
             findViewById<View>(R.id.overlayCancel).setOnClickListener {
                 // Target the app explicitly so the dynamically registered, non-exported
                 // receiver in AndroidRechargeOverlayController always receives the event.
@@ -112,12 +115,18 @@ class RechargeOverlayService : Service() {
         windowManager?.addView(overlayView, params)
 
         val countdownView = overlayView?.findViewById<TextView>(R.id.overlayCountdown)
+        val progressView = overlayView?.findViewById<ProgressBar>(R.id.overlayProgress)
         countdownJob = CoroutineScope(Dispatchers.Main).launch {
-            var remaining = durationMs / 1000
-            while (remaining >= 0) {
-                countdownView?.text = String.format(Locale.US, "%02ds", remaining)
-                delay(1000)
-                remaining--
+            val totalMs = durationMs.coerceAtLeast(1).toLong()
+            var elapsedMs = 0L
+            countdownView?.text = formatSeconds(totalMs)
+            progressView?.progress = 100
+            while (elapsedMs < totalMs) {
+                delay(100)
+                elapsedMs = (elapsedMs + 100).coerceAtMost(totalMs.toLong())
+                countdownView?.text = formatSeconds(totalMs - elapsedMs)
+                progressView?.progress =
+                    ((1f - elapsedMs.toFloat() / totalMs) * 100).toInt().coerceIn(0, 100)
             }
             removeOverlay()
         }
@@ -131,6 +140,9 @@ class RechargeOverlayService : Service() {
             overlayView = null
         }
     }
+
+    private fun formatSeconds(remainingMs: Long): String =
+        String.format(Locale.US, "%02ds", ((remainingMs + 999) / 1000).toInt())
 
     private fun formatAmount(amount: Double): String =
         if (amount % 1.0 == 0.0) {
@@ -158,7 +170,7 @@ class RechargeOverlayService : Service() {
             rechargeNumber: String,
             amount: Double,
             ussdCode: String,
-            durationMs: Int = 5000
+            durationMs: Int = 10_000
         ) {
             val intent = Intent(context, RechargeOverlayService::class.java).apply {
                 putExtra(EXTRA_TITLE, customerName)

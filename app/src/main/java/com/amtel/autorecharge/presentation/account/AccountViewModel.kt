@@ -149,6 +149,8 @@ class AccountViewModel @Inject constructor(
                         error = null
                     )
                     refreshDevices()
+                    // Re-check sync immediately instead of leaving an old attention state.
+                    syncRepository.syncNow()
                 } catch (failure: Exception) {
                     _state.value = _state.value.copy(
                         busy = false,
@@ -175,6 +177,7 @@ class AccountViewModel @Inject constructor(
                         message = "Password changed. This phone is registered to the account."
                     )
                     refreshDevices()
+                    syncRepository.syncNow()
                 } catch (failure: Exception) {
                     _state.value = _state.value.copy(busy = false, error = failure.message ?: "Could not prepare customer sync.")
                 }
@@ -205,7 +208,10 @@ class AccountViewModel @Inject constructor(
 
     fun syncNow() {
         val current = _state.value
-        if (current.syncState.status == CustomerSyncStatus.SYNCING || !current.syncState.canSync) return
+        if (current.syncState.status == CustomerSyncStatus.SYNCING) return
+        // A needs-attention state is retryable from here: the repository re-checks the server
+        // instead of staying blocked for the rest of the process.
+        if (!current.syncState.canSync && current.syncState.attentionKind == null) return
         viewModelScope.launch { syncRepository.syncNow() }
     }
 
@@ -334,6 +340,7 @@ class AccountViewModel @Inject constructor(
                     error = null
                 )
                 refreshDevices()
+                syncRepository.syncNow()
             } catch (failure: Exception) {
                 _state.value = _state.value.copy(
                     busy = false,

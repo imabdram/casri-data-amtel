@@ -30,7 +30,7 @@ class CustomerSyncWorker(
 }
 
 internal suspend fun performBackgroundSync(repository: CustomerSyncRepository): CustomerSyncAttempt =
-    repository.syncNow()
+    repository.syncInBackground()
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)

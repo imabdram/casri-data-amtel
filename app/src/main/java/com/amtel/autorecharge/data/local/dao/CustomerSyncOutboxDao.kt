@@ -27,7 +27,7 @@ interface CustomerSyncOutboxDao {
     @Query("SELECT COUNT(*) FROM customer_sync_outbox")
     suspend fun count(): Int
 
-    @Query("SELECT MIN(nextAttemptAt) FROM customer_sync_outbox")
+    @Query("SELECT MIN(nextAttemptAt) FROM customer_sync_outbox WHERE status IN ('PENDING', 'RETRY')")
     suspend fun nextAttemptAt(): Long?
 
     @Query("SELECT COUNT(*) FROM customer_sync_outbox WHERE entityId = :entityId")
@@ -46,10 +46,19 @@ interface CustomerSyncOutboxDao {
         """
         UPDATE customer_sync_outbox
         SET status = 'RETRY', attempts = attempts + 1, nextAttemptAt = :nextAttemptAt
-        WHERE eventId IN (:eventIds)
+        WHERE eventId IN (:eventIds) AND status IN ('PENDING', 'RETRY')
         """
     )
     suspend fun scheduleRetry(eventIds: List<String>, nextAttemptAt: Long)
+
+    @Query("UPDATE customer_sync_outbox SET status = 'BLOCKED' WHERE eventId IN (:eventIds)")
+    suspend fun markBlocked(eventIds: List<String>)
+
+    @Query("UPDATE customer_sync_outbox SET status = 'PENDING', attempts = 0, nextAttemptAt = 0 WHERE status = 'BLOCKED'")
+    suspend fun requeueBlocked()
+
+    @Query("SELECT COUNT(*) FROM customer_sync_outbox WHERE status = 'BLOCKED'")
+    fun observeBlockedCount(): Flow<Int>
 
     @Query("DELETE FROM customer_sync_outbox")
     suspend fun deleteAll()

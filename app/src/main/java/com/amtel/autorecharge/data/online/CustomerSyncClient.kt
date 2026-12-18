@@ -17,7 +17,9 @@ internal data class PulledCustomerEvent(
     val operation: String,
     val entityVersion: Int,
     val updatedAt: Long,
-    val payload: JSONObject?
+    val payload: JSONObject?,
+    /** Server-recorded origin device; lets a phone skip echoes of its own uploads. */
+    val deviceId: String? = null
 )
 
 internal data class CustomerSyncResponse(
@@ -100,7 +102,8 @@ internal class CustomerSyncClient(
                                 operation = event.getString("operation"),
                                 entityVersion = event.getInt("entityVersion"),
                                 updatedAt = event.payloadUpdatedAt(),
-                                payload = event.optJSONObject("payload")
+                                payload = event.optJSONObject("payload"),
+                                deviceId = event.optString("deviceId").takeIf { it.isNotBlank() }
                             )
                         )
                     }

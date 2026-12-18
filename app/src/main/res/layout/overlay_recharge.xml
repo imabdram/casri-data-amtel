@@ -4,66 +4,56 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/overlay_recharge_bg"
-    android:padding="14dp">
+    android:padding="16dp">
 
-    <!-- TOP: 20% AMOUNT | 80% CUSTOMER -->
+    <!-- CUSTOMER + AMOUNT -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <!-- LEFT 20% -->
         <TextView
-            android:id="@+id/overlayAmount"
+            android:id="@+id/overlayTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
             android:textColor="@color/white"
-            android:textSize="25sp"
+            android:textSize="17sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"/>
 
-        <!-- RIGHT 80% -->
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/overlayAmount"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="4"
-            android:orientation="vertical"
-            android:gravity="start"
-            android:paddingStart="12dp">
-
-            <TextView
-                android:id="@+id/overlayTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/white"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:ellipsize="end"/>
-
-            <TextView
-                android:id="@+id/overlayNumber"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="#CCFFFFFF"
-                android:textSize="14sp"
-                android:maxLines="1"/>
-        </LinearLayout>
+            android:layout_marginStart="12dp"
+            android:textColor="@color/white"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:maxLines="1"/>
 
     </LinearLayout>
+
+    <!-- RECHARGE NUMBER -->
+    <TextView
+        android:id="@+id/overlayNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="#CCFFFFFF"
+        android:textSize="14sp"
+        android:maxLines="1"
+        android:ellipsize="end"/>
 
     <!-- COUNTDOWN + USSD -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal"
-        android:gravity="center">
+        android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/overlayCountdown"
@@ -78,15 +68,16 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="end"
             android:layout_marginStart="16dp"
+            android:gravity="end"
             android:textColor="#CCFFFFFF"
             android:textSize="14sp"
-            android:maxLines="1"/>
+            android:maxLines="1"
+            android:ellipsize="end"/>
 
     </LinearLayout>
 
-    <!-- FULL WIDTH LOADING BAR -->
+    <!-- COUNTDOWN BAR -->
     <ProgressBar
         android:id="@+id/overlayProgress"
         style="?android:attr/progressBarStyleHorizontal"
@@ -94,15 +85,15 @@
         android:layout_height="6dp"
         android:layout_marginTop="9dp"
         android:max="100"
-        android:progress="0"
+        android:progress="100"
         android:progressTint="@color/casri_accent"
         android:progressBackgroundTint="#40FFFFFF"/>
 
-    <!-- SLIM FULL WIDTH CANCEL BUTTON -->
+    <!-- CANCEL -->
     <Button
         android:id="@+id/overlayCancel"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="40dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/overlay_cancel_bg"
         android:minHeight="0dp"

@@ -92,6 +92,7 @@ import com.amtel.autorecharge.domain.ussd.PaymentSmsSource
 import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.data.update.AppUpdate
 import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
+import com.amtel.autorecharge.presentation.components.BackgroundOperationGuidance
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
@@ -248,13 +249,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         )
     }
 
-    fun openBatterySettings() {
-        context.startActivity(
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                data = Uri.parse("package:${context.packageName}")
-            }
-        )
-    }
+    fun openBatterySettings(): Boolean =
+        com.amtel.autorecharge.presentation.components.BatterySettingsLauncher.open(context)
 
     var simMenuExpanded by remember { mutableStateOf(false) }
     var paymentSimMenuExpanded by remember { mutableStateOf(false) }
@@ -1078,7 +1074,7 @@ private fun BackgroundOperationContent(
     state: SettingsViewModel.SettingsState,
     onOverlayEnabledChange: (Boolean) -> Unit,
     onOpenOverlaySettings: () -> Unit,
-    onOpenBatterySettings: () -> Unit
+    onOpenBatterySettings: () -> Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
         Row(
@@ -1156,52 +1152,10 @@ private fun BackgroundOperationContent(
             modifier = Modifier.padding(vertical = CasriSpacing.Compact)
         )
 
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Battery optimization",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!state.batteryOptimized) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = CasriTheme.colors.success,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Unrestricted",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CasriTheme.colors.success
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Restricted",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-            Text(
-                text = if (state.batteryOptimized) {
-                    "Battery restrictions may interrupt background automation."
-                } else {
-                    "Battery optimization is disabled."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(onClick = onOpenBatterySettings) { Text("Manage Battery Settings") }
-        }
+        BackgroundOperationGuidance(
+            batteryExempt = !state.batteryOptimized,
+            onOpenBatterySettings = onOpenBatterySettings
+        )
     }
 }
 

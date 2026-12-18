@@ -31,5 +31,6 @@ data class CustomerSyncOutboxEntity(
         const val ENTITY_IGNORED_NUMBER = "ignored_number"
         const val PENDING = "PENDING"
         const val RETRY = "RETRY"
+        const val BLOCKED = "BLOCKED"
     }
 }

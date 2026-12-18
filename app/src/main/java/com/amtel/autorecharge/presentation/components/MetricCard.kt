@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.amtel.autorecharge.presentation.theme.CasriSizes
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
 
@@ -55,7 +54,7 @@ fun MetricCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(24.dp)
                         .background(iconContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -63,7 +62,7 @@ fun MetricCard(
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(CasriSizes.IconSmall)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 Spacer(Modifier.width(CasriSpacing.Tight))

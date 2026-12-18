@@ -12,6 +12,7 @@ import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.data.online.PulledCustomerEvent
 import com.amtel.autorecharge.data.sync.SyncEventOutbox
 import com.amtel.autorecharge.data.sync.SyncPayloadSanitizer
+import com.amtel.autorecharge.data.sync.SyncRemoteMerge
 import com.amtel.autorecharge.domain.sync.SyncConflictPolicy
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
@@ -43,16 +44,26 @@ internal class CustomerSyncRoomApplier(
         acknowledgedEventIds: List<String>,
         events: List<PulledCustomerEvent>,
         cursor: Long,
-        syncedAt: Long = System.currentTimeMillis()
+        syncedAt: Long = System.currentTimeMillis(),
+        localDeviceId: String? = null
     ) {
         database.withTransaction {
             if (acknowledgedEventIds.isNotEmpty()) outboxDao.deleteAcknowledged(acknowledgedEventIds)
-            for (event in events) applyRemoteEvent(event)
+            val acknowledged = acknowledgedEventIds.toHashSet()
+            for (event in events) applyRemoteEvent(event, acknowledged, localDeviceId)
             stateDao.updateCursor(cursor, syncedAt)
         }
     }
 
-    private suspend fun applyRemoteEvent(event: PulledCustomerEvent) {
+    private suspend fun applyRemoteEvent(
+        event: PulledCustomerEvent,
+        acknowledged: Set<String>,
+        localDeviceId: String?
+    ) {
+        // This device already applied its own mutation locally; re-applying the server echo
+        // would overwrite device-local fields (customer id, USSD display code, raw SMS).
+        if (event.eventId in acknowledged) return
+        if (!localDeviceId.isNullOrBlank() && event.deviceId == localDeviceId) return
         when (event.entityType) {
             CustomerSyncOutboxEntity.ENTITY_CUSTOMER -> applyCustomer(event)
             CustomerSyncOutboxEntity.ENTITY_TRANSACTION -> applyTransaction(event)
@@ -153,13 +164,17 @@ internal class CustomerSyncRoomApplier(
             syncId = event.entityId,
             syncVersion = event.entityVersion,
             updatedAt = event.updatedAt,
-            deletedAt = null
+            deletedAt = null,
+            // Another device's in-flight recharge is history here, never local USSD work.
+            remoteApplied = event.deviceId != null
         )
         if (current == null) {
             val byKey = transactionDao.getByUniqueKey(remote.uniqueKey)
             if (byKey != null) {
                 if (remoteWins(byKey.updatedAt, byKey.syncVersion, 0, event)) {
-                    transactionDao.update(remote.copy(id = byKey.id, syncId = byKey.syncId))
+                    transactionDao.update(
+                        SyncRemoteMerge.transaction(byKey, remote.copy(syncId = byKey.syncId))
+                    )
                 }
                 return
             }
@@ -173,7 +188,7 @@ internal class CustomerSyncRoomApplier(
             }
             transactionDao.insert(remote)
         } else {
-            transactionDao.update(remote)
+            transactionDao.update(SyncRemoteMerge.transaction(current, remote))
         }
     }
 
@@ -239,7 +254,9 @@ internal class CustomerSyncRoomApplier(
             val byKey = unknownPaymentDao.getByUniqueKey(remote.uniqueKey)
             if (byKey != null) {
                 if (remoteWins(byKey.updatedAt, byKey.syncVersion, 0, event)) {
-                    unknownPaymentDao.update(remote.copy(id = byKey.id, syncId = byKey.syncId))
+                    unknownPaymentDao.update(
+                        SyncRemoteMerge.unknownPayment(byKey, remote.copy(syncId = byKey.syncId))
+                    )
                 }
                 return
             }
@@ -251,7 +268,7 @@ internal class CustomerSyncRoomApplier(
             }
             unknownPaymentDao.insert(remote)
         } else {
-            unknownPaymentDao.update(remote)
+            unknownPaymentDao.update(SyncRemoteMerge.unknownPayment(current, remote))
         }
     }
 
@@ -285,7 +302,13 @@ internal class CustomerSyncRoomApplier(
         if (p.optBoolean("deleted", false)) {
             val existing = current ?: if (normalizedNumber.isNotBlank()) ignoredNumberDao.getByNumber(normalizedNumber) else null
             if (existing != null) {
-                ignoredNumberDao.update(existing.copy(deletedAt = event.updatedAt, updatedAt = event.updatedAt))
+                ignoredNumberDao.update(
+                    existing.copy(
+                        deletedAt = event.updatedAt,
+                        updatedAt = event.updatedAt,
+                        syncVersion = event.entityVersion
+                    )
+                )
             }
             return
         }

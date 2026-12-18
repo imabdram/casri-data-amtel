@@ -83,15 +83,15 @@ private val CasriLightColorScheme = lightColorScheme(
 
 private val CasriDarkColorScheme = darkColorScheme(
     primary = CasriDarkPrimary,
-    onPrimary = CasriRedDeep,
+    onPrimary = Color.White,
     primaryContainer = CasriDarkPrimaryContainer,
     onPrimaryContainer = CasriDarkOnPrimaryContainer,
-    secondary = CasriRose,
-    onSecondary = CasriRedDeep,
+    secondary = CasriDarkLink,
+    onSecondary = CasriDarkBackground,
     secondaryContainer = CasriDarkPrimaryContainer,
     onSecondaryContainer = CasriDarkOnPrimaryContainer,
-    tertiary = CasriRose,
-    onTertiary = CasriRedDeep,
+    tertiary = CasriDarkLink,
+    onTertiary = CasriDarkBackground,
     tertiaryContainer = CasriDarkPrimaryContainer,
     onTertiaryContainer = CasriDarkOnPrimaryContainer,
     background = CasriDarkBackground,
@@ -126,8 +126,8 @@ fun CasriDataAmtelTheme(
             warning = CasriDarkWarning,
             onWarning = Color(0xFF2E1D05),
             warningContainer = CasriDarkWarningContainer,
-            accent = CasriRose,
-            onAccent = CasriRedDeep,
+            accent = CasriDarkLink,
+            onAccent = CasriDarkBackground,
             mutedSurface = CasriDarkSurfaceMuted,
             subtleText = CasriDarkTextSecondary
         )

@@ -30,7 +30,7 @@ export const MAX_SYNC_UPLOAD_EVENTS: number;
 export const MAX_SYNC_RETURN_EVENTS: number;
 export function validateSyncRequest(value: unknown):
   | { ok: true; data: CustomerSyncRequest }
-  | { ok: false; error: string };
+  | { ok: false; code: "invalid_request" | "invalid_event"; error: string };
 export function processCustomerSync(
   accountId: string,
   request: CustomerSyncRequest,

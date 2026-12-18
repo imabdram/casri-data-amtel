@@ -281,4 +281,41 @@ class MigrationTest {
         }
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion13To14WithLocalRecoveryDefault() {
+        helper.createDatabase(TEST_DB, 13).apply {
+            execSQL(
+                """
+                INSERT INTO transactions
+                    (uniqueKey, provider, customerName, payingNumber, rechargeNumber, amount, plan,
+                     ussdCode, status, rawSms, timestamp, receivedAt, fingerprint, syncId, syncVersion, updatedAt)
+                VALUES
+                    ('tx-remote-1', 'SAHAL', 'Test', '710000001', '710000002', 1.0, 'BULAAL',
+                     'PIN', 'QUEUED', '', 1000, 1000, 'fp-remote-1', '11111111-1111-4111-8111-111111111111', 1, 1000),
+                    ('tx-local-1', 'SAHAL', 'Test', '710000001', '710000002', 1.0, 'BULAAL',
+                     '*918*710000002*1*PIN#', 'QUEUED', '', 1000, 1000, 'fp-local-1', '22222222-2222-4222-8222-222222222222', 1, 1000)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            14,
+            true,
+            AppDatabase.MIGRATION_13_14
+        )
+        migrated.query("SELECT uniqueKey, remoteApplied FROM transactions ORDER BY uniqueKey").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("tx-local-1", cursor.getString(0))
+            assertEquals(0, cursor.getInt(1))
+            assertTrue(cursor.moveToNext())
+            // A pre-update synced row is identified by the bare placeholder and marked remote.
+            assertEquals("tx-remote-1", cursor.getString(0))
+            assertEquals(1, cursor.getInt(1))
+        }
+        migrated.close()
+    }
 }

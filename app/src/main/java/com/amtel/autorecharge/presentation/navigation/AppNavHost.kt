@@ -34,7 +34,6 @@ fun AppNavHost(
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
                     viewModel = hiltViewModel(),
-                    onOpenUnknownPayments = { navController.navigateToTopLevel(Screen.UnknownPayments.route) },
                     onOpenCustomers = { navController.navigateToTopLevel(Screen.Customers.route) },
                     onOpenTransactions = { navController.navigateToTopLevel(Screen.Transactions.route) },
                     onOpenSettings = { navController.navigateToTopLevel(Screen.Settings.route) },

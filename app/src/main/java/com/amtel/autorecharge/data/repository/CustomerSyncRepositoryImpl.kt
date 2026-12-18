@@ -9,13 +9,18 @@ import com.amtel.autorecharge.data.online.CustomerSyncClient
 import com.amtel.autorecharge.data.online.CustomerSyncAttentionMessages
 import com.amtel.autorecharge.data.online.CustomerSyncConfigurationException
 import com.amtel.autorecharge.data.online.CustomerSyncHttpException
+import com.amtel.autorecharge.data.online.OnlineAuthRepository
+import com.amtel.autorecharge.data.online.OnlineSession
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.online.CustomerSyncWorkScheduler
+import com.amtel.autorecharge.data.online.SyncAttention
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncAttempt
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.sync.CustomerSyncTriggerPolicy
+import com.amtel.autorecharge.domain.sync.SyncAttentionRecoveryPolicy
+import com.amtel.autorecharge.data.sync.SyncUploadPlanner
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -40,7 +45,8 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     private val database: AppDatabase,
     private val sessionStore: OnlineSessionStore,
     private val connectivityMonitor: ConnectivityMonitor,
-    private val workScheduler: CustomerSyncWorkScheduler
+    private val workScheduler: CustomerSyncWorkScheduler,
+    private val authRepository: OnlineAuthRepository
 ) : CustomerSyncRepository {
     private val outboxDao = database.customerSyncOutboxDao()
     private val stateDao = database.customerSyncStateDao()
@@ -50,8 +56,9 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(CustomerSyncUiState())
     private val _isRunning = MutableStateFlow(false)
-    private val _attentionMessage = MutableStateFlow<String?>(null)
+    private val _attention = MutableStateFlow<SyncAttention?>(null)
     private val _syncError = MutableStateFlow<String?>(null)
+    private var lastSessionIdentity: String? = sessionStore.get()?.identityKey()
     private val _remoteEventsRemain = MutableStateFlow(false)
     private val syncLock = kotlinx.coroutines.sync.Mutex()
     override val state: StateFlow<CustomerSyncUiState> = _state
@@ -64,9 +71,10 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 connectivityMonitor.online,
                 sessionStore.session,
                 _isRunning,
-                _attentionMessage,
+                _attention,
                 _remoteEventsRemain,
-                _syncError
+                _syncError,
+                outboxDao.observeBlockedCount()
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
                 val pending = values[0] as Int
@@ -79,17 +87,20 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 @Suppress("UNCHECKED_CAST")
                 val running = values[4] as Boolean
                 @Suppress("UNCHECKED_CAST")
-                val attention = values[5] as String?
+                val attention = values[5] as SyncAttention?
                 @Suppress("UNCHECKED_CAST")
                 val hasMoreRemote = values[6] as Boolean
                 @Suppress("UNCHECKED_CAST")
                 val syncError = values[7] as String?
+                @Suppress("UNCHECKED_CAST")
+                val blocked = values[8] as Int
                 val eligibleSession = session?.takeIf {
                     !it.passwordChangeRequired && it.deviceId.isNotBlank() &&
                         syncState != null && syncState.accountId == it.accountId && syncState.deviceId == it.deviceId
                 }
                 val message = when {
-                    attention != null -> attention
+                    attention != null -> attention.message
+                    blocked > 0 -> "Some saved changes could not be uploaded. They are kept on this phone; tap Sync to retry after updating the app."
                     syncError != null -> syncError
                     !online -> "Waiting for connection. Saved records remain available on this phone."
                     eligibleSession == null -> "Sign in to an active account to sync records."
@@ -111,11 +122,27 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 CustomerSyncUiState(
                     status = status,
                     pendingCount = pending,
+                    blockedCount = blocked,
                     lastSuccessfulSyncAt = syncState?.lastSuccessfulSyncAt,
                     canSync = online && eligibleSession != null && attention == null,
+                    attentionKind = attention?.kind,
                     message = message
                 )
             }.collect { _state.value = it }
+        }
+        scope.launch {
+            sessionStore.session.collect { session ->
+                val identity = session?.identityKey()
+                if (identity != lastSessionIdentity) {
+                    lastSessionIdentity = identity
+                    // A new sign-in, device registration, or sign-out invalidates the old
+                    // attention reason. A configuration error cannot change at runtime.
+                    if (SyncAttentionRecoveryPolicy.clearsOnSessionChange(_attention.value?.kind)) {
+                        _attention.value = null
+                    }
+                    _syncError.value = null
+                }
+            }
         }
         scope.launch {
             combine(connectivityMonitor.online, sessionStore.session) { online, session ->
@@ -148,6 +175,14 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncNow(): CustomerSyncAttempt =
+        withContext(Dispatchers.IO) {
+            // An explicit/manual sync is the recovery path for events quarantined earlier and
+            // for a recoverable attention state. Retrying is safe: the same error is re-detected.
+            outboxDao.requeueBlocked()
+            performSync(ignoreBackoff = true, allowAttentionRecovery = true)
+        }
+
+    override suspend fun syncInBackground(): CustomerSyncAttempt =
         withContext(Dispatchers.IO) { performSync(ignoreBackoff = true) }
 
     override suspend fun pendingCount(): Int = outboxDao.count()
@@ -169,14 +204,14 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 )
             )
         }
-        _attentionMessage.value = null
+        _attention.value = null
         _syncError.value = null
     }
 
     override suspend fun switchAccount(accountId: String, deviceId: String) {
         syncLock.withLock {
             accountSwitchCleaner.clearForAccountSwitch(accountId, deviceId)
-            _attentionMessage.value = null
+            _attention.value = null
             _syncError.value = null
             _remoteEventsRemain.value = false
         }
@@ -186,60 +221,112 @@ class CustomerSyncRepositoryImpl @Inject constructor(
         performSync(ignoreBackoff = false)
     }
 
-    private suspend fun performSync(ignoreBackoff: Boolean): CustomerSyncAttempt {
+    private suspend fun performSync(
+        ignoreBackoff: Boolean,
+        allowAttentionRecovery: Boolean = false
+    ): CustomerSyncAttempt {
         if (!syncLock.tryLock()) return CustomerSyncAttempt.ALREADY_RUNNING
         try {
-            val session = sessionStore.get() ?: return CustomerSyncAttempt.NOT_READY
+            var session = sessionStore.get() ?: return CustomerSyncAttempt.NOT_READY
             if (!connectivityMonitor.online.value) return CustomerSyncAttempt.RETRY
             if (session.passwordChangeRequired || session.deviceId.isBlank()) return CustomerSyncAttempt.NOT_READY
             val syncState = stateDao.get()
             if (syncState == null || syncState.accountId != session.accountId || syncState.deviceId != session.deviceId) {
                 return CustomerSyncAttempt.NOT_READY
             }
-            if (_attentionMessage.value != null) return CustomerSyncAttempt.NEEDS_ATTENTION
+            val attention = _attention.value
+            if (attention != null) {
+                if (!SyncAttentionRecoveryPolicy.canRetry(attention.kind, allowAttentionRecovery)) {
+                    return CustomerSyncAttempt.NEEDS_ATTENTION
+                }
+                // A manual retry re-checks the server. The same failure is reported again,
+                // but a fixed session/device/account can recover without restarting the app.
+                _attention.value = null
+            }
             _isRunning.value = true
             val backoffNow = if (ignoreBackoff) Long.MAX_VALUE else System.currentTimeMillis()
             var cursor = syncState.cursor
+            var deviceRecoveryAttempted = false
             while (true) {
                 val batch = outboxDao.getReady(backoffNow, MAX_UPLOAD_EVENTS)
-                val response = try {
-                    client.post(
-                        sessionToken = session.sessionCookies,
-                        deviceId = session.deviceId,
-                        cursor = cursor,
-                        outbox = batch
-                    )
-                } catch (failure: CustomerSyncHttpException) {
-                    if (failure.statusCode in setOf(400, 401, 403, 409)) {
-                        _attentionMessage.value = CustomerSyncAttentionMessages.forCode(failure.errorCode)
+                val planner = SyncUploadPlanner(batch)
+                while (true) {
+                    val segment = planner.nextSegment() ?: break
+                    val response = try {
+                        client.post(
+                            sessionToken = session.sessionCookies,
+                            deviceId = session.deviceId,
+                            cursor = cursor,
+                            outbox = segment
+                        )
+                    } catch (failure: CustomerSyncHttpException) {
+                        when (failure.statusCode) {
+                            400 -> {
+                                if (failure.errorCode == CustomerSyncAttentionMessages.INVALID_REQUEST_CODE) {
+                                    // The request itself is malformed (device, cursor, shape), so
+                                    // no event is to blame and nothing may be quarantined.
+                                    _attention.value = CustomerSyncAttentionMessages.forCode(failure.errorCode, 400)
+                                    return CustomerSyncAttempt.NEEDS_ATTENTION
+                                }
+                                // The server validates the whole batch. Isolate the invalid
+                                // event instead of wedging every later event behind it.
+                                val blocked = planner.onRejected()
+                                if (blocked != null) {
+                                    outboxDao.markBlocked(listOf(blocked.eventId))
+                                }
+                                continue
+                            }
+                            401, 403, 409 -> {
+                                // A revoked/unregistered device can often be re-established with
+                                // the existing session. Do it once, then retry the same segment.
+                                if (failure.statusCode == 409 && !deviceRecoveryAttempted &&
+                                    recoverDeviceRegistration()
+                                ) {
+                                    deviceRecoveryAttempted = true
+                                    session = sessionStore.get() ?: return CustomerSyncAttempt.NOT_READY
+                                    cursor = stateDao.get()?.cursor ?: cursor
+                                    continue
+                                }
+                                _attention.value = CustomerSyncAttentionMessages.forCode(
+                                    failure.errorCode,
+                                    failure.statusCode
+                                )
+                                return CustomerSyncAttempt.NEEDS_ATTENTION
+                            }
+                            else -> {
+                                scheduleRetry(batch)
+                                return CustomerSyncAttempt.RETRY
+                            }
+                        }
+                    } catch (failure: CustomerSyncConfigurationException) {
+                        _attention.value = CustomerSyncAttentionMessages.configuration(
+                            failure.message ?: CustomerSyncAttentionMessages.CONFIGURATION
+                        )
                         return CustomerSyncAttempt.NEEDS_ATTENTION
-                    } else {
+                    } catch (_: Exception) {
                         scheduleRetry(batch)
+                        return CustomerSyncAttempt.RETRY
                     }
-                    return CustomerSyncAttempt.RETRY
-                } catch (failure: CustomerSyncConfigurationException) {
-                    _attentionMessage.value = failure.message
-                    return CustomerSyncAttempt.NEEDS_ATTENTION
-                } catch (_: Exception) {
-                    scheduleRetry(batch)
-                    return CustomerSyncAttempt.RETRY
+                    val oldCursor = cursor
+                    try {
+                        roomApplier.applyResponse(
+                            acknowledgedEventIds = segment.map { it.eventId },
+                            events = response.events,
+                            cursor = response.cursor,
+                            localDeviceId = session.deviceId
+                        )
+                    } catch (_: Exception) {
+                        scheduleRetry(batch)
+                        return CustomerSyncAttempt.RETRY
+                    }
+                    cursor = response.cursor
+                    planner.onUploaded()
+                    val moreRemoteEvents = response.events.size == MAX_RETURNED_EVENTS && cursor > oldCursor
+                    _remoteEventsRemain.value = moreRemoteEvents
+                    _syncError.value = null
                 }
-                val oldCursor = cursor
-                try {
-                    roomApplier.applyResponse(
-                        acknowledgedEventIds = batch.map { it.eventId },
-                        events = response.events,
-                        cursor = response.cursor
-                    )
-                } catch (_: Exception) {
-                    scheduleRetry(batch)
-                    return CustomerSyncAttempt.RETRY
-                }
-                cursor = response.cursor
-                val moreRemoteEvents = response.events.size == MAX_RETURNED_EVENTS && cursor > oldCursor
-                _remoteEventsRemain.value = moreRemoteEvents
-                _syncError.value = null
-                if (moreRemoteEvents) continue
+                scheduleNextPendingRetry()
+                if (_remoteEventsRemain.value) continue
                 if (batch.isNotEmpty()) continue
                 break
             }
@@ -249,6 +336,19 @@ class CustomerSyncRepositoryImpl @Inject constructor(
             _isRunning.value = false
             syncLock.unlock()
         }
+    }
+
+    /**
+     * Re-registers this installation using the current session. It only succeeds while the
+     * session is still valid; an expired session is surfaced as an authentication error.
+     */
+    private suspend fun recoverDeviceRegistration(): Boolean {
+        val current = sessionStore.get() ?: return false
+        val prepared = authRepository.prepareSession(current).getOrNull() ?: return false
+        if (prepared.accountId != current.accountId) return false
+        sessionStore.save(prepared)
+        activateAccount(prepared.accountId, prepared.deviceId)
+        return true
     }
 
     private suspend fun scheduleRetry(batch: List<CustomerSyncOutboxEntity>) {
@@ -284,6 +384,10 @@ class CustomerSyncRepositoryImpl @Inject constructor(
         private const val RETRY_MAX_DELAY_MS = 6 * 60 * 60 * 1000L
     }
 }
+
+/** Changes whenever sign-in, device registration, or account identity changes. */
+private fun OnlineSession.identityKey(): String =
+    "$accountId|$deviceId|${sessionCookies.hashCode()}|$passwordChangeRequired"
 
 @Module
 @InstallIn(SingletonComponent::class)

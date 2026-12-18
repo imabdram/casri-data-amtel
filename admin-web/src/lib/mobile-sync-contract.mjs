@@ -20,14 +20,19 @@ const customerFields = new Set([
   "createdAt",
   "updatedAt",
 ]);
-const sharedEntityTypes = new Set(["customer", "transaction", "unknown_payment", "external_recharge", "ignored_number"]);
+const sharedEntityTypes = new Set([
+  "customer", "transaction", "unknown_payment", "external_recharge", "ignored_number",
+  "amtel_sales_event"
+]);
 const sharedPayloadFields = new Set([
   "schemaVersion", "eventType", "provider", "amount", "status", "plan", "customerRef",
   "providerEventAt", "observedAt", "recordedAt", "senderName", "isDismissed", "rechargeNumber",
   "confirmationRef", "newEvcBalance", "normalizedNumber", "ignoredAt",
   // sanitized fields needed to reconstruct shared read models
   "updatedAt", "timestamp", "uniqueKey", "fingerprint", "customerName", "payingNumber",
-  "errorMessage", "amtelConfirmationRef", "sentAt", "deleted", "providerEventTimestamp", "receivedAt"
+  "errorMessage", "amtelConfirmationRef", "sentAt", "deleted", "providerEventTimestamp", "receivedAt",
+  // Amtel sale/reversal read model
+  "eventRef", "isReversal", "reversedRef"
 ]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,18 +90,25 @@ function isSyncEvent(event) {
     && (payload.status === undefined || typeof payload.status === "string")
     && (payload.customerRef === undefined || payload.customerRef === null || (typeof payload.customerRef === "string" && uuidPattern.test(payload.customerRef)))
     && (payload.observedAt === undefined || Number.isSafeInteger(payload.observedAt))
-    && (payload.recordedAt === undefined || Number.isSafeInteger(payload.recordedAt));
+    && (payload.recordedAt === undefined || Number.isSafeInteger(payload.recordedAt))
+    && (payload.eventRef === undefined || typeof payload.eventRef === "string")
+    && (payload.isReversal === undefined || typeof payload.isReversal === "boolean")
+    && (payload.reversedRef === undefined || typeof payload.reversedRef === "string");
 }
 
 export function validateSyncRequest(value) {
+  // Request-level problems (shape, device, cursor, batch size) must not be mistaken for a
+  // single bad event: Android only quarantines individual events for `invalid_event`.
   if (!isRecord(value) || Object.keys(value).some((key) => !requestFields.has(key))) {
-    return { ok: false, error: "Invalid sync request." };
+    return { ok: false, code: "invalid_request", error: "Invalid sync request." };
   }
   if (typeof value.deviceId !== "string" || !uuidPattern.test(value.deviceId)
     || !Number.isSafeInteger(value.cursor) || value.cursor < 0
-    || !Array.isArray(value.events) || value.events.length > MAX_SYNC_UPLOAD_EVENTS
-    || !value.events.every(isSyncEvent)) {
-    return { ok: false, error: "The sync batch contains an unsupported or invalid event." };
+    || !Array.isArray(value.events) || value.events.length > MAX_SYNC_UPLOAD_EVENTS) {
+    return { ok: false, code: "invalid_request", error: "Invalid sync request." };
+  }
+  if (!value.events.every(isSyncEvent)) {
+    return { ok: false, code: "invalid_event", error: "The sync batch contains an unsupported or invalid event." };
   }
   return { ok: true, data: value };
 }

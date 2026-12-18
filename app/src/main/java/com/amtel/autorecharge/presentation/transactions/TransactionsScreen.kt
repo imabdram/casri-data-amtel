@@ -295,6 +295,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             }?.label ?: BundleDefaults.all.firstOrNull {
                 it.plan == transaction.plan && it.amount == transaction.amount
             }?.label,
+            showRemoteRecharge = !state.amtelSimReady,
             onDismiss = viewModel::clearSelection,
             onRetry = {
                 confirmAction = ConfirmRecharge(
@@ -463,6 +464,7 @@ private fun TransactionEntity.toListItem(): TransactionListItem = TransactionLis
 private fun TransactionDetailsSheet(
     transaction: TransactionEntity,
     bundleLabel: String?,
+    showRemoteRecharge: Boolean,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onApprove: () -> Unit,
@@ -581,21 +583,25 @@ private fun TransactionDetailsSheet(
             when (transaction.status) {
                 TransactionStatus.FAILED -> {
                     CasriPrimaryButton(text = "Retry recharge", onClick = onRetry, modifier = Modifier.fillMaxWidth())
-                    CasriSecondaryButton(
-                        text = "Recharge on another phone",
-                        onClick = onRemoteRecharge,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (showRemoteRecharge) {
+                        CasriSecondaryButton(
+                            text = "Recharge on another phone",
+                            onClick = onRemoteRecharge,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 
                 TransactionStatus.MANUAL_REVIEW -> {
                     CasriPrimaryButton(text = "Approve & Send", onClick = onApprove, modifier = Modifier.fillMaxWidth())
-                    CasriSecondaryButton(
-                        text = "Recharge on another phone",
-                        onClick = onRemoteRecharge,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (showRemoteRecharge) {
+                        CasriSecondaryButton(
+                            text = "Recharge on another phone",
+                            onClick = onRemoteRecharge,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 

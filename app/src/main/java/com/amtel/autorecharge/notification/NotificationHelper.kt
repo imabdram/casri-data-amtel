@@ -59,7 +59,9 @@ class NotificationHelper @Inject constructor(
         return NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setContentTitle(context.getString(R.string.service_active))
             .setContentText(context.getString(R.string.service_tap_to_open))
-            .setSmallIcon(R.drawable.ic_launcher)
+            // Dedicated monochrome status icon; the launcher artwork is colored and not a
+            // valid notification small icon on every OEM.
+            .setSmallIcon(R.drawable.ic_notification_service)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .build()

@@ -49,7 +49,11 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setSentAtIfMissing(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
-        transactionDao.setSentAtIfMissing(id, sentAt)
+        database.withTransaction {
+            // Recovery fills a missing sentAt on an already-SENT row. It is part of the
+            // synchronized read model, so enqueue the updated row when it actually changes.
+            if (transactionDao.setSentAtIfMissing(id, sentAt) > 0) touchAndEnqueue(id)
+        }
     }
 
     override fun getSince(startOfDay: Long): Flow<List<TransactionEntity>> =
@@ -156,6 +160,9 @@ class TransactionRepositoryImpl @Inject constructor(
     ) = withContext(Dispatchers.IO) {
         database.withTransaction {
             transactionDao.updateStatus(id, status, errorMessage)
+            // A user-initiated retry re-queues the row; startup recovery must treat it as
+            // this phone's work again instead of skipping it as a remote-only record.
+            if (status == TransactionStatus.QUEUED) transactionDao.clearRemoteApplied(id)
             touchAndEnqueue(id)
         }
     }
