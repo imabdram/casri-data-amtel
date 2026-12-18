@@ -178,6 +178,8 @@ Local auto-increment `id` values stay device-local and are never sent. `external
 
 The explicit “Amtel SIM is not on this device” role is stored in Settings DataStore, not Room, so it requires no Room schema migration. It is separate from the `-1` “no Amtel SIM selected” state. Either state disables recharge execution; choosing an Amtel SIM clears the explicit unavailable flag. Device registration sends only the resulting readiness boolean, never the Android SIM subscription ID.
 
+The server event store (`app.sync_events`) has no retention or expiry job: uploaded events are kept indefinitely until an approved retention policy is defined. Its `(account_id, sequence)` index supports cursor pagination for long histories. Local raw-SMS cleanup affects only SMS body columns, never structured history rows or server events.
+
 Background sync is scheduled by WorkManager and uses `customer_sync_outbox` and `customer_sync_state` for every synchronized entity type. Version 12 added the outbox `entityType` discriminator; version 13 adds the stable sync identity and version columns above; version 14 adds `transactions.remoteApplied`. The server also returns each event's origin `deviceId`, so a phone skips echoes of its own uploads instead of overwriting device-local fields. Local event creation and remote read-model application are implemented for customers, transactions, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events. Physical two-phone verification remains outstanding.
 
 Transaction history uses a lightweight projection and Paging 3; raw SMS text is not loaded for list rows. Full transaction entities remain available for validation, retry, confirmation, and audit operations.

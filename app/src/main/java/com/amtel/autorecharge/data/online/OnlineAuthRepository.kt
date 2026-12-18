@@ -4,6 +4,7 @@ import android.os.Build
 import com.amtel.autorecharge.BuildConfig
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.local.AmtelSimReadiness
+import com.amtel.autorecharge.domain.automation.OnlineSessionClearer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -47,7 +48,7 @@ data class RemoteRechargeRequest(
 class OnlineAuthRepository @Inject constructor(
     private val sessionStore: OnlineSessionStore,
     private val settings: SettingsDataStore
-) {
+) : OnlineSessionClearer {
     val isConfigured: Boolean get() =
         OnlineApiConfiguration.missingUrlMessage(BuildConfig.ONLINE_API_BASE_URL) == null
 
@@ -291,7 +292,11 @@ class OnlineAuthRepository @Inject constructor(
         return session.copy(deviceId = device.getString("deviceId"), passwordChangeRequired = false)
     }
 
-    fun signOut() = sessionStore.clear()
+    fun signOut() = clear()
+
+    override fun clear() {
+        sessionStore.clear()
+    }
 
     private fun post(path: String, body: JSONObject, sessionCookies: String? = null): JSONObject =
         request("POST", path, body, sessionCookies)

@@ -120,13 +120,19 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 onDismissRequest = viewModel::cancelAccountSwitch,
                 title = { Text("Switch operator account?") },
                 text = {
-                    Text(
+                    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                        Text("Switching clears this phone's customer, transaction, and payment history. Device settings remain. Finish any active or awaiting-confirmation recharge first.")
                         if (state.pendingOutboxCount > 0) {
-                            "Switching clears this phone's customer, transaction, and payment history, including ${state.pendingOutboxCount} unsynced customer change(s). Device settings remain. Finish any active or awaiting-confirmation recharge first."
-                        } else {
-                            "Switching clears this phone's customer, transaction, and payment history. Device settings remain. Finish any active or awaiting-confirmation recharge first."
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.account_switch_pending_upload_warning,
+                                    state.pendingOutboxCount,
+                                    state.pendingOutboxCount
+                                ),
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
-                    )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = viewModel::confirmAccountSwitch) { Text("Clear and switch") }
@@ -164,6 +170,50 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 },
                 dismissButton = {
                     TextButton(onClick = viewModel::cancelRemoveDevice) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            )
+        }
+
+        if (state.showSignOutConfirmation) {
+            val work = state.signOutWork
+            AlertDialog(
+                onDismissRequest = viewModel::cancelSignOut,
+                title = { Text(if (work.hasUnstoppableWork) "Sign out with recharge in progress?" else "Sign out?") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                        Text("Automatic recharge will be turned off. You can turn it back on after signing in.")
+                        if (work.sending > 0) {
+                            Text("${work.sending} recharge(s) are being sent right now and cannot be cancelled. Check the Amtel account before retrying.")
+                        }
+                        if (work.awaitingConfirmation > 0) {
+                            Text("${work.awaitingConfirmation} recharge(s) were sent and are waiting for the Amtel confirmation. Do not retry them.")
+                        }
+                        if (work.queued > 0) {
+                            Text("${work.queued} queued recharge(s) will not be sent.")
+                        }
+                        if (state.syncState.pendingCount > 0) {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.account_sign_out_pending_upload_warning,
+                                    state.syncState.pendingCount,
+                                    state.syncState.pendingCount
+                                )
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = viewModel::confirmSignOut,
+                        enabled = !state.busy
+                    ) {
+                        Text(stringResource(R.string.common_sign_out))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::cancelSignOut) {
                         Text(stringResource(R.string.common_cancel))
                     }
                 }
@@ -363,7 +413,7 @@ internal fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMod
         }
         CasriSecondaryButton(
             text = stringResource(if (required) R.string.common_sign_out else R.string.common_cancel),
-            onClick = if (required) viewModel::signOut else viewModel::cancelPasswordChange,
+            onClick = if (required) viewModel::requestSignOut else viewModel::cancelPasswordChange,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(CasriSpacing.Compact))
@@ -372,7 +422,6 @@ internal fun PasswordChangeContent(state: AccountViewModel.AccountState, viewMod
 
 @Composable
 private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: AccountViewModel) {
-    var showSignOutConfirmation by remember { mutableStateOf(false) }
     LaunchedEffect(state.signedIn, state.online, state.session?.deviceId) {
         viewModel.refreshDevices()
     }
@@ -402,31 +451,13 @@ private fun SignedInContent(state: AccountViewModel.AccountState, viewModel: Acc
                 Text(stringResource(R.string.account_change_password_title))
             }
             TextButton(
-                onClick = {
-                    if (state.syncState.pendingCount > 0) showSignOutConfirmation = true
-                    else viewModel.signOut()
-                },
+                onClick = viewModel::requestSignOut,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.common_sign_out))
             }
             Spacer(Modifier.height(CasriSpacing.Compact))
         }
-    }
-    if (showSignOutConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showSignOutConfirmation = false },
-            title = { Text("Sign out with pending uploads?") },
-            text = { Text("${state.syncState.pendingCount} customer change(s) are still waiting to upload. Signing out now may delay synchronization on this phone.") },
-            confirmButton = {
-                TextButton(onClick = { showSignOutConfirmation = false; viewModel.signOut() }) {
-                    Text(stringResource(R.string.common_sign_out))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutConfirmation = false }) { Text(stringResource(R.string.common_cancel)) }
-            }
-        )
     }
 }
 
@@ -746,7 +777,7 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                             modifier = Modifier.fillMaxWidth()
                         )
                         // Registration reuses the current session; if it expired, sign in again.
-                        TextButton(onClick = viewModel::signOut, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = viewModel::requestSignOut, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.account_sign_in_again))
                         }
                     }
@@ -758,7 +789,7 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                     }
                     SyncAttentionKind.ACCOUNT_ACCESS, SyncAttentionKind.CONFIGURATION -> Unit
                     SyncAttentionKind.AUTHENTICATION -> TextButton(
-                        onClick = viewModel::signOut,
+                        onClick = viewModel::requestSignOut,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.account_sign_in_again))

@@ -4,12 +4,12 @@ package com.amtel.autorecharge.presentation.onboarding
  * Ordered recharge-setup steps shown after the permission explanation.
  *
  * The order is intentional and shared by the UI, tests, and readiness copy:
- * overlay -> Amtel PIN -> Amtel SIM.
+ * Amtel SIM -> Amtel PIN -> overlay.
  */
 enum class OnboardingSetupStep(val position: Int, val title: String) {
-    OVERLAY(1, "Overlay permission"),
+    AMTEL_SIM(1, "Amtel SIM"),
     AMTEL_PIN(2, "Amtel PIN"),
-    AMTEL_SIM(3, "Amtel SIM")
+    OVERLAY(3, "Overlay permission")
 }
 
 /**

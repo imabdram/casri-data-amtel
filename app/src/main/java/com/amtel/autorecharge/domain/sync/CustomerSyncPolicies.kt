@@ -30,6 +30,19 @@ object CustomerSyncTriggerPolicy {
 }
 
 /**
+ * Pull pagination safety: only continue when the server filled a page *and* the cursor
+ * actually advanced, so a non-advancing server can never cause an infinite pull loop.
+ */
+object CustomerSyncPullPolicy {
+    fun hasMore(
+        returnedEvents: Int,
+        maxReturnedEvents: Int,
+        previousCursor: Long,
+        newCursor: Long
+    ): Boolean = returnedEvents == maxReturnedEvents && newCursor > previousCursor
+}
+
+/**
  * A needs-attention state must not last for the life of the process. A manual retry may
  * re-check any reason except missing build configuration, and a changed session/device
  * identity invalidates the old reason automatically.

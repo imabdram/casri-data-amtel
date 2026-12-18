@@ -1,5 +1,7 @@
 export const MAX_SYNC_UPLOAD_EVENTS = 100;
 export const MAX_SYNC_RETURN_EVENTS = 500;
+/** Defensive bound: real sanitized events are far smaller than this. */
+export const MAX_SYNC_EVENT_PAYLOAD_BYTES = 16_384;
 
 const requestFields = new Set(["deviceId", "cursor", "events"]);
 const eventFields = new Set([
@@ -48,6 +50,15 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Optional epoch-millis field: absent is fine, otherwise a non-negative safe integer. */
+function isOptionalTimestamp(value) {
+  return value === undefined || (Number.isSafeInteger(value) && value >= 0);
+}
+
+function payloadByteLength(payload) {
+  return new TextEncoder().encode(JSON.stringify(payload)).length;
+}
+
 function isCustomerPayload(value) {
   if (!isRecord(value) || Object.keys(value).some((key) => !customerFields.has(key))) return false;
   return typeof value.name === "string" && value.name.length > 0 && value.name.length <= 100
@@ -81,16 +92,24 @@ function isSyncEvent(event) {
   if (typeof event.eventId !== "string" || !uuidPattern.test(event.eventId)
     || typeof event.entityId !== "string" || !uuidPattern.test(event.entityId)
     || !Number.isSafeInteger(event.entityVersion) || event.entityVersion < 1
-    || !isRecord(event.payload) || Object.keys(event.payload).some((key) => !sharedPayloadFields.has(key))) return false;
+    || !isRecord(event.payload) || Object.keys(event.payload).some((key) => !sharedPayloadFields.has(key))
+    || payloadByteLength(event.payload) > MAX_SYNC_EVENT_PAYLOAD_BYTES) return false;
   const payload = event.payload;
   return payload.schemaVersion === 1
-    && typeof payload.eventType === "string"
-    && (payload.provider === undefined || typeof payload.provider === "string")
+    && typeof payload.eventType === "string" && payload.eventType.length > 0 && payload.eventType.length <= 64
+    && (payload.provider === undefined || (typeof payload.provider === "string" && payload.provider.length <= 32))
     && (payload.amount === undefined || (typeof payload.amount === "number" && Number.isFinite(payload.amount) && payload.amount >= 0))
-    && (payload.status === undefined || typeof payload.status === "string")
+    && (payload.status === undefined || (typeof payload.status === "string" && payload.status.length <= 32))
+    && (payload.plan === undefined || plans.has(payload.plan))
     && (payload.customerRef === undefined || payload.customerRef === null || (typeof payload.customerRef === "string" && uuidPattern.test(payload.customerRef)))
-    && (payload.observedAt === undefined || Number.isSafeInteger(payload.observedAt))
-    && (payload.recordedAt === undefined || Number.isSafeInteger(payload.recordedAt))
+    && isOptionalTimestamp(payload.observedAt)
+    && isOptionalTimestamp(payload.recordedAt)
+    && isOptionalTimestamp(payload.updatedAt)
+    && isOptionalTimestamp(payload.timestamp)
+    && isOptionalTimestamp(payload.receivedAt)
+    && isOptionalTimestamp(payload.ignoredAt)
+    && isOptionalTimestamp(payload.sentAt)
+    && isOptionalTimestamp(payload.providerEventTimestamp)
     && (payload.eventRef === undefined || typeof payload.eventRef === "string")
     && (payload.isReversal === undefined || typeof payload.isReversal === "boolean")
     && (payload.reversedRef === undefined || typeof payload.reversedRef === "string");

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { randomUUID } from "node:crypto";
 import {
+  MAX_SYNC_EVENT_PAYLOAD_BYTES,
+  MAX_SYNC_RETURN_EVENTS,
+  MAX_SYNC_UPLOAD_EVENTS,
   MobileSyncDeviceError,
   processCustomerSync,
   validateSyncRequest,
@@ -141,6 +145,32 @@ test("accepts Amtel sale and reversal read-model events", () => {
   })])).ok, false);
 });
 
+test("rejects oversized shared payloads, invalid timestamps, and unknown plans", () => {
+  const base = { schemaVersion: 1, eventType: "transaction_upsert", updatedAt: 1 };
+  const valid = event({ entityType: "transaction", payload: base });
+  const oversized = event({
+    entityType: "transaction",
+    payload: { ...base, errorMessage: "x".repeat(MAX_SYNC_EVENT_PAYLOAD_BYTES) },
+  });
+  const negativeTimestamp = event({
+    entityType: "transaction",
+    payload: { ...base, updatedAt: -1 },
+  });
+  const fractionalTimestamp = event({
+    entityType: "transaction",
+    payload: { ...base, receivedAt: 1.5 },
+  });
+  const unknownPlan = event({
+    entityType: "transaction",
+    payload: { ...base, plan: "NOT_A_PLAN" },
+  });
+
+  assert.equal(validateSyncRequest(request(deviceA, [valid])).ok, true);
+  for (const rejected of [oversized, negativeTimestamp, fractionalTimestamp, unknownPlan]) {
+    assert.equal(validateSyncRequest(request(deviceA, [rejected])).ok, false);
+  }
+});
+
 test("accepts transaction status updates and unknown-payment tombstones", () => {
   const transaction = event({
     entityType: "transaction",
@@ -250,4 +280,42 @@ test("two registered devices converge by pulling the same customer event", async
   // Origin is returned so a phone can skip echoes of its own uploads.
   assert.equal(phoneB.events[0].deviceId, deviceA);
   assert.equal(phoneB.cursor, 1);
+});
+
+test("a fresh device restores a multi-page history without skipping events", async () => {
+  const store = new MemorySyncStore();
+  store.devices.set(deviceA, { accountId: accountA });
+  store.devices.set(deviceB, { accountId: accountA });
+
+  const total = MAX_SYNC_RETURN_EVENTS + 25;
+  const entityIds = [];
+  for (let start = 0; start < total; start += MAX_SYNC_UPLOAD_EVENTS) {
+    const batch = Array.from(
+      { length: Math.min(MAX_SYNC_UPLOAD_EVENTS, total - start) },
+      (_, index) => {
+        const entityId = randomUUID();
+        entityIds.push(entityId);
+        return event({
+          eventId: randomUUID(),
+          entityId,
+          payload: { ...event().payload, name: `Synthetic Customer ${start + index}` },
+        });
+      },
+    );
+    await processCustomerSync(accountA, validated(request(deviceA, batch)), store);
+  }
+
+  // A brand-new installation starts at cursor 0 and pulls page by page.
+  let cursor = 0;
+  const pulled = [];
+  for (let pages = 0; pages < 20; pages++) {
+    const page = await processCustomerSync(accountA, validated(request(deviceB, [], cursor)), store);
+    pulled.push(...page.events.map((saved) => saved.entityId));
+    cursor = page.cursor;
+    if (page.events.length < MAX_SYNC_RETURN_EVENTS) break;
+  }
+
+  assert.equal(pulled.length, total);
+  assert.equal(new Set(pulled).size, total);
+  assert.deepEqual(new Set(pulled), new Set(entityIds));
 });

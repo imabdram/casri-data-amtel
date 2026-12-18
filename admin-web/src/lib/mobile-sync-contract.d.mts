@@ -28,6 +28,7 @@ export class MobileSyncDeviceError extends Error {}
 
 export const MAX_SYNC_UPLOAD_EVENTS: number;
 export const MAX_SYNC_RETURN_EVENTS: number;
+export const MAX_SYNC_EVENT_PAYLOAD_BYTES: number;
 export function validateSyncRequest(value: unknown):
   | { ok: true; data: CustomerSyncRequest }
   | { ok: false; code: "invalid_request" | "invalid_event"; error: string };

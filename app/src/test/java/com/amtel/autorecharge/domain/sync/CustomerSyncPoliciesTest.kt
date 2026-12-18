@@ -74,6 +74,16 @@ class CustomerSyncPoliciesTest {
     }
 
     @Test
+    fun `pull continues only for a full page that advanced the cursor`() {
+        assertTrue(CustomerSyncPullPolicy.hasMore(500, 500, previousCursor = 10, newCursor = 510))
+        assertFalse(CustomerSyncPullPolicy.hasMore(499, 500, previousCursor = 10, newCursor = 509))
+        // A server that returns a full page without advancing must not loop forever.
+        assertFalse(CustomerSyncPullPolicy.hasMore(500, 500, previousCursor = 10, newCursor = 10))
+        assertFalse(CustomerSyncPullPolicy.hasMore(500, 500, previousCursor = 10, newCursor = 9))
+        assertFalse(CustomerSyncPullPolicy.hasMore(0, 500, previousCursor = 10, newCursor = 10))
+    }
+
+    @Test
     fun `manual retry can re-check every attention reason except missing configuration`() {
         for (kind in SyncAttentionKind.entries - SyncAttentionKind.CONFIGURATION) {
             assertTrue(kind.name, SyncAttentionRecoveryPolicy.canRetry(kind, allowRetry = true))

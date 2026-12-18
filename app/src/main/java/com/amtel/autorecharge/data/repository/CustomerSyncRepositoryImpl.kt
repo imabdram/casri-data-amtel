@@ -18,6 +18,7 @@ import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncAttempt
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.sync.CustomerSyncPullPolicy
 import com.amtel.autorecharge.domain.sync.CustomerSyncTriggerPolicy
 import com.amtel.autorecharge.domain.sync.SyncAttentionRecoveryPolicy
 import com.amtel.autorecharge.data.sync.SyncUploadPlanner
@@ -321,7 +322,12 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                     }
                     cursor = response.cursor
                     planner.onUploaded()
-                    val moreRemoteEvents = response.events.size == MAX_RETURNED_EVENTS && cursor > oldCursor
+                    val moreRemoteEvents = CustomerSyncPullPolicy.hasMore(
+                        returnedEvents = response.events.size,
+                        maxReturnedEvents = MAX_RETURNED_EVENTS,
+                        previousCursor = oldCursor,
+                        newCursor = cursor
+                    )
                     _remoteEventsRemain.value = moreRemoteEvents
                     _syncError.value = null
                 }

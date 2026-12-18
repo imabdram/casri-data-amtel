@@ -1,7 +1,6 @@
 package com.amtel.autorecharge.presentation.onboarding
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,7 +32,6 @@ class OnboardingSetupScreenTest {
         onSelectAmtel: (Int) -> Unit = {},
         onNotOnDevice: (Boolean) -> Unit = {},
         onSelectPayment: (Int) -> Unit = {},
-        onSavePin: () -> Unit = {},
         onSkipPin: () -> Unit = {}
     ) {
         composeRule.setContent {
@@ -54,7 +52,6 @@ class OnboardingSetupScreenTest {
                     simOptions = sims,
                     pinDraft = pinDraft,
                     onPinDraftChange = {},
-                    onSavePin = onSavePin,
                     onSkipPin = onSkipPin,
                     onEnableOverlay = onEnableOverlay,
                     onSelectAmtelSim = onSelectAmtel,
@@ -72,7 +69,6 @@ class OnboardingSetupScreenTest {
             onEnableOverlay = { calls++ },
             onSelectAmtel = { calls++ },
             onSelectPayment = { calls++ },
-            onSavePin = { calls++ },
             onSkipPin = { calls++ }
         )
 
@@ -146,33 +142,31 @@ class OnboardingSetupScreenTest {
     }
 
     @Test
-    fun invalidPinIsRejectedAndValidPinCanBeSaved() {
-        var saved = 0
-        show(
-            setup = OnboardingSetupState(),
-            pinDraft = "12",
-            onSavePin = { saved++ }
-        )
+    fun invalidPinShowsValidationAndHasNoSaveButton() {
+        show(setup = OnboardingSetupState(), pinDraft = "12")
 
         composeRule.onNodeWithText("Amtel PIN must be at least 4 digits.")
             .performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithText("Save PIN").assertIsNotEnabled()
-
-        assertEquals(0, saved)
+        composeRule.onNodeWithText("Save PIN").assertDoesNotExist()
     }
 
     @Test
-    fun validPinEnablesSaveAction() {
-        var saved = 0
-        show(
-            setup = OnboardingSetupState(),
-            pinDraft = "1234",
-            onSavePin = { saved++ }
-        )
+    fun validPinExplainsAutomaticSaveAndHasNoSaveButton() {
+        show(setup = OnboardingSetupState(), pinDraft = "1234")
 
-        composeRule.onNodeWithText("Save PIN").performScrollTo().performClick()
+        composeRule.onNodeWithText("PIN saves automatically when it is valid.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Save PIN").assertDoesNotExist()
+    }
 
-        assertEquals(1, saved)
+    @Test
+    fun setupStepsAreNumberedSimThenPinThenOverlay() {
+        show(setup = OnboardingSetupState())
+
+        composeRule.onNodeWithText("1. Amtel SIM").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2. Amtel PIN").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3. Overlay permission").performScrollTo().assertIsDisplayed()
     }
 }

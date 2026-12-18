@@ -165,8 +165,9 @@ internal class CustomerSyncRoomApplier(
             syncVersion = event.entityVersion,
             updatedAt = event.updatedAt,
             deletedAt = null,
-            // Another device's in-flight recharge is history here, never local USSD work.
-            remoteApplied = event.deviceId != null
+            // Any pulled transaction is history here, never local USSD work. This also
+            // covers older servers that do not return an origin deviceId.
+            remoteApplied = true
         )
         if (current == null) {
             val byKey = transactionDao.getByUniqueKey(remote.uniqueKey)

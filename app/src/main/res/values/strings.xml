@@ -163,8 +163,16 @@
     <string name="account_sync_pending">Pending</string>
     <string name="account_sync_last">Last synced</string>
     <plurals name="account_sync_pending_changes">
-        <item quantity="one">%1$d customer change</item>
-        <item quantity="other">%1$d customer changes</item>
+        <item quantity="one">%1$d saved change</item>
+        <item quantity="other">%1$d saved changes</item>
+    </plurals>
+    <plurals name="account_switch_pending_upload_warning">
+        <item quantity="one">%1$d unsynced saved change will be permanently discarded. It exists only on this phone until uploaded.</item>
+        <item quantity="other">%1$d unsynced saved changes will be permanently discarded. They exist only on this phone until uploaded.</item>
+    </plurals>
+    <plurals name="account_sign_out_pending_upload_warning">
+        <item quantity="one">%1$d saved change is still waiting to upload. It stays on this phone and syncs after you sign in again; uninstalling the app now would permanently lose it.</item>
+        <item quantity="other">%1$d saved changes are still waiting to upload. They stay on this phone and sync after you sign in again; uninstalling the app now would permanently lose them.</item>
     </plurals>
     <string name="account_sign_in_again">Sign in again</string>
     <string name="account_sync_status_offline">Offline</string>

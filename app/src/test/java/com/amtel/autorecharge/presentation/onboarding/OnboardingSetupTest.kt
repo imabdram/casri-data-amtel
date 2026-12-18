@@ -19,7 +19,7 @@ class OnboardingSetupTest {
     @Test
     fun `steps are in the required order`() {
         assertEquals(
-            listOf("OVERLAY", "AMTEL_PIN", "AMTEL_SIM"),
+            listOf("AMTEL_SIM", "AMTEL_PIN", "OVERLAY"),
             OnboardingSetupStep.entries.map { it.name }
         )
         assertEquals(listOf(1, 2, 3), OnboardingSetupStep.entries.map { it.position })
@@ -69,13 +69,15 @@ class OnboardingSetupTest {
             amtelSubscriptionId = -1,
             pinConfigured = false
         )
-        assertEquals(OnboardingSetupStep.OVERLAY, state.firstIncompleteStep)
+        assertEquals(OnboardingSetupStep.AMTEL_SIM, state.firstIncompleteStep)
 
-        val pinNext = state.copy(overlayGranted = true)
+        val pinNext = state.copy(amtelSubscriptionId = 1)
         assertEquals(OnboardingSetupStep.AMTEL_PIN, pinNext.firstIncompleteStep)
 
-        val amtelNext = pinNext.copy(pinConfigured = true)
-        assertEquals(OnboardingSetupStep.AMTEL_SIM, amtelNext.firstIncompleteStep)
+        val overlayNext = pinNext.copy(pinConfigured = true)
+        assertEquals(OnboardingSetupStep.OVERLAY, overlayNext.firstIncompleteStep)
+
+        assertNull(overlayNext.copy(overlayGranted = true).firstIncompleteStep)
     }
 
     @Test

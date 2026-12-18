@@ -73,7 +73,7 @@ data class OnboardingSimOption(val id: Int, val label: String)
  * permission request, settings screen, USSD call, SMS, or recharge on its own.
  *
  * Steps are always shown in [OnboardingSetupStep] order:
- * overlay -> Amtel PIN -> Amtel SIM.
+ * Amtel SIM -> Amtel PIN -> overlay.
  */
 @Composable
 fun PermissionOnboardingScreen(
@@ -88,7 +88,6 @@ fun PermissionOnboardingScreen(
     simOptions: List<OnboardingSimOption> = emptyList(),
     pinDraft: String = "",
     onPinDraftChange: (String) -> Unit = {},
-    onSavePin: () -> Unit = {},
     onSkipPin: () -> Unit = {},
     onEnableOverlay: () -> Unit = {},
     onReloadSims: () -> Unit = {},
@@ -129,97 +128,7 @@ fun PermissionOnboardingScreen(
                 }
             }
 
-            // 1. Overlay permission
-            SetupStep(
-                step = OnboardingSetupStep.OVERLAY,
-                statusText = if (setup.overlayGranted) "Allowed" else "Not allowed",
-                readiness = if (setup.overlayGranted) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
-            ) {
-                Text(
-                    "Allows the app to show the five-second Cancel recharge window before USSD is sent.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!setup.overlayGranted) {
-                    Text(
-                        "The countdown overlay is unavailable until this is allowed. Automatic recharge readiness is affected while the overlay setting is on.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    CasriSecondaryButton(
-                        text = "Enable overlay permission",
-                        onClick = onEnableOverlay,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // 2. Amtel PIN
-            var pinVisible by remember { mutableStateOf(false) }
-            val pinError = AmtelPinRules.validationError(pinDraft)
-            SetupStep(
-                step = OnboardingSetupStep.AMTEL_PIN,
-                statusText = when {
-                    setup.pinConfigured -> "Saved"
-                    setup.pinSkipped -> "No PIN (interactive USSD)"
-                    else -> "Not set"
-                },
-                readiness = if (setup.pinConfigured) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
-            ) {
-                Text(
-                    "The PIN is used to build the USSD command locally. It is encrypted on this phone and is never uploaded during sync.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = pinDraft,
-                    onValueChange = onPinDraftChange,
-                    label = { Text("Amtel PIN (optional)") },
-                    singleLine = true,
-                    isError = pinDraft.isNotEmpty() && pinError != null,
-                    visualTransformation = if (pinVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    trailingIcon = {
-                        IconButton(onClick = { pinVisible = !pinVisible }) {
-                            Icon(
-                                imageVector = if (pinVisible) {
-                                    Icons.Outlined.VisibilityOff
-                                } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
-                            )
-                        }
-                    },
-                    supportingText = {
-                        Text(
-                            when {
-                                pinDraft.isEmpty() -> "Leave empty to use interactive USSD."
-                                pinError != null -> pinError
-                                else -> "PIN looks valid. Tap Save PIN to store it."
-                            }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CasriSecondaryButton(
-                    text = "Save PIN",
-                    onClick = onSavePin,
-                    enabled = pinDraft.isNotEmpty() && pinError == null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!setup.pinConfigured && !setup.pinSkipped) {
-                    TextButton(onClick = onSkipPin) {
-                        Text("Continue without PIN (interactive USSD)")
-                    }
-                }
-            }
-
-            // 3. Amtel SIM
+            // 1. Amtel SIM
             val amtelLabel = simOptions.firstOrNull { it.id == setup.amtelSubscriptionId }?.label
             SetupStep(
                 step = OnboardingSetupStep.AMTEL_SIM,
@@ -287,6 +196,90 @@ fun PermissionOnboardingScreen(
                     Switch(
                         checked = setup.amtelSimNotOnDevice,
                         onCheckedChange = onAmtelNotOnDeviceChange
+                    )
+                }
+            }
+
+            // 2. Amtel PIN
+            var pinVisible by remember { mutableStateOf(false) }
+            val pinError = AmtelPinRules.validationError(pinDraft)
+            SetupStep(
+                step = OnboardingSetupStep.AMTEL_PIN,
+                statusText = when {
+                    setup.pinConfigured -> "Saved"
+                    setup.pinSkipped -> "No PIN (interactive USSD)"
+                    else -> "Not set"
+                },
+                readiness = if (setup.pinConfigured) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
+            ) {
+                Text(
+                    "The PIN is used to build the USSD command locally. It is encrypted on this phone and is never uploaded during sync.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = pinDraft,
+                    onValueChange = onPinDraftChange,
+                    label = { Text("Amtel PIN (optional)") },
+                    singleLine = true,
+                    isError = pinDraft.isNotEmpty() && pinError != null,
+                    visualTransformation = if (pinVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    trailingIcon = {
+                        IconButton(onClick = { pinVisible = !pinVisible }) {
+                            Icon(
+                                imageVector = if (pinVisible) {
+                                    Icons.Outlined.VisibilityOff
+                                } else {
+                                    Icons.Outlined.Visibility
+                                },
+                                contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
+                            )
+                        }
+                    },
+                    supportingText = {
+                        Text(
+                            when {
+                                pinDraft.isEmpty() -> "Leave empty to use interactive USSD."
+                                pinError != null -> pinError
+                                else -> "PIN saves automatically when it is valid."
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!setup.pinConfigured && !setup.pinSkipped) {
+                    TextButton(onClick = onSkipPin) {
+                        Text("Continue without PIN (interactive USSD)")
+                    }
+                }
+            }
+
+            // 3. Overlay permission
+            SetupStep(
+                step = OnboardingSetupStep.OVERLAY,
+                statusText = if (setup.overlayGranted) "Allowed" else "Not allowed",
+                readiness = if (setup.overlayGranted) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
+            ) {
+                Text(
+                    "Allows the app to show the five-second Cancel recharge window before USSD is sent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!setup.overlayGranted) {
+                    Text(
+                        "The countdown overlay is unavailable until this is allowed. Automatic recharge readiness is affected while the overlay setting is on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    CasriSecondaryButton(
+                        text = "Enable overlay permission",
+                        onClick = onEnableOverlay,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

@@ -3,14 +3,17 @@ package com.amtel.autorecharge.presentation.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.BuildConfig
+import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.ConnectivityMonitor
 import com.amtel.autorecharge.data.online.OnlineAuthRepository
 import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.data.online.OnlineSession
+import com.amtel.autorecharge.domain.automation.AccountAutomationCoordinator
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +27,10 @@ class AccountViewModel @Inject constructor(
     private val authRepository: OnlineAuthRepository,
     private val sessionStore: OnlineSessionStore,
     connectivityMonitor: ConnectivityMonitor,
-    private val syncRepository: CustomerSyncRepository
+    private val syncRepository: CustomerSyncRepository,
+    private val settings: SettingsDataStore,
+    private val transactionRepository: TransactionRepository,
+    private val automationCoordinator: AccountAutomationCoordinator
 ) : ViewModel() {
     private var candidateAccountSwitch: OnlineSession? = null
     private val _state = MutableStateFlow(
@@ -45,6 +51,9 @@ class AccountViewModel @Inject constructor(
         }.launchIn(viewModelScope)
         syncRepository.state.onEach { syncState ->
             _state.value = _state.value.copy(syncState = syncState)
+        }.launchIn(viewModelScope)
+        settings.masterSwitch.onEach { masterSwitchOn ->
+            _state.value = _state.value.copy(masterSwitchOn = masterSwitchOn)
         }.launchIn(viewModelScope)
         sessionStore.session.value?.takeIf { !it.passwordChangeRequired && it.deviceId.isNotBlank() }?.let { session ->
             viewModelScope.launch {
@@ -131,6 +140,9 @@ class AccountViewModel @Inject constructor(
                         syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
                     }
                     authRepository.saveSession(prepared)
+                    // Signing in never re-enables automatic recharge; the switch
+                    // stays OFF until the operator turns it on explicitly.
+                    automationCoordinator.signIn()
                     _state.value = _state.value.copy(
                         busy = false,
                         signedIn = true,
@@ -190,9 +202,59 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun signOut() {
-        authRepository.signOut()
+    /** Confirms first when sign-out changes automation or leaves work in flight. */
+    fun requestSignOut() {
+        if (_state.value.busy) return
+        viewModelScope.launch {
+            val work = SignOutWorkSummary(
+                queued = transactionRepository.getQueued().size,
+                sending = transactionRepository.getSending().size,
+                awaitingConfirmation = transactionRepository.getSent().size
+            )
+            val current = _state.value
+            if (SignOutPromptPolicy.shouldConfirm(current.masterSwitchOn, work, current.syncState.pendingCount)) {
+                _state.value = current.copy(showSignOutConfirmation = true, signOutWork = work)
+            } else {
+                performSignOut()
+            }
+        }
+    }
+
+    fun cancelSignOut() {
         _state.value = _state.value.copy(
+            showSignOutConfirmation = false,
+            signOutWork = SignOutWorkSummary()
+        )
+    }
+
+    fun confirmSignOut() {
+        if (_state.value.busy) return
+        viewModelScope.launch { performSignOut() }
+    }
+
+    /**
+     * Persists automatic recharge OFF, stops the automation service, then clears the
+     * session. Local data (customers, history, SMS records, settings, outbox) is kept.
+     */
+    private suspend fun performSignOut() {
+        _state.value = _state.value.copy(
+            busy = true,
+            showSignOutConfirmation = false,
+            error = null,
+            message = null
+        )
+        val result = automationCoordinator.signOut()
+        if (result.isFailure) {
+            // Keep the session when the switch could not be persisted OFF:
+            // automation must never outlive the account it belongs to.
+            _state.value = _state.value.copy(
+                busy = false,
+                error = "Could not turn off automatic recharge, so you are still signed in. Try again."
+            )
+            return
+        }
+        _state.value = _state.value.copy(
+            busy = false,
             signedIn = false,
             session = null,
             showPasswordChange = false,
@@ -201,7 +263,9 @@ class AccountViewModel @Inject constructor(
             devicesError = null,
             devicePendingRemoval = null,
             showRegisterDeviceInfo = false,
-            message = "Signed out. Local app data is unchanged.",
+            signOutWork = SignOutWorkSummary(),
+            masterSwitchOn = false,
+            message = "Signed out. Automatic recharge was turned off. Local app data is unchanged.",
             error = null
         )
     }
@@ -366,6 +430,9 @@ class AccountViewModel @Inject constructor(
         val devicePendingRemoval: OnlineDevice? = null,
         val showRegisterDeviceInfo: Boolean = false,
         val showPasswordChange: Boolean = false,
+        val masterSwitchOn: Boolean = false,
+        val signOutWork: SignOutWorkSummary = SignOutWorkSummary(),
+        val showSignOutConfirmation: Boolean = false,
         val error: String? = null,
         val message: String? = null
     )

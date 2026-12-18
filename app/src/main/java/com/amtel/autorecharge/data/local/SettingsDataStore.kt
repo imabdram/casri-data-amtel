@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.amtel.autorecharge.domain.automation.AutomaticRechargeSwitch
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.ussd.PaymentSmsSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,7 +37,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : RechargeSettings {
+) : RechargeSettings, AutomaticRechargeSwitch {
 
     private val dataStore = context.dataStore
 
@@ -139,7 +140,7 @@ class SettingsDataStore @Inject constructor(
     override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
 
-    suspend fun setMasterSwitch(enabled: Boolean) {
+    override suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
     }
 

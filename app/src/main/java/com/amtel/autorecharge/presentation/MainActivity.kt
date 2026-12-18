@@ -487,6 +487,14 @@ private fun PermissionOnboardingHost(
         simOptions = loadSimOptions(context)
     }
 
+    // The PIN field has no Save button: persist a valid draft after a short pause. The effect
+    // restarts on each keystroke, so a partial PIN is never written.
+    LaunchedEffect(pinDraft) {
+        if (pinDraft.isEmpty() || AmtelPinRules.validationError(pinDraft) != null) return@LaunchedEffect
+        delay(400)
+        settings.setAmtelPin(pinDraft)
+    }
+
     // Phone access can be granted from the system dialog or from Settings; reload whenever it
     // changes so the SIM choices do not stay stuck on the pre-permission empty list.
     LaunchedEffect(status.phoneGranted) {
@@ -525,15 +533,6 @@ private fun PermissionOnboardingHost(
         simOptions = simOptions,
         pinDraft = pinDraft,
         onPinDraftChange = { pinDraft = it },
-        onSavePin = {
-            if (pinDraft.isNotEmpty() && AmtelPinRules.validationError(pinDraft) == null) {
-                val pin = pinDraft
-                scope.launch {
-                    settings.setAmtelPin(pin)
-                    pinDraft = ""
-                }
-            }
-        },
         onSkipPin = {
             pinDraft = ""
             onPinSkipped()
