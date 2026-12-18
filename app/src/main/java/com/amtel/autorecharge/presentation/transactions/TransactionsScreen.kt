@@ -393,31 +393,40 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                     if (state.remoteRechargeLoading) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
-                    state.remoteRechargeDevices.forEach { device ->
-                        TextButton(
-                            onClick = { viewModel.sendRemoteRecharge(device.id) },
-                            enabled = !state.remoteRechargeLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(device.displayName)
-                                Text(
-                                    if (device.amtelSendReady) "Amtel SIM ready" else "Amtel SIM not ready",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                    if (state.remoteRechargeRequestId == null) {
+                        state.remoteRechargeDevices.forEach { device ->
+                            TextButton(
+                                onClick = { viewModel.sendRemoteRecharge(device.id) },
+                                enabled = !state.remoteRechargeLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(device.displayName)
+                                    Text(
+                                        if (device.amtelSendReady) "Amtel SIM ready" else "Amtel SIM not ready",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
+                        }
+                    } else {
+                        Text(
+                            "Status: ${state.remoteRechargeStatus ?: "PENDING"}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        if (state.remoteRechargeStatus !in setOf("ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED")) {
+                            TextButton(
+                                onClick = viewModel::cancelRemoteRecharge,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Cancel request") }
                         }
                     }
                     state.remoteRechargeMessage?.let { message ->
                         Text(
                             message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (state.remoteRechargeDevices.isEmpty() && !state.remoteRechargeLoading) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            }
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

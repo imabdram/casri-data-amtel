@@ -2,7 +2,13 @@
 
 ## Completed
 
-- [x] Added phone-to-phone remote recharge: server queue `app.recharge_requests` (migration 0005), authenticated mobile API for create/list/claim/report, atomic claim so only one phone executes, Android client and `RemoteRechargeCoordinator`, polling while the recharge foreground service runs, a Transactions action to send a failed or manual-review transaction to another registered phone, and automatic forwarding when a payment arrives on a phone without a usable Amtel SIM. The target phone re-validates from its local database and reuses the USSD queue and overlay; the operator chose auto-execution. `assembleDebug` and targeted tests pass; admin-web typecheck and existing mobile contract tests (12/12) pass; the unit suite keeps its 2 unrelated failures. Two-phone device verification is pending.
+- [x] Fixed the two failing unit tests: the CSV test now covers a real in-row duplicate (payment and second payment equal) plus the allowed same-71 payment/Amtel pair, and the PIN privacy test now expects the queued-payment notification while asserting it contains no PIN. The full unit suite passes.
+
+- [x] Added 8 contract tests for the recharge-request API (create/list/settle validation, self-target rejection, unknown fields, message truncation) and moved validation into `mobile-recharge-contract.mjs`. Typecheck and tests pass.
+
+- [x] Added a target-phone notification for remote recharges and a clear "Sent to another phone for recharge." message on the source transaction. Debug and release builds pass.
+
+- [x] Added phone-to-phone remote recharge: server queue `app.recharge_requests` (migration 0005), authenticated mobile API for create/list/claim/settle/cancel, atomic claim so only one phone executes, version-aware requests, recovery of claims left by process death, Android client and `RemoteRechargeCoordinator`, polling while the recharge foreground service runs, a Transactions action with status polling and cancel, and automatic forwarding when a payment arrives on a phone without a usable Amtel SIM. The target phone re-validates from its local database and reuses the USSD queue and overlay; the operator chose auto-execution. `assembleDebug` and targeted tests pass; admin-web typecheck and existing mobile contract tests (12/12) pass; the unit suite keeps its 2 unrelated failures. Two-phone device verification is pending.
 
 - [x] Dashboard fixes: midnight rollover for today's stats and sales, visible recharge queue length, clickable needs-attention banner, removed the duplicate unknown-payments banner, EVC label as a string resource, error-colored offline dot, and corrected app-name casing/grammar. `assembleDebug` passes; the unit suite has 2 failures in unrelated areas (CSV import, PIN privacy).
 

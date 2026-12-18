@@ -76,6 +76,9 @@ class ProcessIncomingSmsUseCasePinPrivacyTest {
         assertEquals(stored.id, queued.transactionId)
         assertEquals("*918*717277574*2*5*PIN#", queued.ussdCode)
         assertFalse(queued.toString().contains(SYNTHETIC_PIN))
-        assertTrue(notifier.payments.isEmpty())
+        val notification = notifier.payments.single()
+        assertEquals("Payment received", notification.first)
+        assertFalse(notification.second.contains(SYNTHETIC_PIN))
+        assertFalse(notification.toString().contains(SYNTHETIC_PIN))
     }
 }

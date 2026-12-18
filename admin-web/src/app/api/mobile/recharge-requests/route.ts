@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOperator } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import {
+  validateCreateRequest,
+  validateListQuery,
+  validateSettleRequest,
+} from "@/lib/mobile-recharge-contract.mjs";
 
 export const runtime = "nodejs";
 
 const noStore = { "Cache-Control": "no-store" };
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const idempotencyPattern = /^[A-Za-z0-9_-]{8,100}$/;
 const requestTtlMinutes = 10;
 
 const requestColumns = `
   id, transaction_sync_id as "transactionSyncId",
   requested_by_device_id as "requestedByDeviceId",
   target_device_id as "targetDeviceId",
+  expected_updated_at as "expectedUpdatedAt",
   status, message, expires_at as "expiresAt",
   claimed_at as "claimedAt", completed_at as "completedAt",
   created_at as "createdAt"
@@ -50,19 +54,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   }
   const body = await request.json().catch(() => null);
-  const deviceId = typeof body?.deviceId === "string" ? body.deviceId : "";
-  const targetDeviceId = typeof body?.targetDeviceId === "string" ? body.targetDeviceId : "";
-  const transactionSyncId = typeof body?.transactionSyncId === "string" ? body.transactionSyncId : "";
-  const idempotencyKey = typeof body?.idempotencyKey === "string" ? body.idempotencyKey : "";
-  if (!uuidPattern.test(deviceId) || !uuidPattern.test(targetDeviceId) || !uuidPattern.test(transactionSyncId)) {
-    return NextResponse.json({ error: "Invalid recharge request." }, { status: 400, headers: noStore });
+  const validation = validateCreateRequest(body);
+  if (!validation.ok || !validation.data) {
+    return NextResponse.json({ error: validation.error }, { status: 400, headers: noStore });
   }
-  if (deviceId === targetDeviceId) {
-    return NextResponse.json({ error: "Choose another phone." }, { status: 400, headers: noStore });
-  }
-  if (!idempotencyPattern.test(idempotencyKey)) {
-    return NextResponse.json({ error: "Invalid request key." }, { status: 400, headers: noStore });
-  }
+  const { deviceId, targetDeviceId, transactionSyncId, idempotencyKey, expectedUpdatedAt } = validation.data;
 
   const sql = requireDatabase();
   if (!(await activeDevice(sql, operator.accountId, deviceId))) return deviceUnavailable();
@@ -72,10 +68,10 @@ export async function POST(request: NextRequest) {
     const [created] = await sql<{ id: string }[]>`
       insert into app.recharge_requests (
         account_id, requested_by_device_id, target_device_id,
-        transaction_sync_id, idempotency_key, expires_at
+        transaction_sync_id, expected_updated_at, idempotency_key, expires_at
       ) values (
         ${operator.accountId}, ${deviceId}, ${targetDeviceId},
-        ${transactionSyncId}, ${idempotencyKey},
+        ${transactionSyncId}, ${expectedUpdatedAt}, ${idempotencyKey},
         now() + (${requestTtlMinutes}::text || ' minutes')::interval
       )
       on conflict (account_id, idempotency_key) do nothing
@@ -104,18 +100,34 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Returns this target phone's pending requests. */
+/**
+ * Lists requests for a phone. With `requestId`, returns that request to either the source
+ * or the target phone. Otherwise returns the target phone's pending and claimed work so a
+ * claim left behind by a process death can be settled instead of staying stuck.
+ */
 export async function GET(request: NextRequest) {
   const operator = await requireOperator(request);
   if (!operator || operator.status !== "active") {
     return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   }
-  const deviceId = request.nextUrl.searchParams.get("deviceId") ?? "";
-  if (!uuidPattern.test(deviceId)) {
-    return NextResponse.json({ error: "Invalid device." }, { status: 400, headers: noStore });
+  const query = validateListQuery(request.nextUrl.searchParams);
+  if (!query.ok || !query.data) {
+    return NextResponse.json({ error: query.error }, { status: 400, headers: noStore });
   }
+  const { deviceId, requestId } = query.data;
   const sql = requireDatabase();
   if (!(await activeDevice(sql, operator.accountId, deviceId))) return deviceUnavailable();
+
+  if (requestId !== null) {
+    const requests = await sql`
+      select ${sql.unsafe(requestColumns)}
+      from app.recharge_requests
+      where id = ${requestId}
+        and account_id = ${operator.accountId}
+        and (target_device_id = ${deviceId} or requested_by_device_id = ${deviceId})
+    `;
+    return NextResponse.json({ requests }, { headers: noStore });
+  }
 
   await sql`
     update app.recharge_requests
@@ -127,33 +139,49 @@ export async function GET(request: NextRequest) {
   const requests = await sql`
     select ${sql.unsafe(requestColumns)}
     from app.recharge_requests
-    where account_id = ${operator.accountId} and target_device_id = ${deviceId} and status = 'PENDING'
+    where account_id = ${operator.accountId}
+      and target_device_id = ${deviceId}
+      and status in ('PENDING', 'CLAIMED')
     order by created_at asc
     limit 20
   `;
   return NextResponse.json({ requests }, { headers: noStore });
 }
 
-/** Claims a request or reports its outcome from the target phone. */
+/** Claims, settles, or cancels a request. Only the owning phone may change it. */
 export async function PUT(request: NextRequest) {
   const operator = await requireOperator(request);
   if (!operator || operator.status !== "active") {
     return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
   }
   const body = await request.json().catch(() => null);
-  const deviceId = typeof body?.deviceId === "string" ? body.deviceId : "";
-  const requestId = typeof body?.requestId === "string" ? body.requestId : "";
-  const action = typeof body?.action === "string" ? body.action : "";
-  const message = typeof body?.message === "string" ? body.message.slice(0, 500) : null;
-  if (!uuidPattern.test(deviceId) || !uuidPattern.test(requestId)) {
-    return NextResponse.json({ error: "Invalid recharge request." }, { status: 400, headers: noStore });
+  const validation = validateSettleRequest(body);
+  if (!validation.ok || !validation.data) {
+    return NextResponse.json({ error: validation.error }, { status: 400, headers: noStore });
   }
-  if (!["claim", "accepted", "rejected"].includes(action)) {
-    return NextResponse.json({ error: "Invalid action." }, { status: 400, headers: noStore });
-  }
+  const { deviceId, requestId, action, message } = validation.data;
 
   const sql = requireDatabase();
   if (!(await activeDevice(sql, operator.accountId, deviceId))) return deviceUnavailable();
+
+  if (action === "cancel") {
+    const [cancelled] = await sql`
+      update app.recharge_requests
+      set status = 'CANCELLED', completed_at = now(), updated_at = now()
+      where id = ${requestId}
+        and account_id = ${operator.accountId}
+        and requested_by_device_id = ${deviceId}
+        and status = 'PENDING'
+      returning ${sql.unsafe(requestColumns)}
+    `;
+    if (!cancelled) {
+      return NextResponse.json(
+        { error: "This request cannot be cancelled anymore." },
+        { status: 409, headers: noStore }
+      );
+    }
+    return NextResponse.json({ request: cancelled }, { headers: noStore });
+  }
 
   if (action === "claim") {
     const [claimed] = await sql`

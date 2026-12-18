@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS app.recharge_requests (
     requested_by_device_id uuid NOT NULL REFERENCES app.devices(id) ON DELETE CASCADE,
     target_device_id uuid NOT NULL REFERENCES app.devices(id) ON DELETE CASCADE,
     transaction_sync_id uuid NOT NULL,
+    -- Local updatedAt of the transaction when the request was created. The target waits
+    -- until its synced copy is at least this new before validating the status.
+    expected_updated_at bigint NOT NULL DEFAULT 0,
     status text NOT NULL DEFAULT 'PENDING'
         CHECK (status IN ('PENDING', 'CLAIMED', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED')),
     message text,

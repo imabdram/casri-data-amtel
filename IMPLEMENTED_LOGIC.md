@@ -67,6 +67,7 @@ This document describes behavior that is present in `app/src/main`. It is the im
 - Remote delete versus local edit follows the same timestamp rule: a newer tombstone wins, an older tombstone is ignored.
 - Remote history is read-only for recharge purposes. Applying it never enqueues USSD, sends SMS, shows notifications, or starts a recharge. Fingerprint/unique-key checks prevent a remote event from creating a duplicate payment, and a remote transaction with an already-seen fingerprint is skipped.
 - The second phone's UI updates from Room flows: transactions in Transactions, active unknown payments in Unknown, ignored numbers in the ignored-number UI, and external recharges in reconciliation lookups.
+- Remote recharge is a separate command path, not a sync event: `app.recharge_requests` on the server carries only routing and status. When this phone cannot send USSD, `UssdQueueManager` tries to forward the stored transaction to another registered Amtel-ready phone before marking it failed. The target phone claims the request atomically, waits for the transaction to sync, re-validates it locally, and reuses the normal USSD queue with the cancel overlay forced on. No phone number, SMS body, PIN, or USSD string is stored server-side.
 
 ## Permissions and background operation
 

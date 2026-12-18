@@ -28,6 +28,7 @@ class RemoteRechargeForwarderImpl @Inject constructor(
         return authRepository.requestRemoteRecharge(
             targetDeviceId = target.id,
             transactionSyncId = transaction.syncId,
+            expectedUpdatedAt = transaction.updatedAt,
             idempotencyKey = java.util.UUID.randomUUID().toString()
         ).isSuccess
     }

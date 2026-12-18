@@ -37,6 +37,7 @@ data class RemoteRechargeRequest(
     val transactionSyncId: String,
     val requestedByDeviceId: String,
     val targetDeviceId: String,
+    val expectedUpdatedAt: Long,
     val status: String,
     val message: String?,
     val expiresAt: Long?
@@ -125,18 +126,55 @@ class OnlineAuthRepository @Inject constructor(
     suspend fun requestRemoteRecharge(
         targetDeviceId: String,
         transactionSyncId: String,
+        expectedUpdatedAt: Long,
         idempotencyKey: String
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val session = checkNotNull(sessionStore.get()) { "Sign in to send a recharge to another phone." }
             check(session.deviceId.isNotBlank()) { "Register this phone before sending a recharge." }
-            post(
+            val response = post(
                 "/api/mobile/recharge-requests",
                 JSONObject()
                     .put("deviceId", session.deviceId)
                     .put("targetDeviceId", targetDeviceId)
                     .put("transactionSyncId", transactionSyncId)
+                    .put("expectedUpdatedAt", expectedUpdatedAt)
                     .put("idempotencyKey", idempotencyKey),
+                session.sessionCookies
+            )
+            response.optString("requestId").ifBlank { error("The server did not return a request ID.") }
+        }
+    }
+
+    /** Reads one request's current status; works from the source or the target phone. */
+    suspend fun remoteRechargeStatus(requestId: String): Result<RemoteRechargeRequest?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to check this request." }
+            check(session.deviceId.isNotBlank()) { "Register this phone first." }
+            val response = request(
+                "GET",
+                "/api/mobile/recharge-requests?deviceId=${session.deviceId}&requestId=$requestId",
+                null,
+                session.sessionCookies
+            )
+            response.optJSONArray("requests")
+                ?.takeIf { it.length() > 0 }
+                ?.getJSONObject(0)
+                ?.toRemoteRechargeRequest()
+        }
+    }
+
+    /** Cancels a still-pending request from the phone that created it. */
+    suspend fun cancelRemoteRecharge(requestId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to cancel this request." }
+            request(
+                "PUT",
+                "/api/mobile/recharge-requests",
+                JSONObject()
+                    .put("deviceId", session.deviceId)
+                    .put("requestId", requestId)
+                    .put("action", "cancel"),
                 session.sessionCookies
             )
         }.map { }
@@ -205,6 +243,7 @@ class OnlineAuthRepository @Inject constructor(
         transactionSyncId = getString("transactionSyncId"),
         requestedByDeviceId = optString("requestedByDeviceId", ""),
         targetDeviceId = optString("targetDeviceId", ""),
+        expectedUpdatedAt = optLong("expectedUpdatedAt", 0L),
         status = optString("status", "PENDING"),
         message = if (isNull("message")) null else optString("message", "").ifBlank { null },
         expiresAt = optTimestamp("expiresAt")

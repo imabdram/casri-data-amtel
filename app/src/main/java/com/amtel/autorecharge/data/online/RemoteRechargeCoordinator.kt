@@ -28,7 +28,8 @@ class RemoteRechargeCoordinator @Inject constructor(
     private val ussdQueueManager: UssdQueueManager,
     private val settings: SettingsDataStore,
     private val sessionStore: OnlineSessionStore,
-    private val connectivityMonitor: ConnectivityMonitor
+    private val connectivityMonitor: ConnectivityMonitor,
+    private val notifier: com.amtel.autorecharge.domain.usecase.SmsNotifier
 ) {
     private val mutex = Mutex()
 
@@ -45,32 +46,80 @@ class RemoteRechargeCoordinator @Inject constructor(
         val pending = authRepository.pendingRemoteRecharges().getOrElse { return 0 }
         var accepted = 0
         for (request in pending) {
-            // Wait for the transaction to arrive through sync instead of rejecting the
-            // request; it stays pending and is retried on the next poll.
-            if (transactionRepository.getBySyncId(request.transactionSyncId) == null) continue
+            val transaction = transactionRepository.getBySyncId(request.transactionSyncId)
+            if (request.status == "CLAIMED") {
+                settleLeftoverClaim(request, transaction)
+                continue
+            }
+            // Wait for the transaction and the version that the source phone saw; the
+            // request stays pending and is retried on the next poll.
+            if (transaction == null) continue
+            if (transaction.updatedAt < request.expectedUpdatedAt) continue
+
             val claimed = authRepository.claimRemoteRecharge(request.id).getOrNull() ?: continue
-            val transaction = transactionRepository.getBySyncId(claimed.transactionSyncId) ?: continue
-            val rejection = RemoteRechargePolicy.rejectionReason(transaction.status, transaction.amount)
+            val current = transactionRepository.getBySyncId(claimed.transactionSyncId) ?: continue
+            if (current.updatedAt < claimed.expectedUpdatedAt) {
+                // Never execute against an older local copy than the requester saw.
+                authRepository.reportRemoteRecharge(
+                    request.id,
+                    accepted = false,
+                    message = "This phone has an older copy of the transaction. Sync it and send the request again."
+                )
+                continue
+            }
+            val rejection = RemoteRechargePolicy.rejectionReason(current.status, current.amount)
             if (rejection != null) {
                 authRepository.reportRemoteRecharge(request.id, accepted = false, message = rejection)
                 continue
             }
-            transactionRepository.updateStatus(transaction.id, TransactionStatus.QUEUED)
+            transactionRepository.updateStatus(current.id, TransactionStatus.QUEUED)
             ussdQueueManager.enqueue(
                 RechargeRequest(
-                    transactionId = transaction.id,
-                    customerName = transaction.customerName,
-                    payingNumber = transaction.payingNumber,
-                    rechargeNumber = transaction.rechargeNumber,
-                    amount = transaction.amount,
-                    plan = transaction.plan,
-                    ussdCode = transaction.ussdCode,
+                    transactionId = current.id,
+                    customerName = current.customerName,
+                    payingNumber = current.payingNumber,
+                    rechargeNumber = current.rechargeNumber,
+                    amount = current.amount,
+                    plan = current.plan,
+                    ussdCode = current.ussdCode,
                     requireOverlay = true
                 )
             )
             authRepository.reportRemoteRecharge(request.id, accepted = true)
+            notifier.showPaymentNotification(
+                "Remote recharge queued",
+                "Another phone asked this phone to send a recharge.",
+                "transactions"
+            )
             accepted++
         }
         accepted
+    }
+
+    /**
+     * A claim left behind by a process death is resolved from local state instead of staying
+     * stuck: accepted if the recharge was queued or sent, rejected otherwise. A rejected
+     * claim is never retried automatically, because a send may have happened without a record.
+     */
+    private suspend fun settleLeftoverClaim(
+        request: RemoteRechargeRequest,
+        transaction: com.amtel.autorecharge.data.local.entity.TransactionEntity?
+    ) {
+        val handled = transaction != null && transaction.status in HANDLED_STATUSES
+        val message = when {
+            transaction == null -> "The transaction is not on this phone."
+            handled -> null
+            else -> "The recharge was not queued on this phone. Check the Amtel account before sending it again."
+        }
+        authRepository.reportRemoteRecharge(request.id, accepted = handled, message = message)
+    }
+
+    private companion object {
+        val HANDLED_STATUSES = setOf(
+            TransactionStatus.QUEUED,
+            TransactionStatus.SENDING,
+            TransactionStatus.SENT,
+            TransactionStatus.CONFIRMED
+        )
     }
 }

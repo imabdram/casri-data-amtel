@@ -1,6 +1,6 @@
 # Multi-device sync and fast synchronization
 
-Status: **Customer-only synchronization is implemented; multi-entity sync, cross-phone recharge routing, and production/device validation remain pending. PIN masking/encryption, raw-SMS cleanup, and latest-edit-wins code paths exist but need full validation**
+Status: **Multi-entity synchronization and phone-to-phone recharge requests are implemented in code; production deployment and physical two-device validation remain pending**
 
 ## Open questions before implementation
 

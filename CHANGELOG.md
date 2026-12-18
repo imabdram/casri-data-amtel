@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Remote recharge reliability: requests carry the transaction version so the target phone waits for a matching synced copy instead of rejecting a stale one; a claim left behind by a process death is settled from local state instead of staying stuck; the sending phone shows the request status (pending, claimed, accepted, rejected) with a Cancel action; and the target phone shows a notification when it queues the recharge. Forwarded payments now read "Sent to another phone for recharge." Added 8 recharge API contract tests.
+
 - Transactions now refreshes from the account automatically while the screen is visible, using the same stale-gated 20-second policy as Customers (previously it only synced on pull-to-refresh).
 
 - Transaction details bundle timer: the remaining-time bar is now always green with rounded ends, keeps shrinking as the bundle time runs out, and refreshes every 15 seconds while the sheet is open.

@@ -339,13 +339,30 @@ class CustomerCsvImportUseCaseTest {
         val preview = success(
             useCase.preview(
                 csv(
+                    "name,paying_number,paying_number2,recharge_number,plan",
+                    "Amina,0712345678,0712345678,0712345679,BULAAL"
+                )
+            )
+        )
+
+        assertEquals(CsvIssueReason.DUPLICATE_NUMBERS_IN_ROW, preview.invalidRows.single().reason)
+    }
+
+    @Test
+    fun sameAmtelNumberAsPaymentAndRechargeIsAllowed() = runTest {
+        val useCase = CustomerCsvImportUseCase(RecordingCustomerRepository())
+
+        val preview = success(
+            useCase.preview(
+                csv(
                     "name,paying_number,recharge_number,plan",
                     "Amina,0712345678,0712345678,BULAAL"
                 )
             )
         )
 
-        assertEquals(CsvIssueReason.DUPLICATE_NUMBERS_IN_ROW, preview.invalidRows.single().reason)
+        assertEquals(1, preview.validRows.size)
+        assertEquals(0, preview.invalidRows.size)
     }
 
     @Test

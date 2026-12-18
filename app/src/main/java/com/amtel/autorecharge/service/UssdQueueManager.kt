@@ -211,7 +211,13 @@ class UssdQueueManager internal constructor(
             TransactionStatus.FAILED,
             "Amtel SIM unavailable. Trying another phone."
         )
-        if (!remoteForwarder.forward(transaction)) return false
+        val updated = transactionRepository.getById(request.transactionId) ?: return false
+        if (!remoteForwarder.forward(updated)) return false
+        transactionRepository.updateStatus(
+            request.transactionId,
+            TransactionStatus.FAILED,
+            "Sent to another phone for recharge."
+        )
         notificationHelper.showAlert(
             "Recharge forwarded",
             "${request.customerName}: another phone will send this recharge."

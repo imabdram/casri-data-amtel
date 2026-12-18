@@ -28,6 +28,8 @@ import com.amtel.autorecharge.service.UssdQueueManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +58,7 @@ class TransactionsViewModel @Inject constructor(
     private val _state = MutableStateFlow(TransactionsState())
     val state: StateFlow<TransactionsState> = _state
     val syncState: StateFlow<CustomerSyncUiState> = customerSyncRepository.state
+    private var statusPollJob: Job? = null
 
     private val filter = MutableStateFlow(TransactionHistoryFilter.ALL)
     private val searchQuery = MutableStateFlow("")
@@ -222,14 +225,17 @@ class TransactionsViewModel @Inject constructor(
             onlineAuthRepository.requestRemoteRecharge(
                 targetDeviceId = targetDeviceId,
                 transactionSyncId = transaction.syncId,
+                expectedUpdatedAt = transaction.updatedAt,
                 idempotencyKey = java.util.UUID.randomUUID().toString()
-            ).onSuccess {
+            ).onSuccess { requestId ->
                 _state.value = _state.value.copy(
                     remoteRechargeLoading = false,
                     remoteRechargeDevices = emptyList(),
-                    remoteRechargeMessage =
-                        "Request sent. The other phone will recharge when it is online and ready."
+                    remoteRechargeRequestId = requestId,
+                    remoteRechargeStatus = "PENDING",
+                    remoteRechargeMessage = "Request sent. Waiting for the other phone."
                 )
+                watchRemoteRecharge(requestId)
             }.onFailure { failure ->
                 _state.value = _state.value.copy(
                     remoteRechargeLoading = false,
@@ -239,11 +245,57 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    /** Polls the request while its dialog is open so pending/claimed/accepted is visible. */
+    private fun watchRemoteRecharge(requestId: String) {
+        statusPollJob?.cancel()
+        statusPollJob = viewModelScope.launch {
+            while (true) {
+                delay(5_000)
+                val status = onlineAuthRepository.remoteRechargeStatus(requestId)
+                    .getOrNull()?.status ?: continue
+                _state.value = _state.value.copy(
+                    remoteRechargeStatus = status,
+                    remoteRechargeMessage = when (status) {
+                        "PENDING" -> "Waiting for the other phone."
+                        "CLAIMED" -> "The other phone is preparing the recharge."
+                        "ACCEPTED" -> "The other phone queued the recharge."
+                        "REJECTED" -> "The other phone could not queue it. Check the transaction."
+                        "EXPIRED" -> "The request expired. Send it again."
+                        "CANCELLED" -> "Request cancelled."
+                        else -> "Request status: $status"
+                    }
+                )
+                if (status in TERMINAL_REQUEST_STATUSES) return@launch
+            }
+        }
+    }
+
+    fun cancelRemoteRecharge() {
+        val requestId = _state.value.remoteRechargeRequestId ?: return
+        viewModelScope.launch {
+            onlineAuthRepository.cancelRemoteRecharge(requestId).onSuccess {
+                statusPollJob?.cancel()
+                _state.value = _state.value.copy(
+                    remoteRechargeStatus = "CANCELLED",
+                    remoteRechargeMessage = "Request cancelled."
+                )
+            }.onFailure { failure ->
+                _state.value = _state.value.copy(
+                    remoteRechargeMessage = failure.message ?: "Could not cancel the request."
+                )
+            }
+        }
+    }
+
     fun closeRemoteRecharge() {
+        statusPollJob?.cancel()
+        statusPollJob = null
         _state.value = _state.value.copy(
             remoteRechargeFor = null,
             remoteRechargeDevices = emptyList(),
             remoteRechargeLoading = false,
+            remoteRechargeRequestId = null,
+            remoteRechargeStatus = null,
             remoteRechargeMessage = null
         )
     }
@@ -274,6 +326,10 @@ class TransactionsViewModel @Inject constructor(
         val range: TransactionDateRange
     )
 
+    private companion object {
+        val TERMINAL_REQUEST_STATUSES = setOf("ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED")
+    }
+
     data class TransactionsState(
         val bundles: List<BundleEntity> = emptyList(),
         val filter: TransactionFilter = TransactionFilter.ALL,
@@ -286,6 +342,8 @@ class TransactionsViewModel @Inject constructor(
         val remoteRechargeFor: TransactionEntity? = null,
         val remoteRechargeDevices: List<OnlineDevice> = emptyList(),
         val remoteRechargeLoading: Boolean = false,
+        val remoteRechargeRequestId: String? = null,
+        val remoteRechargeStatus: String? = null,
         val remoteRechargeMessage: String? = null
     )
 
