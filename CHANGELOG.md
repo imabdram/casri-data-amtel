@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- App lock now actually appears on a cold start: the lock state waits for the stored PIN to load instead of briefly assuming the app is unlocked. The inactivity timeout is chosen with a slider in Settings, and biometric unlock accepts strong or weak biometrics (fingerprint or face) with the PIN still available.
+
 - Dual-phone synchronization now covers transaction history, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events in addition to customers. Every local create/status change writes a sanitized outbox event in the same Room transaction, and the receiving phone applies remote events idempotently through the latest-edit-wins rule (`updatedAt`, then entity version, then server sequence). Remote history is read-only: it never starts USSD, recharges, parses SMS, or posts notifications. Room v13 adds stable `syncId`, `syncVersion`, `updatedAt`, and tombstone columns to the five history tables.
 
 - Customer Details now includes a Save to contacts action. It opens the native contact editor with the Amtel recharge number first, followed by the payment numbers, and uses a `yyyy-MM` plus first-two-name-words contact name.
