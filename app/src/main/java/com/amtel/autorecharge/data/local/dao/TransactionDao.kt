@@ -78,6 +78,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): TransactionEntity?
+
     @Query("SELECT * FROM transactions WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): TransactionEntity?
 

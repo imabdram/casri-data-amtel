@@ -11,19 +11,20 @@ import javax.inject.Inject
 class ResolveUnknownPaymentUseCase @Inject constructor(
     private val database: AppDatabase,
     private val customerRepository: CustomerRepository,
-    private val ignoredNumberRepository: IgnoredNumberRepository
+    private val ignoredNumberRepository: IgnoredNumberRepository,
+    private val unknownPaymentRepository: com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 ) {
     suspend fun addCustomerAndDismiss(paymentId: Long, customer: CustomerEntity): Long =
         database.withTransaction {
             val customerId = customerRepository.save(customer)
-            database.unknownPaymentDao().dismiss(paymentId)
+            unknownPaymentRepository.dismiss(paymentId)
             customerId
         }
 
     suspend fun ignoreAndDismiss(paymentId: Long, ignoredNumber: IgnoredNumberEntity) {
         database.withTransaction {
             ignoredNumberRepository.insert(ignoredNumber)
-            database.unknownPaymentDao().dismiss(paymentId)
+            unknownPaymentRepository.dismiss(paymentId)
         }
     }
 }

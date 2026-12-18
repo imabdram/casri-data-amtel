@@ -11,11 +11,17 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface IgnoredNumberDao {
 
-    @Query("SELECT * FROM ignored_numbers ORDER BY ignoredAt DESC")
+    @Query("SELECT * FROM ignored_numbers WHERE deletedAt IS NULL ORDER BY ignoredAt DESC")
     fun getAll(): Flow<List<IgnoredNumberEntity>>
 
-    @Query("SELECT * FROM ignored_numbers WHERE normalizedNumber = :number LIMIT 1")
+    @Query("SELECT * FROM ignored_numbers WHERE normalizedNumber = :number AND deletedAt IS NULL LIMIT 1")
     suspend fun getByNumber(number: String): IgnoredNumberEntity?
+
+    @Query("SELECT * FROM ignored_numbers WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): IgnoredNumberEntity?
+
+    @androidx.room.Update
+    suspend fun update(entity: IgnoredNumberEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: IgnoredNumberEntity)

@@ -48,7 +48,7 @@ This document describes behavior that is present in `app/src/main`. It is the im
 
 ## Local data, settings, backup, and migrations
 
-- Room v10 is the source of truth for customers, bundle options, transactions, unknown payments, ignored numbers, unmatched external recharges, Amtel sale/reversal events, customer sync state, and payment fingerprint claims. Schema fields, indices, and migrations are listed in [DATABASE.md](DATABASE.md). Migrations are explicit; there is no destructive fallback.
+- Room v13 is the source of truth for customers, bundle options, transactions, unknown payments, ignored numbers, unmatched external recharges, Amtel sale/reversal events, customer sync state, and payment fingerprint claims. Schema fields, indices, and migrations are listed in [DATABASE.md](DATABASE.md). Migrations are explicit; there is no destructive fallback.
 - Bundle defaults are seeded only when the bundle table is empty. Bundle options can be enabled, disabled, edited, or deleted locally. The complete built-in amounts are defined in `BundleDefaults` and listed in `REQUIREMENTS.md`.
 - DataStore defaults: master switch on unless the user has saved a choice; PIN empty; SIM subscription unset; EVC balance unset; USSD delay 6 seconds; external review window 30 minutes (adjustable 5–60 minutes); overlay on; theme follows system; sender lists use the defaults above. Settings are local and persist across app restarts.
 - Settings groups expose SIM selection, Amtel PIN, friendly permission states, background operation, recharge timing, data backup, appearance, and app version/update controls. Appearance is collapsed initially. Sender IDs remain stored with provider defaults even though the advanced SMS controls are not shown. The sender parser falls back to provider defaults if a saved sender-list string is blank.
@@ -56,6 +56,17 @@ This document describes behavior that is present in `app/src/main`. It is the im
 - The optional App lock PIN is also encrypted at rest in DataStore with Android Keystore AES-GCM. When configured, the foreground UI locks again after the activity stops; the user can unlock with the PIN or, when enabled and supported by Android, fingerprint/face biometric authentication. A visible biometric retry action remains on the lock screen. Forgotten-PIN recovery is sign-out only; signing out clears the app-lock PIN. App locking covers the UI and does not stop SMS reception, background recharge, or synchronization.
 - JSON backup exports customers (including enabled state and both payment numbers) and ignored numbers only. It does not export transactions, settings, PIN, SIM selection, or SMS history. Import rejects a backup from a newer unsupported format, ignores unknown JSON fields, skips customers that overlap any already-stored customer number, and imports ignored numbers. Export/import uses Android's document picker.
 - Android app uninstall removes local app data unless it was separately backed up/exported. The backup does not preserve transaction history or settings.
+
+## Dual-phone synchronization of history records
+
+- Synchronized entity types: `customer`, `transaction`, `unknown_payment`, `external_recharge`, `ignored_number`, and `amtel_sales_event`. Customer events keep their original allowlist; history events use the shared sanitized payload.
+- Local event creation is atomic with the Room mutation: transaction insert/status changes (`QUEUED`, `SENDING`, `SENT`, `CONFIRMED`, `FAILED`, `INVALID_AMOUNT`, `MANUAL_REVIEW`, `DISMISSED`), unknown-payment insert/dismiss/resolve, ignored-number add/remove, external-recharge insert, and Amtel sale/reversal insert all write the row and the outbox event in one transaction. A failed mutation writes no event.
+- Stable identity: each history row has a `syncId` UUID, a `syncVersion`, and an `updatedAt`. Local auto-increment IDs are never uploaded.
+- Sanitization: payloads never contain raw SMS bodies, PINs, exact USSD codes, SIM subscription IDs, credentials, or local IDs. USSD codes are stored locally only and are never part of a sync payload.
+- Remote application is idempotent and transactional: pulled events and the cursor/acknowledgement are applied in one Room transaction. Replayed and out-of-order events are resolved by the shared conflict rule: higher `updatedAt` wins, then higher entity version, then higher server sequence. An identical replay is a no-op. When a local pending edit is newer, it is preserved; when a newer remote event arrives, the local edit is rebased to `remoteVersion + 1` and re-queued.
+- Remote delete versus local edit follows the same timestamp rule: a newer tombstone wins, an older tombstone is ignored.
+- Remote history is read-only for recharge purposes. Applying it never enqueues USSD, sends SMS, shows notifications, or starts a recharge. Fingerprint/unique-key checks prevent a remote event from creating a duplicate payment, and a remote transaction with an already-seen fingerprint is skipped.
+- The second phone's UI updates from Room flows: transactions in Transactions, active unknown payments in Unknown, ignored numbers in the ignored-number UI, and external recharges in reconciliation lookups.
 
 ## Permissions and background operation
 

@@ -10,7 +10,8 @@ import androidx.room.PrimaryKey
         Index(value = ["uniqueKey"], unique = true),
         Index(value = ["isDismissed"]),
         Index(value = ["fingerprint"]),
-        Index(value = ["isDismissed", "timestamp"])
+        Index(value = ["isDismissed", "timestamp"]),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class UnknownPaymentEntity(
@@ -26,5 +27,12 @@ data class UnknownPaymentEntity(
     val timestamp: Long = System.currentTimeMillis(),
     val providerEventTimestamp: Long? = null,
     val receivedAt: Long = System.currentTimeMillis(),
-    val fingerprint: String = ""
+    val fingerprint: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "''")
+    val syncId: String = java.util.UUID.randomUUID().toString(),
+    @androidx.room.ColumnInfo(defaultValue = "1")
+    val syncVersion: Int = 1,
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
 )

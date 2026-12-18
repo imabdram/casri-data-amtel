@@ -1,7 +1,7 @@
 export interface CustomerSyncEvent {
   eventId: string;
   entityId: string;
-  entityType: "customer" | "transaction" | "unknown_payment" | "external_recharge" | "ignored_number";
+  entityType: "customer" | "transaction" | "unknown_payment" | "external_recharge" | "ignored_number" | "amtel_sales_event";
   operation: "upsert" | "delete";
   entityVersion: number;
   payload: Record<string, unknown> | null;

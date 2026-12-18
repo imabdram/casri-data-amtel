@@ -8,6 +8,7 @@ import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import androidx.paging.PagingSource
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -17,7 +18,9 @@ import javax.inject.Singleton
 
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
-    private val transactionDao: TransactionDao
+    private val database: com.amtel.autorecharge.data.local.AppDatabase,
+    private val transactionDao: TransactionDao,
+    private val outboxDao: com.amtel.autorecharge.data.local.dao.CustomerSyncOutboxDao
 ) : TransactionRepository {
 
     override fun getAll(): Flow<List<TransactionEntity>> = transactionDao.getAll()
@@ -119,11 +122,27 @@ class TransactionRepositoryImpl @Inject constructor(
         }
 
     override suspend fun insert(transaction: TransactionEntity): Long = withContext(Dispatchers.IO) {
-        transactionDao.insert(transaction)
+        database.withTransaction {
+            val now = System.currentTimeMillis()
+            val toSave = transaction.copy(updatedAt = if (transaction.updatedAt > 0) transaction.updatedAt else now)
+            val id = transactionDao.insert(toSave)
+            if (id != -1L) {
+                val saved = transactionDao.getById(id) ?: toSave.copy(id = id)
+                enqueue(saved)
+            }
+            id
+        }
     }
 
     override suspend fun update(transaction: TransactionEntity) = withContext(Dispatchers.IO) {
-        transactionDao.update(transaction)
+        database.withTransaction {
+            val saved = transaction.copy(
+                updatedAt = System.currentTimeMillis(),
+                syncVersion = transaction.syncVersion + 1
+            )
+            transactionDao.update(saved)
+            enqueue(saved)
+        }
     }
 
     override suspend fun updateStatus(
@@ -131,23 +150,55 @@ class TransactionRepositoryImpl @Inject constructor(
         status: TransactionStatus,
         errorMessage: String?
     ) = withContext(Dispatchers.IO) {
-        transactionDao.updateStatus(id, status, errorMessage)
+        database.withTransaction {
+            transactionDao.updateStatus(id, status, errorMessage)
+            touchAndEnqueue(id)
+        }
     }
 
     override suspend fun markSent(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
-        transactionDao.markSent(id, sentAt)
+        database.withTransaction {
+            transactionDao.markSent(id, sentAt)
+            touchAndEnqueue(id)
+        }
     }
 
     override suspend fun updateUssdCode(id: Long, ussdCode: String) = withContext(Dispatchers.IO) {
+        // USSD codes stay device-local and sanitized; they are not synchronized.
         transactionDao.updateUssdCode(id, ussdCode)
     }
 
     override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean =
         withContext(Dispatchers.IO) {
-            transactionDao.failIfAwaitingConfirmationTimedOut(id, sentAt) > 0
+            database.withTransaction {
+                val changed = transactionDao.failIfAwaitingConfirmationTimedOut(id, sentAt) > 0
+                if (changed) touchAndEnqueue(id)
+                changed
+            }
         }
 
     override suspend fun confirm(id: Long, ref: String) = withContext(Dispatchers.IO) {
-        transactionDao.confirm(id, ref)
+        database.withTransaction {
+            transactionDao.confirm(id, ref)
+            touchAndEnqueue(id)
+        }
+    }
+
+    private suspend fun touchAndEnqueue(id: Long) {
+        val current = transactionDao.getById(id) ?: return
+        val updated = current.copy(updatedAt = System.currentTimeMillis(), syncVersion = current.syncVersion + 1)
+        transactionDao.update(updated)
+        enqueue(updated)
+    }
+
+    private suspend fun enqueue(tx: TransactionEntity) {
+        com.amtel.autorecharge.data.sync.SyncEventOutbox.enqueue(
+            outboxDao = outboxDao,
+            entityType = com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity.ENTITY_TRANSACTION,
+            entityId = tx.syncId,
+            operation = "upsert",
+            entityVersion = tx.syncVersion,
+            payload = com.amtel.autorecharge.data.repository.CustomerSyncRoomApplier.transactionPayload(tx)
+        )
     }
 }

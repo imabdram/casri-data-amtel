@@ -54,7 +54,6 @@ class OnboardingSetupTest {
     }
 
     @Test
-    @Test
     fun `pin step needs a saved pin or an explicit no-pin choice`() {
         val undecided = complete.copy(pinConfigured = false, pinSkipped = false)
         assertFalse(undecided.isSatisfied(OnboardingSetupStep.AMTEL_PIN))

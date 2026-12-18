@@ -11,14 +11,20 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface UnknownPaymentDao {
 
-    @Query("SELECT * FROM unknown_payments WHERE isDismissed = 0 ORDER BY timestamp DESC")
+    @Query("SELECT * FROM unknown_payments WHERE isDismissed = 0 AND deletedAt IS NULL ORDER BY timestamp DESC")
     fun getActive(): Flow<List<UnknownPaymentEntity>>
 
-    @Query("SELECT COUNT(*) FROM unknown_payments WHERE isDismissed = 0")
+    @Query("SELECT COUNT(*) FROM unknown_payments WHERE isDismissed = 0 AND deletedAt IS NULL")
     fun getActiveCount(): Flow<Int>
 
     @Query("SELECT * FROM unknown_payments WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
+
+    @Query("SELECT * FROM unknown_payments WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): UnknownPaymentEntity?
+
+    @Query("SELECT * FROM unknown_payments WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): UnknownPaymentEntity?
 
     @Query("SELECT * FROM unknown_payments WHERE fingerprint = :fingerprint AND fingerprint != '' LIMIT 1")
     suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity?

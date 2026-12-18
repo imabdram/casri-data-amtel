@@ -24,7 +24,10 @@ const sharedEntityTypes = new Set(["customer", "transaction", "unknown_payment",
 const sharedPayloadFields = new Set([
   "schemaVersion", "eventType", "provider", "amount", "status", "plan", "customerRef",
   "providerEventAt", "observedAt", "recordedAt", "senderName", "isDismissed", "rechargeNumber",
-  "confirmationRef", "newEvcBalance", "normalizedNumber", "ignoredAt"
+  "confirmationRef", "newEvcBalance", "normalizedNumber", "ignoredAt",
+  // sanitized fields needed to reconstruct shared read models
+  "updatedAt", "timestamp", "uniqueKey", "fingerprint", "customerName", "payingNumber",
+  "errorMessage", "amtelConfirmationRef", "sentAt", "deleted", "providerEventTimestamp", "receivedAt"
 ]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -65,7 +68,11 @@ function isSyncEvent(event) {
       ? isCustomerPayload(event.payload)
       : event.payload === null);
   }
-  if (!sharedEntityTypes.has(event.entityType) || event.operation !== "upsert") return false;
+  if (!sharedEntityTypes.has(event.entityType)) return false;
+  if (event.operation === "delete") {
+    return event.payload === null && (event.entityType === "ignored_number");
+  }
+  if (event.operation !== "upsert") return false;
   if (typeof event.eventId !== "string" || !uuidPattern.test(event.eventId)
     || typeof event.entityId !== "string" || !uuidPattern.test(event.entityId)
     || !Number.isSafeInteger(event.entityVersion) || event.entityVersion < 1

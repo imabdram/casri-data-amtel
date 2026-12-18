@@ -29,6 +29,7 @@ class BackupRepositoryImplTest {
         repository = BackupRepositoryImpl(
             context,
             customerRepository,
+            IgnoredNumberRepositoryImpl(db, db.ignoredNumberDao(), db.customerSyncOutboxDao()),
             db.ignoredNumberDao()
         )
     }

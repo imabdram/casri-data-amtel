@@ -15,7 +15,8 @@ import com.amtel.autorecharge.domain.model.TransactionStatus
         Index(value = ["timestamp"]),
         Index(value = ["fingerprint"]),
         Index(value = ["status", "timestamp"]),
-        Index(value = ["rechargeNumber", "amount", "status", "timestamp"])
+        Index(value = ["rechargeNumber", "amount", "status", "timestamp"]),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class TransactionEntity(
@@ -38,5 +39,12 @@ data class TransactionEntity(
     val providerEventTimestamp: Long? = null,
     val receivedAt: Long = System.currentTimeMillis(),
     val fingerprint: String = "",
-    val sentAt: Long? = null
+    val sentAt: Long? = null,
+    @androidx.room.ColumnInfo(defaultValue = "''")
+    val syncId: String = java.util.UUID.randomUUID().toString(),
+    @androidx.room.ColumnInfo(defaultValue = "1")
+    val syncVersion: Int = 1,
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
 )

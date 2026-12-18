@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
           `;
         },
         listEventsAfter: async (accountId, cursor, limit) => tx`
-          select sequence, event_id as "eventId", entity_id as "entityId", operation,
+          select sequence, event_id as "eventId", entity_id as "entityId", entity_type as "entityType", operation,
             entity_version as "entityVersion", payload, created_at as "createdAt"
           from app.sync_events
           where account_id = ${accountId} and sequence > ${cursor}

@@ -12,6 +12,15 @@ interface ExternalRechargeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(recharge: ExternalRechargeEntity): Long
 
+    @androidx.room.Update
+    suspend fun update(recharge: ExternalRechargeEntity)
+
+    @Query("SELECT * FROM external_recharges WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): ExternalRechargeEntity?
+
+    @Query("SELECT * FROM external_recharges WHERE confirmationRef = :ref LIMIT 1")
+    suspend fun getByConfirmationRef(ref: String): ExternalRechargeEntity?
+
     @Query(
         """
         SELECT * FROM external_recharges

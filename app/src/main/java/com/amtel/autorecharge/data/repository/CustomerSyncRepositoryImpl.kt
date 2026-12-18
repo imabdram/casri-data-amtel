@@ -91,13 +91,13 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 val message = when {
                     attention != null -> attention
                     syncError != null -> syncError
-                    !online -> "Waiting for connection. Customer records remain available on this phone."
-                    eligibleSession == null -> "Sign in to an active account to sync customer records."
-                    running -> "Syncing customer records…"
-                    pending > 0 -> "Saved on this phone. Customer changes are waiting to upload."
-                    hasMoreRemote -> "Downloading customer updates…"
-                    syncState?.lastSuccessfulSyncAt != null -> "Customer records are synced."
-                    else -> "Ready to sync customer records."
+                    !online -> "Waiting for connection. Saved records remain available on this phone."
+                    eligibleSession == null -> "Sign in to an active account to sync records."
+                    running -> "Syncing records…"
+                    pending > 0 -> "Saved on this phone. Changes are waiting to upload."
+                    hasMoreRemote -> "Downloading updates…"
+                    syncState?.lastSuccessfulSyncAt != null -> "Records are synced."
+                    else -> "Ready to sync records."
                 }
                 val status = when {
                     attention != null -> CustomerSyncStatus.NEEDS_ATTENTION

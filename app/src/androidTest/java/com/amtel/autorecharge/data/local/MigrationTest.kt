@@ -230,4 +230,55 @@ class MigrationTest {
         ).close()
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion12To13AndBackfillsStableSyncIds() {
+        helper.createDatabase(TEST_DB, 12).apply {
+            execSQL(
+                """
+                INSERT INTO transactions
+                    (uniqueKey, provider, customerName, payingNumber, rechargeNumber, amount, plan,
+                     ussdCode, status, rawSms, timestamp, receivedAt, fingerprint)
+                VALUES
+                    ('tx-sync-1', 'SAHAL', 'Test', '710000001', '710000002', 1.0, 'BULAAL',
+                     '*918*710000002*1#', 'QUEUED', '', 1000, 1000, 'fp-1')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO ignored_numbers (normalizedNumber, senderName, ignoredAt)
+                VALUES ('710000003', 'Spam', 2000)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            13,
+            true,
+            AppDatabase.MIGRATION_12_13
+        )
+        listOf(
+            "transactions" to 1000L,
+            "ignored_numbers" to 2000L,
+            "unknown_payments" to null,
+            "external_recharges" to null,
+            "amtel_sales_events" to null
+        ).forEach { (table, expectedUpdatedAt) ->
+            migrated.query("SELECT syncId, syncVersion, updatedAt FROM $table").use { cursor ->
+                while (cursor.moveToNext()) {
+                    assertTrue(cursor.getString(0).isNotBlank())
+                    assertEquals(1, cursor.getInt(1))
+                    if (expectedUpdatedAt != null) assertEquals(expectedUpdatedAt, cursor.getLong(2))
+                }
+            }
+        }
+        migrated.query("SELECT COUNT(DISTINCT syncId) = COUNT(*) FROM transactions").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        migrated.close()
+    }
 }

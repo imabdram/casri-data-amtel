@@ -23,7 +23,7 @@ data class CustomerSyncUiState(
     val pendingCount: Int = 0,
     val lastSuccessfulSyncAt: Long? = null,
     val canSync: Boolean = false,
-    val message: String = "Sign in to sync customer records."
+    val message: String = "Sign in to sync records."
 )
 
 interface CustomerSyncRepository {

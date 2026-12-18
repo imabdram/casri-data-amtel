@@ -36,7 +36,6 @@ class DeviceManagementPolicyTest {
     }
 
     @Test
-    @Test
     fun currentDeviceCanNeverBeRemoved() {
         assertFalse(DeviceManagementPolicy.canRemoveDevice(current, current.id, online = true, busy = false))
         assertTrue(DeviceManagementPolicy.canRemoveDevice(other, current.id, online = true, busy = false))

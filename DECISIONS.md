@@ -93,3 +93,11 @@ Customer background sync uses unique WorkManager work constrained to a connected
 - `MIGRATION_6_7` is part of `AppDatabase.ALL_MIGRATIONS`; multi-step local writes use Room transactions; foreground-service starts catch Android background-start restrictions; permission onboarding is not marked complete while critical permissions are denied.
 - MYCASH outgoing-transfer SMS (`uwareejisay`) is ignored; only incoming `ka heshay` messages create payments.
 - Later refactors: split oversized screens, move UI strings to `strings.xml`, and add unit/instrumentation tests plus CI. These are separate from behavior fixes.
+
+## Decision 24: Dual-phone synchronization of history records
+
+Transactions, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events synchronize through the same account-scoped outbox and server event log as customers. Each history table gains a stable `syncId` UUID, a `syncVersion`, an `updatedAt`, and a tombstone column; local auto-increment IDs stay device-local. Local mutations and their outbox events commit in one Room transaction.
+
+Remote application is transactional with the cursor update and follows one conflict rule for every entity type: latest-edit-wins by `updatedAt`, then `entityVersion`, then server sequence. Identical replays are no-ops, out-of-order older events are ignored, a newer remote event replaces a stale pending local edit, and a preserved local edit is rebased above the remote version and re-queued. Newer tombstones win over older edits and vice versa.
+
+Applying remote history never triggers USSD, SMS processing, notifications, or recharge; it only updates the local read model. Payloads are restricted to the server allowlist and exclude raw SMS bodies, PINs, exact USSD codes, SIM subscription IDs, credentials, and local IDs. Fully automatic dual-phone convergence is pull-based (foreground activity plus WorkManager), not realtime push.

@@ -52,7 +52,6 @@ class OnboardingSetupScreenTest {
                     onFinish = {},
                     setup = setup,
                     simOptions = sims,
-                    paymentSmsSubscriptionId = payment,
                     pinDraft = pinDraft,
                     onPinDraftChange = {},
                     onSavePin = onSavePin,
@@ -60,7 +59,6 @@ class OnboardingSetupScreenTest {
                     onEnableOverlay = onEnableOverlay,
                     onSelectAmtelSim = onSelectAmtel,
                     onAmtelNotOnDeviceChange = onNotOnDevice,
-                    onSelectPaymentSim = onSelectPayment
                 )
             }
         }

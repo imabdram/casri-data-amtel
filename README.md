@@ -1,6 +1,6 @@
 # casri data amtel — README
 
-Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used for optional features such as manually checking GitHub Releases and synchronizing customer records across authorized devices.
+Offline-first Android auto-recharge app for Amtel. Core workflows—including incoming SMS processing, customer/payment matching, local data access, and sending bundles through the device's SIM/USSD service—work without internet. Internet is used for optional features such as manually checking GitHub Releases and synchronizing customer and payment records across authorized devices.
 
 For the complete description of behavior implemented in code—including payment decisions, duplicate handling, manual review, queue recovery, reversals, backup limits, permissions, and release signing—see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md). It complements [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), [SMS_FORMATS.md](SMS_FORMATS.md), and [USSD_FLOW.md](USSD_FLOW.md).
 

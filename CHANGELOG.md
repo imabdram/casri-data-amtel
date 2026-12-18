@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Dual-phone synchronization now covers transaction history, unknown payments, ignored numbers, external recharges, and Amtel sale/reversal events in addition to customers. Every local create/status change writes a sanitized outbox event in the same Room transaction, and the receiving phone applies remote events idempotently through the latest-edit-wins rule (`updatedAt`, then entity version, then server sequence). Remote history is read-only: it never starts USSD, recharges, parses SMS, or posts notifications. Room v13 adds stable `syncId`, `syncVersion`, `updatedAt`, and tombstone columns to the five history tables.
+
 - Customer Details now includes a Save to contacts action. It opens the native contact editor with the Amtel recharge number first, followed by the payment numbers, and uses a `yyyy-MM` plus first-two-name-words contact name.
 
 - Extended the authenticated sync envelope and Room outbox discriminator for sanitized transaction, unknown-payment, ignored-number, and external-recharge history events. Full local event creation and remote history display remain in progress; pulled records will remain read-only and cannot trigger USSD.

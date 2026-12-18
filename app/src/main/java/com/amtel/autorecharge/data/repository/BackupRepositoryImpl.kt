@@ -20,6 +20,7 @@ import javax.inject.Singleton
 class BackupRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val customerRepository: CustomerRepository,
+    private val ignoredNumberRepository: com.amtel.autorecharge.domain.repository.IgnoredNumberRepository,
     private val ignoredNumberDao: IgnoredNumberDao
 ) : BackupRepository {
 
@@ -113,7 +114,7 @@ class BackupRepositoryImpl @Inject constructor(
             }
         }
         data.ignoredNumbers.forEach { ignored ->
-            ignoredNumberDao.insert(
+            ignoredNumberRepository.insert(
                 IgnoredNumberEntity(
                     normalizedNumber = ignored.normalizedNumber,
                     senderName = ignored.senderName,

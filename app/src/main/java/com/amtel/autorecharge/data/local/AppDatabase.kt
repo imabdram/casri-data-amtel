@@ -48,7 +48,7 @@ import java.util.UUID
         PaymentFingerprintClaimEntity::class,
         WalletBalanceEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -84,10 +84,60 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
         ignoredNumberDao().getByNumber(number) != null
 
     override suspend fun insertTransaction(transaction: TransactionEntity): Long =
-        transactionDao().insert(transaction)
+        withTransaction {
+            val now = System.currentTimeMillis()
+            val toSave = transaction.copy(updatedAt = if (transaction.updatedAt > 0) transaction.updatedAt else now)
+            val id = transactionDao().insert(toSave)
+            if (id != -1L) {
+                val saved = transactionDao().getById(id) ?: toSave.copy(id = id)
+                enqueueSyncEvent(
+                    entityType = CustomerSyncOutboxEntity.ENTITY_TRANSACTION,
+                    entityId = saved.syncId,
+                    operation = "upsert",
+                    entityVersion = saved.syncVersion,
+                    payload = com.amtel.autorecharge.data.repository.CustomerSyncRoomApplier.transactionPayload(saved)
+                )
+            }
+            id
+        }
 
     override suspend fun insertUnknownPayment(payment: UnknownPaymentEntity): Long =
-        unknownPaymentDao().insert(payment)
+        withTransaction {
+            val now = System.currentTimeMillis()
+            val toSave = payment.copy(updatedAt = if (payment.updatedAt > 0) payment.updatedAt else now)
+            val id = unknownPaymentDao().insert(toSave)
+            if (id != -1L) {
+                val saved = unknownPaymentDao().getById(id) ?: toSave.copy(id = id)
+                enqueueSyncEvent(
+                    entityType = CustomerSyncOutboxEntity.ENTITY_UNKNOWN_PAYMENT,
+                    entityId = saved.syncId,
+                    operation = "upsert",
+                    entityVersion = saved.syncVersion,
+                    payload = com.amtel.autorecharge.data.repository.CustomerSyncRoomApplier.unknownPaymentPayload(saved)
+                )
+            }
+            id
+        }
+
+    private suspend fun enqueueSyncEvent(
+        entityType: String,
+        entityId: String,
+        operation: String,
+        entityVersion: Int,
+        payload: JSONObject?
+    ) {
+        customerSyncOutboxDao().insertIfAbsent(
+            CustomerSyncOutboxEntity(
+                eventId = UUID.randomUUID().toString(),
+                entityId = entityId,
+                entityType = entityType,
+                operation = operation,
+                entityVersion = entityVersion,
+                payload = payload?.toString(),
+                createdAt = System.currentTimeMillis()
+            )
+        )
+    }
 
     override suspend fun insertFingerprintClaim(claim: PaymentFingerprintClaimEntity): Long =
         paymentFingerprintClaimDao().insert(claim)
@@ -366,6 +416,52 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val uuid = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))"
+
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `transactions` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `transactions` SET `updatedAt` = CASE WHEN `timestamp` > 0 THEN `timestamp` ELSE `receivedAt` END WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_syncId` ON `transactions` (`syncId`)")
+
+                db.execSQL("ALTER TABLE `unknown_payments` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `unknown_payments` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `unknown_payments` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `unknown_payments` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `unknown_payments` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `unknown_payments` SET `updatedAt` = CASE WHEN `timestamp` > 0 THEN `timestamp` ELSE `receivedAt` END WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_unknown_payments_syncId` ON `unknown_payments` (`syncId`)")
+
+                db.execSQL("ALTER TABLE `ignored_numbers` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `ignored_numbers` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `ignored_numbers` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `ignored_numbers` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `ignored_numbers` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `ignored_numbers` SET `updatedAt` = `ignoredAt` WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_ignored_numbers_syncId` ON `ignored_numbers` (`syncId`)")
+
+                db.execSQL("ALTER TABLE `external_recharges` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `external_recharges` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `external_recharges` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `external_recharges` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `external_recharges` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `external_recharges` SET `updatedAt` = CASE WHEN `timestamp` > 0 THEN `timestamp` ELSE `receivedAt` END WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_external_recharges_syncId` ON `external_recharges` (`syncId`)")
+
+                db.execSQL("ALTER TABLE `amtel_sales_events` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `amtel_sales_events` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `amtel_sales_events` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `amtel_sales_events` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `amtel_sales_events` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `amtel_sales_events` SET `updatedAt` = CASE WHEN `timestamp` > 0 THEN `timestamp` ELSE `receivedAt` END WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_amtel_sales_events_syncId` ON `amtel_sales_events` (`syncId`)")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -377,7 +473,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
-            MIGRATION_11_12
+            MIGRATION_11_12,
+            MIGRATION_12_13
         )
     }
 }

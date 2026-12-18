@@ -10,12 +10,14 @@ import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncStateEntity
 import com.amtel.autorecharge.data.online.PulledCustomerEvent
 import com.amtel.autorecharge.domain.model.PlanType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +99,7 @@ class CustomerSyncRoomApplierTest {
             sequence = 3,
             eventId = UUID.randomUUID().toString(),
             entityId = local.syncId,
+            entityType = "customer",
             operation = "delete",
             entityVersion = 2,
             updatedAt = local.updatedAt + 1,
@@ -153,6 +156,7 @@ class CustomerSyncRoomApplierTest {
     private fun outbox(entityId: String, version: Int) = CustomerSyncOutboxEntity(
         eventId = "pending-event",
         entityId = entityId,
+        entityType = "customer",
         operation = "upsert",
         entityVersion = version,
         payload = "{}",
@@ -169,6 +173,7 @@ class CustomerSyncRoomApplierTest {
         sequence = version.toLong(),
         eventId = UUID.randomUUID().toString(),
         entityId = entityId,
+        entityType = "customer",
         operation = "upsert",
         entityVersion = version,
         updatedAt = updatedAt,
@@ -181,5 +186,168 @@ class CustomerSyncRoomApplierTest {
             .put("isEnabled", true)
             .put("createdAt", 1)
             .put("updatedAt", updatedAt)
+    )
+
+    @Test
+    fun remoteTransactionAppliesOnceWithoutCreatingAnotherOutboxEvent() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+        val remote = historyEvent(
+            entityType = "transaction",
+            entityId = entityId,
+            version = 1,
+            sequence = 1,
+            updatedAt = 10,
+            payload = JSONObject()
+                .put("uniqueKey", "SAHAL-REMOTE-1")
+                .put("provider", "SAHAL")
+                .put("customerName", "Amina")
+                .put("payingNumber", "252710000001")
+                .put("rechargeNumber", "252710000002")
+                .put("amount", 2.5)
+                .put("plan", "BULAAL")
+                .put("status", "CONFIRMED")
+                .put("timestamp", 10)
+                .put("receivedAt", 10)
+                .put("fingerprint", "fp-remote-1")
+                .put("updatedAt", 10)
+        )
+
+        applier.applyResponse(emptyList(), listOf(remote), cursor = 1)
+        applier.applyResponse(emptyList(), listOf(remote), cursor = 1)
+
+        assertEquals("CONFIRMED", database.transactionDao().getBySyncId(entityId)?.status?.name)
+        assertEquals(1, database.transactionDao().getAll().first().size)
+        assertEquals(0, database.customerSyncOutboxDao().count())
+    }
+
+    @Test
+    fun remoteTransactionWithKnownFingerprintDoesNotCreateADuplicate() = runBlocking {
+        val localId = database.transactionDao().insert(
+            com.amtel.autorecharge.data.local.entity.TransactionEntity(
+                uniqueKey = "LOCAL-1",
+                provider = "SAHAL",
+                customerName = "Amina",
+                payingNumber = "252710000001",
+                rechargeNumber = "252710000002",
+                amount = 2.5,
+                plan = PlanType.BULAAL,
+                ussdCode = "PIN",
+                status = com.amtel.autorecharge.domain.model.TransactionStatus.QUEUED,
+                rawSms = "",
+                timestamp = 5,
+                receivedAt = 5,
+                fingerprint = "fp-shared"
+            )
+        )
+        assertTrue(localId > 0)
+
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    entityType = "transaction",
+                    entityId = UUID.randomUUID().toString(),
+                    version = 1,
+                    sequence = 2,
+                    updatedAt = 20,
+                    payload = JSONObject()
+                        .put("uniqueKey", "REMOTE-2")
+                        .put("provider", "SAHAL")
+                        .put("amount", 2.5)
+                        .put("plan", "BULAAL")
+                        .put("status", "QUEUED")
+                        .put("timestamp", 20)
+                        .put("fingerprint", "fp-shared")
+                        .put("updatedAt", 20)
+                )
+            ),
+            cursor = 2
+        )
+
+        assertEquals(1, database.transactionDao().getAll().first().size)
+    }
+
+    @Test
+    fun remoteUnknownPaymentDismissalUpdatesTheReadModel() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "unknown_payment", entityId, version = 1, sequence = 1, updatedAt = 10,
+                    payload = JSONObject()
+                        .put("uniqueKey", "U-1").put("provider", "MYCASH").put("amount", 1.0)
+                        .put("isDismissed", false).put("timestamp", 10).put("fingerprint", "fp-u-1")
+                        .put("updatedAt", 10)
+                )
+            ),
+            cursor = 1
+        )
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "unknown_payment", entityId, version = 2, sequence = 2, updatedAt = 20,
+                    payload = JSONObject()
+                        .put("uniqueKey", "U-1").put("provider", "MYCASH").put("amount", 1.0)
+                        .put("isDismissed", true).put("timestamp", 10).put("fingerprint", "fp-u-1")
+                        .put("updatedAt", 20)
+                )
+            ),
+            cursor = 2
+        )
+
+        assertEquals(true, database.unknownPaymentDao().getBySyncId(entityId)?.isDismissed)
+        assertEquals(0, database.customerSyncOutboxDao().count())
+    }
+
+    @Test
+    fun remoteIgnoredNumberAddThenRemove() = runBlocking {
+        val entityId = UUID.randomUUID().toString()
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "ignored_number", entityId, version = 1, sequence = 1, updatedAt = 10,
+                    payload = JSONObject()
+                        .put("normalizedNumber", "710000009").put("senderName", "Spam")
+                        .put("ignoredAt", 10).put("updatedAt", 10).put("deleted", false)
+                )
+            ),
+            cursor = 1
+        )
+        assertNotNull(database.ignoredNumberDao().getByNumber("710000009"))
+
+        applier.applyResponse(
+            emptyList(),
+            listOf(
+                historyEvent(
+                    "ignored_number", entityId, version = 2, sequence = 2, updatedAt = 20,
+                    payload = JSONObject()
+                        .put("normalizedNumber", "710000009").put("senderName", "Spam")
+                        .put("ignoredAt", 10).put("updatedAt", 20).put("deleted", true)
+                )
+            ),
+            cursor = 2
+        )
+        assertEquals(null, database.ignoredNumberDao().getByNumber("710000009"))
+    }
+
+    private fun historyEvent(
+        entityType: String,
+        entityId: String,
+        version: Int,
+        sequence: Long,
+        updatedAt: Long,
+        payload: JSONObject
+    ) = PulledCustomerEvent(
+        sequence = sequence,
+        eventId = UUID.randomUUID().toString(),
+        entityId = entityId,
+        entityType = entityType,
+        operation = "upsert",
+        entityVersion = version,
+        updatedAt = updatedAt,
+        payload = payload
     )
 }
