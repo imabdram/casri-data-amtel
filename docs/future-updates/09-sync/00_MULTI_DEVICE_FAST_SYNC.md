@@ -12,7 +12,7 @@ Status: **Customer-only synchronization is implemented; multi-entity sync, cross
 6. Decide which delivery mechanisms launch first (manual, connectivity-triggered, WorkManager background, Realtime hints) and the acceptable battery/network cost.
 7. Set rollout/rollback criteria and sync error monitoring thresholds.
 
-Settled choices: one operator per account; up to two authorized phones; Room-first offline work; tombstones for deletes; PINs/raw SMS and actual SIM subscription IDs stay local; role-level SIM capability status syncs; ordinary sync itself never sends USSD. Customer conflicts use latest-edit-wins via `updatedAt` plus version/sequence tie-break; the Amtel PIN is masked/encrypted locally, raw SMS is cleared after 30 days, and background customer sync uses WorkManager.
+Settled choices: one operator per account; no limit on authorized phones; Room-first offline work; tombstones for deletes; PINs/raw SMS and actual SIM subscription IDs stay local; role-level SIM capability status syncs; ordinary sync itself never sends USSD. Customer conflicts use latest-edit-wins via `updatedAt` plus version/sequence tie-break; the Amtel PIN is masked/encrypted locally, raw SMS is cleared after 30 days, and background customer sync uses WorkManager.
 
 ## Current status (2026-12-15)
 

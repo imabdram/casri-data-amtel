@@ -2,7 +2,13 @@
 
 # Unreleased
 
-- Dashboard cleanup: today's counters and sales now roll over at midnight instead of keeping yesterday's window; the recharge queue length is shown under the metrics; the needs-attention banner opens Transactions; the duplicate unknown-payments banner was removed; the EVC balance label moved to a string resource; the offline indicator uses the error color; and the app name/grammar in dashboard strings were corrected. Debug build passes.
+- Transactions now refreshes from the account automatically while the screen is visible, using the same stale-gated 20-second policy as Customers (previously it only synced on pull-to-refresh).
+
+- Transaction details bundle timer: the remaining-time bar is now always green with rounded ends, keeps shrinking as the bundle time runs out, and refreshes every 15 seconds while the sheet is open.
+
+- Remote recharge between phones: a failed or manual-review transaction can be sent to another phone registered to the same account, and a payment received on a phone without a usable Amtel SIM is forwarded automatically to an Amtel-ready phone. The other phone claims the request once, re-checks the transaction locally, and queues the recharge with the existing Amtel SIM, master-switch, and 5-second cancel overlay. Requests are stored in a new server-side queue (`app.recharge_requests`); no phone numbers, SMS content, PINs, or USSD strings are uploaded. Server deployment needs migration `0005_recharge_requests.sql` applied.
+
+- Dashboard cleanup: today's counters and sales now roll over at midnight instead of keeping yesterday's window; the recharge queue length is shown under the metrics; the needs-attention banner opens Transactions; the duplicate unknown-payments banner was removed; the Online indicator now requires both internet and a signed-in account (internet alone shows Offline with a sign-in hint); the EVC balance label moved to a string resource; the offline indicator uses the error color; and the app name/grammar in dashboard strings were corrected. Debug build passes.
 
 - Onboarding SIM detection is more reliable: it reloads as soon as phone access changes, offers an inline "Allow phone access" action in the Amtel SIM step, and adds a "Reload SIMs" action when no active SIM is found. Debug build passes; device verification is pending.
 

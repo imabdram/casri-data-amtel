@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Added phone-to-phone remote recharge: server queue `app.recharge_requests` (migration 0005), authenticated mobile API for create/list/claim/report, atomic claim so only one phone executes, Android client and `RemoteRechargeCoordinator`, polling while the recharge foreground service runs, a Transactions action to send a failed or manual-review transaction to another registered phone, and automatic forwarding when a payment arrives on a phone without a usable Amtel SIM. The target phone re-validates from its local database and reuses the USSD queue and overlay; the operator chose auto-execution. `assembleDebug` and targeted tests pass; admin-web typecheck and existing mobile contract tests (12/12) pass; the unit suite keeps its 2 unrelated failures. Two-phone device verification is pending.
+
 - [x] Dashboard fixes: midnight rollover for today's stats and sales, visible recharge queue length, clickable needs-attention banner, removed the duplicate unknown-payments banner, EVC label as a string resource, error-colored offline dot, and corrected app-name casing/grammar. `assembleDebug` passes; the unit suite has 2 failures in unrelated areas (CSV import, PIN privacy).
 
 - [x] Onboarding Amtel SIM detection hardening: `SimSubscriptionReader` keeps one permission-gated reader, onboarding reloads SIMs when phone access changes, and the Amtel SIM step has inline "Allow phone access" / "Reload SIMs" actions with clearer empty-state messages. `assembleDebug` passes; device verification is pending.

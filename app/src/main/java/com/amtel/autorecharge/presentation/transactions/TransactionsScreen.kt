@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.amtel.autorecharge.data.local.entity.BundleEntity
@@ -56,6 +59,7 @@ import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.presentation.components.CasriBanner
 import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
@@ -94,6 +98,17 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
     val context = LocalContext.current
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val transactions = viewModel.history.collectAsLazyPagingItems()
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    // Bounded foreground refresh, same policy as Customers: only while visible and stale.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshIfStale()
+                delay(CustomerSyncRefreshPolicy.ACTIVE_REFRESH_INTERVAL_MS)
+            }
+        }
+    }
 
     var manualSendFor by remember { mutableStateOf<TransactionListItem?>(null) }
     var confirmAction by remember { mutableStateOf<ConfirmRecharge?>(null) }
@@ -308,6 +323,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                 manualSendFor = item
                 viewModel.clearSelection()
             },
+            onRemoteRecharge = { viewModel.startRemoteRecharge(transaction) },
             onDismissTransaction = {
                 viewModel.dismiss(transaction.id)
             }
@@ -358,6 +374,59 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
             }
         )
     }
+
+    state.remoteRechargeFor?.let { transaction ->
+        AlertDialog(
+            onDismissRequest = viewModel::closeRemoteRecharge,
+            title = { Text("Recharge on another phone") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    Text(
+                        "${transaction.customerName} · ${formatMoney(transaction.amount)} · ${transaction.rechargeNumber}",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "The other phone must be online, registered, and have an Amtel SIM ready. It re-checks this transaction before sending, and you can still cancel from its 5-second overlay.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (state.remoteRechargeLoading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    state.remoteRechargeDevices.forEach { device ->
+                        TextButton(
+                            onClick = { viewModel.sendRemoteRecharge(device.id) },
+                            enabled = !state.remoteRechargeLoading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(device.displayName)
+                                Text(
+                                    if (device.amtelSendReady) "Amtel SIM ready" else "Amtel SIM not ready",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    state.remoteRechargeMessage?.let { message ->
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.remoteRechargeDevices.isEmpty() && !state.remoteRechargeLoading) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::closeRemoteRecharge) { Text("Close") }
+            }
+        )
+    }
 }
 
 private data class ConfirmRecharge(
@@ -389,6 +458,7 @@ private fun TransactionDetailsSheet(
     onRetry: () -> Unit,
     onApprove: () -> Unit,
     onSendBundle: () -> Unit,
+    onRemoteRecharge: () -> Unit,
     onDismissTransaction: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -396,7 +466,7 @@ private fun TransactionDetailsSheet(
     LaunchedEffect(transaction.id, transaction.status) {
         if (transaction.status == TransactionStatus.CONFIRMED) {
             while (true) {
-                delay(60_000)
+                delay(15_000)
                 now = System.currentTimeMillis()
             }
         }
@@ -502,11 +572,21 @@ private fun TransactionDetailsSheet(
             when (transaction.status) {
                 TransactionStatus.FAILED -> {
                     CasriPrimaryButton(text = "Retry recharge", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                    CasriSecondaryButton(
+                        text = "Recharge on another phone",
+                        onClick = onRemoteRecharge,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 
                 TransactionStatus.MANUAL_REVIEW -> {
                     CasriPrimaryButton(text = "Approve & Send", onClick = onApprove, modifier = Modifier.fillMaxWidth())
+                    CasriSecondaryButton(
+                        text = "Recharge on another phone",
+                        onClick = onRemoteRecharge,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 
@@ -613,15 +693,11 @@ private fun DetailLine(
 @Composable
 private fun BundleTimeRemaining(expiryTimestamp: Long, durationMs: Long, now: Long) {
     val remainingMs = (expiryTimestamp - now).coerceAtLeast(0L)
+    // Fraction of the bundle still remaining: the bar shrinks as time runs out.
     val fraction = if (durationMs > 0L) {
         (remainingMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
-    }
-    val progressColor = when {
-        fraction <= 0.15f -> MaterialTheme.colorScheme.error
-        fraction <= 0.35f -> CasriTheme.colors.warning
-        else -> MaterialTheme.colorScheme.primary
     }
     Column(modifier = Modifier.padding(vertical = 2.dp)) {
         Text(
@@ -639,8 +715,9 @@ private fun BundleTimeRemaining(expiryTimestamp: Long, durationMs: Long, now: Lo
             progress = { fraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp),
-            color = progressColor,
+                .height(8.dp)
+                .clip(RoundedCornerShape(50)),
+            color = CasriTheme.colors.success,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
     }

@@ -69,6 +69,10 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.getById(id)
     }
 
+    override suspend fun getBySyncId(syncId: String): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.getBySyncId(syncId)
+    }
+
     override suspend fun getByUniqueKey(key: String): TransactionEntity? = withContext(Dispatchers.IO) {
         transactionDao.getByUniqueKey(key)
     }

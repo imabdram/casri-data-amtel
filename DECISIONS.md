@@ -48,7 +48,7 @@ Unmatched Amtel `913` confirmations are stored as external recharge events. A la
 
 ## 15. Future Sync Boundary
 
-Room remains the offline source of truth. A future Neon/PostgreSQL service may synchronize data through an outbox. Ordinary sync events must never trigger USSD. The only planned remote recharge request source is the authenticated casri data amtel management website through its trusted backend command path; the phone must validate each request and require local confirmation before USSD. Requests from any other source are rejected. PIN sync and raw SMS upload remain disallowed by default, subject to separate privacy and security approval.
+Room remains the offline source of truth. A future Neon/PostgreSQL service may synchronize data through an outbox. Ordinary sync events must never trigger USSD. Remote recharge requests may come from another registered phone of the same account through a dedicated server-side request queue, not through the ordinary sync event log. The target phone claims a request atomically, re-validates the referenced transaction from its own local database, and queues USSD through the existing queue and safeguards. The operator explicitly chose auto-execution without an extra confirmation dialog (2026-12-18); the 5-second overlay countdown with Cancel remains the last safeguard and must not be bypassed. Requests from any other source are rejected. The authenticated management website remains a possible future source under the same validation rules. PIN sync and raw SMS upload remain disallowed by default, subject to separate privacy and security approval.
 
 ## 16. Performance Data Access
 

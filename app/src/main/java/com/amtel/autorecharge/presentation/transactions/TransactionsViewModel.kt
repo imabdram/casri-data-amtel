@@ -11,6 +11,8 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.TransactionListItem
 import com.amtel.autorecharge.data.local.model.TransactionStatusCounts
+import com.amtel.autorecharge.data.online.OnlineAuthRepository
+import com.amtel.autorecharge.data.online.OnlineDevice
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionHistoryFilter
@@ -20,6 +22,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.service.UssdQueueManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,7 +49,8 @@ class TransactionsViewModel @Inject constructor(
     private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
     private val ussdQueueManager: UssdQueueManager,
-    private val customerSyncRepository: CustomerSyncRepository
+    private val customerSyncRepository: CustomerSyncRepository,
+    private val onlineAuthRepository: OnlineAuthRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TransactionsState())
@@ -141,6 +145,12 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
+    /** Refreshes only when the last successful sync is stale; safe to call on open and on a timer. */
+    fun refreshIfStale() {
+        if (!CustomerSyncRefreshPolicy.shouldRefresh(syncState.value, System.currentTimeMillis())) return
+        syncNow()
+    }
+
     /** Retry and "Approve & Send" both re-queue the same stored transaction. */
     fun retry(transactionId: Long) {
         viewModelScope.launch {
@@ -165,6 +175,77 @@ class TransactionsViewModel @Inject constructor(
             transactionRepository.updateStatus(transactionId, TransactionStatus.DISMISSED)
             clearSelection()
         }
+    }
+
+    /** Opens the phone picker so another registered phone can retry this transaction. */
+    fun startRemoteRecharge(transaction: TransactionEntity) {
+        _state.value = _state.value.copy(
+            remoteRechargeFor = transaction,
+            remoteRechargeDevices = emptyList(),
+            remoteRechargeLoading = true,
+            remoteRechargeMessage = null
+        )
+        viewModelScope.launch {
+            val currentDeviceId = onlineAuthRepository.currentDeviceId
+            onlineAuthRepository.listDevices()
+                .onSuccess { list ->
+                    val devices = list.devices
+                        .filter { it.id != currentDeviceId }
+                        .sortedWith(
+                            compareByDescending<OnlineDevice> { it.amtelSendReady }
+                                .thenBy { it.displayName.lowercase() }
+                        )
+                    _state.value = _state.value.copy(
+                        remoteRechargeDevices = devices,
+                        remoteRechargeLoading = false,
+                        remoteRechargeMessage = if (devices.isEmpty()) {
+                            "No other phone is registered to this account."
+                        } else {
+                            null
+                        }
+                    )
+                }
+                .onFailure { failure ->
+                    _state.value = _state.value.copy(
+                        remoteRechargeLoading = false,
+                        remoteRechargeMessage = failure.message ?: "Could not load the other phones."
+                    )
+                }
+        }
+    }
+
+    fun sendRemoteRecharge(targetDeviceId: String) {
+        val transaction = _state.value.remoteRechargeFor ?: return
+        if (_state.value.remoteRechargeLoading) return
+        _state.value = _state.value.copy(remoteRechargeLoading = true, remoteRechargeMessage = null)
+        viewModelScope.launch {
+            onlineAuthRepository.requestRemoteRecharge(
+                targetDeviceId = targetDeviceId,
+                transactionSyncId = transaction.syncId,
+                idempotencyKey = java.util.UUID.randomUUID().toString()
+            ).onSuccess {
+                _state.value = _state.value.copy(
+                    remoteRechargeLoading = false,
+                    remoteRechargeDevices = emptyList(),
+                    remoteRechargeMessage =
+                        "Request sent. The other phone will recharge when it is online and ready."
+                )
+            }.onFailure { failure ->
+                _state.value = _state.value.copy(
+                    remoteRechargeLoading = false,
+                    remoteRechargeMessage = failure.message ?: "Could not send the request."
+                )
+            }
+        }
+    }
+
+    fun closeRemoteRecharge() {
+        _state.value = _state.value.copy(
+            remoteRechargeFor = null,
+            remoteRechargeDevices = emptyList(),
+            remoteRechargeLoading = false,
+            remoteRechargeMessage = null
+        )
     }
 
     fun sendManualBundle(tx: TransactionListItem, plan: PlanType, amount: Double) {
@@ -201,7 +282,11 @@ class TransactionsViewModel @Inject constructor(
         val counts: TransactionStatusCounts = TransactionStatusCounts(),
         val todayCount: Int = 0,
         val todayTotal: Double = 0.0,
-        val selectedTransaction: TransactionEntity? = null
+        val selectedTransaction: TransactionEntity? = null,
+        val remoteRechargeFor: TransactionEntity? = null,
+        val remoteRechargeDevices: List<OnlineDevice> = emptyList(),
+        val remoteRechargeLoading: Boolean = false,
+        val remoteRechargeMessage: String? = null
     )
 
     enum class TransactionFilter(val label: String) {

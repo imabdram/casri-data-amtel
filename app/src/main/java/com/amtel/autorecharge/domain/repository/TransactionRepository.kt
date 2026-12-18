@@ -31,6 +31,7 @@ interface TransactionRepository {
     fun getSince(startOfDay: Long): Flow<List<TransactionEntity>>
     fun observeTodayStats(startOfDay: Long): Flow<DashboardStats>
     suspend fun getById(id: Long): TransactionEntity?
+    suspend fun getBySyncId(syncId: String): TransactionEntity?
     suspend fun getByUniqueKey(key: String): TransactionEntity?
     suspend fun getByFingerprint(fingerprint: String): TransactionEntity?
     suspend fun getByConfirmationRef(ref: String): TransactionEntity?

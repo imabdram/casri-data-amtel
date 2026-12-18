@@ -31,6 +31,17 @@ data class OnlineDeviceList(
     val devices: List<OnlineDevice>
 )
 
+/** A pending phone-to-phone recharge request. Financial details stay on the phones. */
+data class RemoteRechargeRequest(
+    val id: String,
+    val transactionSyncId: String,
+    val requestedByDeviceId: String,
+    val targetDeviceId: String,
+    val status: String,
+    val message: String?,
+    val expiresAt: Long?
+)
+
 @Singleton
 class OnlineAuthRepository @Inject constructor(
     private val sessionStore: OnlineSessionStore,
@@ -38,6 +49,9 @@ class OnlineAuthRepository @Inject constructor(
 ) {
     val isConfigured: Boolean get() =
         OnlineApiConfiguration.missingUrlMessage(BuildConfig.ONLINE_API_BASE_URL) == null
+
+    /** This phone's registered device ID, or null/blank before registration. */
+    val currentDeviceId: String? get() = sessionStore.get()?.deviceId
 
     suspend fun signIn(identifier: String, password: String): Result<OnlineSession> = withContext(Dispatchers.IO) {
         runCatching {
@@ -106,6 +120,95 @@ class OnlineAuthRepository @Inject constructor(
             OnlineDeviceList(devices = devices)
         }
     }
+
+    /** Asks another registered phone to retry this transaction. The other phone validates it. */
+    suspend fun requestRemoteRecharge(
+        targetDeviceId: String,
+        transactionSyncId: String,
+        idempotencyKey: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to send a recharge to another phone." }
+            check(session.deviceId.isNotBlank()) { "Register this phone before sending a recharge." }
+            post(
+                "/api/mobile/recharge-requests",
+                JSONObject()
+                    .put("deviceId", session.deviceId)
+                    .put("targetDeviceId", targetDeviceId)
+                    .put("transactionSyncId", transactionSyncId)
+                    .put("idempotencyKey", idempotencyKey),
+                session.sessionCookies
+            )
+        }.map { }
+    }
+
+    /** Lists recharge requests waiting for this phone. */
+    suspend fun pendingRemoteRecharges(): Result<List<RemoteRechargeRequest>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to receive remote recharges." }
+            check(session.deviceId.isNotBlank()) { "Register this phone first." }
+            val response = request(
+                "GET",
+                "/api/mobile/recharge-requests?deviceId=${session.deviceId}",
+                null,
+                session.sessionCookies
+            )
+            val array = response.optJSONArray("requests") ?: org.json.JSONArray()
+            buildList(array.length()) {
+                for (index in 0 until array.length()) {
+                    add(array.getJSONObject(index).toRemoteRechargeRequest())
+                }
+            }
+        }
+    }
+
+    /** Atomically takes ownership of one request so two phones cannot both execute it. */
+    suspend fun claimRemoteRecharge(requestId: String): Result<RemoteRechargeRequest> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to receive remote recharges." }
+            val response = request(
+                "PUT",
+                "/api/mobile/recharge-requests",
+                JSONObject()
+                    .put("deviceId", session.deviceId)
+                    .put("requestId", requestId)
+                    .put("action", "claim"),
+                session.sessionCookies
+            )
+            response.getJSONObject("request").toRemoteRechargeRequest()
+        }
+    }
+
+    /** Reports whether this phone accepted the request into its recharge queue. */
+    suspend fun reportRemoteRecharge(
+        requestId: String,
+        accepted: Boolean,
+        message: String? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val session = checkNotNull(sessionStore.get()) { "Sign in to receive remote recharges." }
+            request(
+                "PUT",
+                "/api/mobile/recharge-requests",
+                JSONObject()
+                    .put("deviceId", session.deviceId)
+                    .put("requestId", requestId)
+                    .put("action", if (accepted) "accepted" else "rejected")
+                    .put("message", message ?: JSONObject.NULL),
+                session.sessionCookies
+            )
+        }.map { }
+    }
+
+    private fun JSONObject.toRemoteRechargeRequest(): RemoteRechargeRequest = RemoteRechargeRequest(
+        id = getString("id"),
+        transactionSyncId = getString("transactionSyncId"),
+        requestedByDeviceId = optString("requestedByDeviceId", ""),
+        targetDeviceId = optString("targetDeviceId", ""),
+        status = optString("status", "PENDING"),
+        message = if (isNull("message")) null else optString("message", "").ifBlank { null },
+        expiresAt = optTimestamp("expiresAt")
+    )
 
     /**
      * Revokes another device in the account. The bearer session authenticates the operator and

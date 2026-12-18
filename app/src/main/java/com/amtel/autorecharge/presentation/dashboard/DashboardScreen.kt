@@ -301,8 +301,10 @@ private fun OnlineStatusCard(
     state: DashboardViewModel.DashboardState,
     onOpenAccount: () -> Unit
 ) {
-    val statusColor = if (state.internetAvailable) CasriTheme.colors.success
-    else MaterialTheme.colorScheme.error
+    // "Online" requires both a working internet connection and a signed-in account;
+    // internet alone is not enough to call this phone online.
+    val online = state.internetAvailable && state.accountSignedIn
+    val statusColor = if (online) CasriTheme.colors.success else MaterialTheme.colorScheme.error
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -311,7 +313,7 @@ private fun OnlineStatusCard(
             Spacer(Modifier.width(CasriSpacing.Tight))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(if (state.internetAvailable) R.string.common_online else R.string.common_offline),
+                    text = stringResource(if (online) R.string.common_online else R.string.common_offline),
                     style = MaterialTheme.typography.titleSmall,
                     color = statusColor
                 )
