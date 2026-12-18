@@ -201,3 +201,9 @@
 - Added optional biometric app unlock with automatic prompt and a visible fingerprint retry button.
 - Hardened the recharge overlay Cancel signal so it reliably reaches the waiting recharge queue.
 
+- App-lock PIN entry now opens the numeric keypad.
+
+- App lock now re-engages after a configurable period without interaction while the app stays open (2 minutes by default), in addition to locking when the app goes to the background. The timeout is adjusted in Settings → App lock.
+
+- The app-lock PIN screen now draws a full themed surface with safe-area insets instead of the bare activity window, so it is readable and consistent in light and dark themes.
+

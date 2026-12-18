@@ -72,6 +72,9 @@ class SettingsViewModel @Inject constructor(
         settings.appLockBiometrics
             .onEach { _state.value = _state.value.copy(appLockBiometrics = it) }
             .launchIn(viewModelScope)
+        settings.appLockTimeoutMs
+            .onEach { _state.value = _state.value.copy(appLockTimeoutMs = it) }
+            .launchIn(viewModelScope)
         settings.amtelSubscriptionId
             .onEach {
                 _state.value = _state.value.copy(subscriptionId = it)
@@ -241,6 +244,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setAppLockBiometrics(enabled) }
     }
 
+    fun setAppLockTimeout(timeoutMs: Long) {
+        _state.value = _state.value.copy(appLockTimeoutMs = timeoutMs)
+        viewModelScope.launch { settings.setAppLockTimeoutMs(timeoutMs) }
+    }
+
     fun setSubscriptionId(id: Int) {
         // Only a SIM currently reported by Android can become the Amtel sending SIM.
         if (_state.value.simList.none { it.subscriptionId == id }) return
@@ -407,6 +415,7 @@ class SettingsViewModel @Inject constructor(
         val appLockPin: String = "",
         val appLockPinError: String? = null,
         val appLockBiometrics: Boolean = false,
+        val appLockTimeoutMs: Long = SettingsDataStore.DEFAULT_APP_LOCK_TIMEOUT_MS,
         val subscriptionId: Int = -1,
         val amtelSimNotOnDevice: Boolean = false,
         val paymentSmsSubscriptionId: Int = SettingsDataStore.PAYMENT_SMS_BOTH_SIMS,

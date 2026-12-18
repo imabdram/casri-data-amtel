@@ -103,6 +103,7 @@ import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.theme.CasriSizes
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
+import kotlin.math.roundToInt
 
 private data class PermissionUi(
     val permission: String,
@@ -386,6 +387,46 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                             onCheckedChange = viewModel::setAppLockBiometrics,
                             enabled = state.appLockPin.isNotBlank()
                         )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Lock after inactivity",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ValueBadge(formatAppLockTimeout(state.appLockTimeoutMs))
+                        }
+                        Text(
+                            "The app locks when it stays open without interaction for this long. " +
+                                "Leaving the app still locks it immediately.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val timeoutOptions = SettingsDataStore.APP_LOCK_TIMEOUT_OPTIONS_MS
+                        val selectedIndex = timeoutOptions
+                            .indexOf(state.appLockTimeoutMs)
+                            .coerceAtLeast(0)
+                        var sliderIndex by remember(selectedIndex) {
+                            mutableStateOf(selectedIndex.toFloat())
+                        }
+                        Slider(
+                            value = sliderIndex,
+                            onValueChange = { sliderIndex = it },
+                            onValueChangeFinished = {
+                                val index = sliderIndex.roundToInt().coerceIn(timeoutOptions.indices)
+                                viewModel.setAppLockTimeout(timeoutOptions[index])
+                            },
+                            valueRange = 0f..(timeoutOptions.size - 1).toFloat(),
+                            steps = (timeoutOptions.size - 2).coerceAtLeast(0),
+                            enabled = state.appLockPin.isNotBlank()
+                        )
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            SliderEdge(formatAppLockTimeout(timeoutOptions.first()))
+                            Spacer(Modifier.weight(1f))
+                            SliderEdge(formatAppLockTimeout(timeoutOptions.last()))
+                        }
                     }
                 }
 
@@ -1258,6 +1299,18 @@ private fun SliderEdge(text: String) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+private fun formatAppLockTimeout(timeoutMs: Long): String {
+    val totalSeconds = (timeoutMs / 1000).toInt()
+    return when {
+        totalSeconds < 60 -> "$totalSeconds seconds"
+        totalSeconds % 60 == 0 -> {
+            val minutes = totalSeconds / 60
+            if (minutes == 1) "1 minute" else "$minutes minutes"
+        }
+        else -> "${totalSeconds / 60} min ${totalSeconds % 60} s"
+    }
 }
 
 private data class PermissionChipVisual(

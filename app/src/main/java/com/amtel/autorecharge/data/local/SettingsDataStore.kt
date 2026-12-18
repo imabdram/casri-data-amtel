@@ -56,6 +56,7 @@ class SettingsDataStore @Inject constructor(
         val AMTEL_PIN = stringPreferencesKey("cdar_amtel_pin")
         val APP_LOCK_PIN = stringPreferencesKey("cdar_app_lock_pin")
         val APP_LOCK_BIOMETRICS = booleanPreferencesKey("cdar_app_lock_biometrics")
+        val APP_LOCK_TIMEOUT_MS = longPreferencesKey("cdar_app_lock_timeout_ms")
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
         val AMTEL_SIM_NOT_ON_DEVICE = booleanPreferencesKey("cdar_amtel_sim_not_on_device")
         val PAYMENT_SMS_SUBSCRIPTION_ID = intPreferencesKey("cdar_payment_sms_subscription_id")
@@ -83,6 +84,9 @@ class SettingsDataStore @Inject constructor(
 
     val appLockBiometrics: Flow<Boolean> = dataStore.data
         .map { it[Keys.APP_LOCK_BIOMETRICS] ?: false }
+
+    val appLockTimeoutMs: Flow<Long> = dataStore.data
+        .map { it[Keys.APP_LOCK_TIMEOUT_MS] ?: DEFAULT_APP_LOCK_TIMEOUT_MS }
 
     override val amtelSubscriptionId: Flow<Int> = dataStore.data
         .map { it[Keys.AMTEL_SUBSCRIPTION_ID] ?: -1 }
@@ -149,6 +153,13 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setAppLockBiometrics(enabled: Boolean) {
         dataStore.edit { it[Keys.APP_LOCK_BIOMETRICS] = enabled }
+    }
+
+    suspend fun setAppLockTimeoutMs(timeoutMs: Long) {
+        dataStore.edit {
+            it[Keys.APP_LOCK_TIMEOUT_MS] =
+                timeoutMs.coerceIn(MIN_APP_LOCK_TIMEOUT_MS, MAX_APP_LOCK_TIMEOUT_MS)
+        }
     }
 
     suspend fun setAmtelSubscriptionId(id: Int) {
@@ -287,6 +298,17 @@ class SettingsDataStore @Inject constructor(
         const val DEFAULT_EXTERNAL_REVIEW_WINDOW_MS = 30 * 60 * 1000
         const val MIN_EXTERNAL_REVIEW_WINDOW_MS = 5 * 60 * 1000
         const val MAX_EXTERNAL_REVIEW_WINDOW_MS = 60 * 60 * 1000
+        const val DEFAULT_APP_LOCK_TIMEOUT_MS = 2 * 60 * 1000L
+        const val MIN_APP_LOCK_TIMEOUT_MS = 30 * 1000L
+        const val MAX_APP_LOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        val APP_LOCK_TIMEOUT_OPTIONS_MS = listOf(
+            30 * 1000L,
+            60 * 1000L,
+            2 * 60 * 1000L,
+            5 * 60 * 1000L,
+            10 * 60 * 1000L,
+            30 * 60 * 1000L
+        )
         val DEFAULT_SAHAL = listOf("898")
         val DEFAULT_MYCASH = listOf("MYCASH")
         val DEFAULT_AMTEL_CONFIRM = listOf("913")

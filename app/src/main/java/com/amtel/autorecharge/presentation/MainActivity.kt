@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricManager
@@ -18,17 +19,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -72,6 +82,7 @@ import com.amtel.autorecharge.presentation.sync.ForegroundCustomerSync
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
 import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -86,6 +97,14 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var customerSyncRepository: CustomerSyncRepository
+
+    /** Refreshed for every touch or key event so the inactivity timer restarts. */
+    private var lastInteractionAtMs = SystemClock.elapsedRealtime()
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInteractionAtMs = SystemClock.elapsedRealtime()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,8 +124,16 @@ class MainActivity : FragmentActivity() {
                 val scope = rememberCoroutineScope()
                 val navController = rememberNavController()
                 val signedIn by sessionStore.signedIn.collectAsStateWithLifecycle()
-                val appLockPin by settings.appLockPin.collectAsStateWithLifecycle(initialValue = "")
+                val appLockPinValue by settings.appLockPin.collectAsStateWithLifecycle(
+                    initialValue = APP_LOCK_PIN_NOT_LOADED
+                )
+                // Null until the stored PIN has actually been read, so a cold start can never
+                // briefly treat the app as unlocked before DataStore emits.
+                val appLockPin = appLockPinValue.takeIf { it != APP_LOCK_PIN_NOT_LOADED }
                 val appLockBiometrics by settings.appLockBiometrics.collectAsStateWithLifecycle(initialValue = false)
+                val appLockTimeoutMs by settings.appLockTimeoutMs.collectAsStateWithLifecycle(
+                    initialValue = SettingsDataStore.DEFAULT_APP_LOCK_TIMEOUT_MS
+                )
                 val preferences = remember {
                     context.getSharedPreferences(ONBOARDING_PREFERENCES, Context.MODE_PRIVATE)
                 }
@@ -122,20 +149,42 @@ class MainActivity : FragmentActivity() {
                 var appUnlocked by rememberSaveable { mutableStateOf(false) }
                 var lockStateInitialized by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(appLockPin) {
-                    if (!lockStateInitialized) {
-                        appUnlocked = appLockPin.isBlank()
-                        lockStateInitialized = true
-                    }
+                    if (lockStateInitialized) return@LaunchedEffect
+                    val initialUnlocked = AppLockTimeout.initialUnlocked(appLockPin)
+                        ?: return@LaunchedEffect
+                    appUnlocked = initialUnlocked
+                    lockStateInitialized = true
                 }
                 val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner, appLockPin) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_STOP && appLockPin.isNotBlank()) {
+                        if (event == Lifecycle.Event.ON_STOP && appLockPin?.isNotBlank() == true) {
                             appUnlocked = false
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                val unlock = {
+                    // An unlock can happen without a touch (biometrics), so restart the timer.
+                    lastInteractionAtMs = SystemClock.elapsedRealtime()
+                    appUnlocked = true
+                }
+                LaunchedEffect(appLockPin, appUnlocked, appLockTimeoutMs) {
+                    val pin = appLockPin ?: return@LaunchedEffect
+                    if (pin.isBlank() || !appUnlocked) return@LaunchedEffect
+                    while (true) {
+                        delay(INACTIVITY_CHECK_INTERVAL_MS)
+                        if (AppLockTimeout.isExpired(
+                                lastInteractionAtMs,
+                                SystemClock.elapsedRealtime(),
+                                appLockTimeoutMs
+                            )
+                        ) {
+                            appUnlocked = false
+                            break
+                        }
+                    }
                 }
                 val markAccountPromptSeen = {
                     preferences.edit().putBoolean(ACCOUNT_PROMPT_SEEN_KEY, true).apply()
@@ -149,12 +198,13 @@ class MainActivity : FragmentActivity() {
                         promptSeen = accountPromptSeen
                     )
                 Box {
-                    if (appLockPin.isNotBlank() && !appUnlocked) {
+                    val pin = appLockPin
+                    if (pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)) {
                         AppLockScreen(
-                            expectedPin = appLockPin,
+                            expectedPin = pin,
                             biometricsEnabled = appLockBiometrics,
-                            onBiometric = { launchBiometricPrompt { appUnlocked = true } },
-                            onUnlocked = { appUnlocked = true },
+                            onBiometric = { launchBiometricPrompt(unlock) },
+                            onUnlocked = unlock,
                             onSignOut = {
                                 scope.launch {
                                     settings.setAppLockPin("")
@@ -166,7 +216,7 @@ class MainActivity : FragmentActivity() {
                     } else {
                         AppNavHost(navController = navController)
                     }
-                    if (appLockPin.isNotBlank() && !appUnlocked) {
+                    if (pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)) {
                         // The lock screen intentionally covers onboarding and navigation.
                     } else if (!permissionsDone) {
                         PermissionOnboardingHost(
@@ -202,6 +252,10 @@ class MainActivity : FragmentActivity() {
         const val ONBOARDING_COMPLETED_KEY = "completed"
         const val ACCOUNT_PROMPT_SEEN_KEY = "account_prompt_seen"
         const val PIN_SKIPPED_KEY = "pin_skipped"
+        const val INACTIVITY_CHECK_INTERVAL_MS = 1_000L
+
+        /** Sentinel that can never be a real PIN, used until DataStore emits the stored value. */
+        const val APP_LOCK_PIN_NOT_LOADED = "\u0000"
     }
 
     private fun launchBiometricPrompt(onSuccess: () -> Unit) {
@@ -211,15 +265,17 @@ class MainActivity : FragmentActivity() {
                 onSuccess()
             }
         })
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock casri data amtel")
-            .setSubtitle("Use your fingerprint or face to continue")
-            .setNegativeButtonText("Use PIN")
-            .build()
-        val canAuthenticate = BiometricManager.from(this).canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG
-        )
+        // Accept strong or weak biometrics so face-only devices can unlock too; the PIN
+        // remains available through the negative button.
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val canAuthenticate = BiometricManager.from(this).canAuthenticate(authenticators)
         if (canAuthenticate == BiometricManager.BIOMETRIC_SUCCESS) {
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock casri data amtel")
+                .setSubtitle("Use your fingerprint or face to continue")
+                .setAllowedAuthenticators(authenticators)
+                .setNegativeButtonText("Use PIN")
+                .build()
             prompt.authenticate(info)
         }
     }
@@ -238,38 +294,61 @@ private fun AppLockScreen(
     LaunchedEffect(biometricsEnabled) {
         if (biometricsEnabled) onBiometric()
     }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Text("App locked", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text("Enter your app PIN to continue.")
-        Spacer(Modifier.height(20.dp))
-        OutlinedTextField(
-            value = enteredPin,
-            onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
-            label = { Text("App PIN") },
-            singleLine = true,
-            isError = error,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { if (enteredPin == expectedPin) onUnlocked() else error = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Unlock") }
-        if (biometricsEnabled) {
-            TextButton(onClick = onBiometric) {
-                Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-                Spacer(Modifier.padding(start = 6.dp))
-                Text("Use biometrics")
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 32.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(44.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+            Text("App locked", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Enter your app PIN to continue.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+            OutlinedTextField(
+                value = enteredPin,
+                onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
+                label = { Text("App PIN") },
+                singleLine = true,
+                isError = error,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { if (enteredPin == expectedPin) onUnlocked() else error = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Unlock") }
+            if (biometricsEnabled) {
+                TextButton(onClick = onBiometric) {
+                    Icon(Icons.Outlined.Fingerprint, contentDescription = null)
+                    Spacer(Modifier.padding(start = 6.dp))
+                    Text("Use biometrics")
+                }
             }
+            if (error) {
+                Text("Incorrect PIN.", color = MaterialTheme.colorScheme.error)
+            }
+            TextButton(onClick = onSignOut) { Text("Forgot PIN? Sign out") }
         }
-        if (error) Text("Incorrect PIN.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-        TextButton(onClick = onSignOut) { Text("Forgot PIN? Sign out") }
     }
 }
 

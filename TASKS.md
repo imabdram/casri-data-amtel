@@ -2,6 +2,12 @@
 
 ## Completed
 
+- [x] App lock now re-engages after a configurable period of inactivity in the foreground (2 minutes by default, adjustable in Settings → App lock), in addition to the existing background lock. Added `AppLockTimeout` unit tests; the debug build passes. Device verification of the timer remains pending.
+
+- [x] App-lock PIN screen now uses a full themed `Surface` with safe-area insets and consistent content colors instead of the bare activity window. Debug build passes; visual verification on a device remains pending.
+
+- [x] App-lock PIN entry now requests the numeric keypad.
+
 - [x] Removed the active two-device limit: added the server migration to drop the old trigger, made mobile registration unlimited, and kept complete device listing/removal in the Android Account screen and admin website.
 
 - [x] Fixed SIM selection discovery for onboarding and Settings: Amtel SIM and Payment SMS SIM share one safe active-subscription reader, use carrier/slot fallback labels, and refresh immediately on Settings entry and permission return.
