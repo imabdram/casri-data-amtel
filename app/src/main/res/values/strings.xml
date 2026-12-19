@@ -53,11 +53,8 @@
     <string name="dashboard_check_settings">Check settings</string>
     <string name="dashboard_no_confirmed">No confirmed recharges yet</string>
     <string name="dashboard_no_confirmed_desc">Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.</string>
-    <string name="dashboard_wallet_balances">Wallet balances</string>
-    <string name="dashboard_wallet_subtitle">Latest balance from trusted SMS</string>
     <string name="dashboard_wallet_loading">Loading balances…</string>
     <string name="dashboard_wallet_not_received">Not received yet</string>
-    <string name="dashboard_wallet_from_sms">From SMS · %1$s</string>
     <string name="dashboard_wallet_stale">Stale</string>
 
     <!-- Transactions -->

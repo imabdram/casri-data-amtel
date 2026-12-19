@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +20,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSizes
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 
 private val ButtonShape = RoundedCornerShape(10.dp)
 
@@ -38,9 +42,20 @@ fun CasriPrimaryButton(
         onClick = onClick,
         enabled = enabled,
         shape = ButtonShape,
-        modifier = modifier.heightIn(min = if (compact) 40.dp else CasriSizes.ButtonHeight),
+        modifier = modifier
+            .heightIn(min = if (compact) 40.dp else CasriSizes.ButtonHeight)
+            .then(
+                if (enabled) {
+                    Modifier.background(
+                        Brush.linearGradient(CasriTheme.colors.brandGradient),
+                        ButtonShape
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
+            containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)

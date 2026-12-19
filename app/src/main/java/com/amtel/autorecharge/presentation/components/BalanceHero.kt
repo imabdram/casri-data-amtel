@@ -34,7 +34,8 @@ fun BalanceHero(
     label: String = "Amtel EVC balance",
     secondaryText: String? = null,
     supportingText: String? = null,
-    supportingTone: Color? = null
+    supportingTone: Color? = null,
+    footer: (@Composable () -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
@@ -42,7 +43,7 @@ fun BalanceHero(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(CasriTheme.colors.balanceGradient))
+            .background(Brush.linearGradient(CasriTheme.colors.brandGradient))
             .border(1.dp, colors.onPrimary.copy(alpha = 0.12f), shape)
     ) {
         Column(modifier = Modifier.padding(CasriSpacing.Section)) {
@@ -85,6 +86,11 @@ fun BalanceHero(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onPrimary.copy(alpha = 0.90f)
                     )
+                }
+            }
+            if (footer != null) {
+                Box(modifier = Modifier.padding(top = CasriSpacing.Compact)) {
+                    footer()
                 }
             }
         }

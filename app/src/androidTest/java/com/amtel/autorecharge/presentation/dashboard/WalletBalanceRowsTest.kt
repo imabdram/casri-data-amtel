@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.dashboard
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,9 +12,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Compose tests for wallet loading, empty, stale, and error states. */
+/** Compose tests for the wallet line inside the Dashboard balance card. */
 @RunWith(AndroidJUnit4::class)
-class WalletBalancesCardTest {
+class WalletBalanceRowsTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -27,7 +28,12 @@ class WalletBalancesCardTest {
     ) {
         composeRule.setContent {
             CasriDataAmtelTheme {
-                WalletBalancesCard(rows = rows, loading = loading, error = error, now = now)
+                WalletBalanceRows(
+                    rows = rows,
+                    loading = loading,
+                    error = error,
+                    contentColor = Color.Black
+                )
             }
         }
     }
@@ -41,7 +47,7 @@ class WalletBalancesCardTest {
     }
 
     @Test
-    fun showsBalanceCurrencySourceAndStaleState() {
+    fun showsBalanceAndStaleState() {
         val rows = WalletBalanceSummary.rows(
             listOf(
                 WalletBalance(
@@ -62,7 +68,6 @@ class WalletBalancesCardTest {
         show(rows)
 
         composeRule.onNodeWithText("$10.25").assertIsDisplayed()
-        composeRule.onNodeWithText("From SMS · 10 min ago").assertIsDisplayed()
         composeRule.onNodeWithText("Stale").assertIsDisplayed()
     }
 
@@ -74,7 +79,10 @@ class WalletBalancesCardTest {
 
     @Test
     fun showsErrorStateWithoutInventingBalances() {
-        show(rows = WalletBalanceSummary.rows(emptyList(), now), error = "Wallet balances could not be loaded.")
+        show(
+            rows = WalletBalanceSummary.rows(emptyList(), now),
+            error = "Wallet balances could not be loaded."
+        )
         composeRule.onNodeWithText("Wallet balances could not be loaded.").assertIsDisplayed()
         composeRule.onNodeWithText("Not received yet").assertIsDisplayed()
     }

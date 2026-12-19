@@ -2,6 +2,10 @@
 
 # Unreleased
 
+- Dashboard balances are now one gradient card: the Amtel EVC balance leads, and MyCash plus any observed wallet balances sit in a single inline row beneath it, separated by hairlines. The separate wallet card and its minute ticker are gone, and stale or missing wallets are marked inline. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
+
+- Gradient pass: the brand red gradient now runs through the launch screen, the Amtel balance card, primary buttons, and the selected segment, from one shared token. Surfaces elsewhere stay neutral. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
+
 - Daily-use pass: a branded launch screen, a light haptic tick when changing tabs or confirming a manual recharge, a short settle animation after unlock, the app reopening on the tab you last used, and a "Since you left" line on the Dashboard with the number of recharges and unknown payments since your previous visit. Unit suite, debug build, and instrumentation-test APK compile pass; device verification of the feel is pending.
 
 - Dashboard detail tweak: wallet balances are slightly larger, and the Today card now names Sales explicitly (`Sales today · N confirmed`) with the sales amount and the recharged total below it. The duplicate sales line is gone from the balance card. Unit suite and debug build pass; device visual verification is pending.

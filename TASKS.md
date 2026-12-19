@@ -2,6 +2,10 @@
 
 ## Completed
 
+- [x] Merged all balances into the one gradient card on the Dashboard: the Amtel EVC balance is the hero at the top, a hairline closes it, and MyCash plus any observed wallet balances sit under it in a single inline row separated by short vertical rules. The separate wallet card, its section header and its 60-second "time ago" ticker are gone; a stale wallet is marked inline and a missing one reads "Not received yet". Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.
+
+- [x] Gradient language pass: one `brandGradient` token now drives the launch screen (XML red gradient), the Amtel balance card, every `CasriPrimaryButton`, and the selected segmented-control item. Other surfaces stay neutral so the gradients remain brand moments rather than decoration. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.
+
 - [x] Daily-use pass: a branded starting window (`values-v31` splash attributes plus a pre-31 `windowBackground` with the flat white mark on brand red); a light `CLOCK_TICK` haptic on bottom-tab changes and on confirming a manual recharge; a 300ms fade plus 8dp settle when the app unlocks (the lock screen itself stays instant); remembering the last top-level tab across launches (`LastTabStore`); and a "Since you left" Dashboard strip counting recharges and unknown payments since the previous Dashboard visit, with new read-only DAO/repository count queries (no schema change). Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; haptics, splash, and motion still need device verification.
 
 - [x] Dashboard detail tweak: wallet balance figures are one step larger (`titleMedium`), and Today now leads with `Sales today · N confirmed` and the sales amount, with the recharged total beneath it. The duplicate sales line was removed from the balance card. Unit suite and `assembleDebug` pass; device visual verification is pending.

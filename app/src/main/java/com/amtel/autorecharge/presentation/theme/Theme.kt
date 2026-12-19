@@ -28,7 +28,7 @@ data class CasriSemanticColors(
     val onAccent: Color,
     val mutedSurface: Color,
     val subtleText: Color,
-    val balanceGradient: List<Color>
+    val brandGradient: List<Color>
 )
 
 val LocalCasriColors = staticCompositionLocalOf {
@@ -43,7 +43,7 @@ val LocalCasriColors = staticCompositionLocalOf {
         onAccent = CasriRedDeep,
         mutedSurface = CasriSurfaceMuted,
         subtleText = CasriTextSecondary,
-        balanceGradient = CasriBalanceGradientLight
+        brandGradient = CasriBrandGradientLight
     )
 }
 
@@ -132,7 +132,7 @@ fun CasriDataAmtelTheme(
             onAccent = CasriDarkBackground,
             mutedSurface = CasriDarkSurfaceMuted,
             subtleText = CasriDarkTextSecondary,
-            balanceGradient = CasriBalanceGradientDark
+            brandGradient = CasriBrandGradientDark
         )
     } else {
         CasriSemanticColors(
@@ -146,7 +146,7 @@ fun CasriDataAmtelTheme(
             onAccent = CasriRedDeep,
             mutedSurface = CasriSurfaceMuted,
             subtleText = CasriTextSecondary,
-            balanceGradient = CasriBalanceGradientLight
+            brandGradient = CasriBrandGradientLight
         )
     }
 

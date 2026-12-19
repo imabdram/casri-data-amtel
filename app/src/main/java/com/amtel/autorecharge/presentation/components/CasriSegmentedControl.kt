@@ -17,9 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSizes
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 
 data class CasriSegment<T>(
     val value: T,
@@ -56,9 +58,14 @@ fun <T> CasriSegmentedControl(
                         .weight(1f)
                         .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary
-                            else androidx.compose.ui.graphics.Color.Transparent
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(
+                                    Brush.linearGradient(CasriTheme.colors.brandGradient)
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
                         .clickable { onSelect(option.value) }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
