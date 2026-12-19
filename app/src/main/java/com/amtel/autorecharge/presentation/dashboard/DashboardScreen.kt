@@ -267,7 +267,8 @@ private fun TodaySection(state: DashboardViewModel.DashboardState) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = formatMoneyExact(state.todayTotal),
-                        style = MaterialTheme.typography.headlineMedium
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = pluralStringResource(
@@ -350,18 +351,12 @@ private fun WalletBalancesSection(state: DashboardViewModel.DashboardState) {
             now = System.currentTimeMillis()
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-        SectionHeader(
-            title = stringResource(R.string.dashboard_wallet_balances),
-            subtitle = stringResource(R.string.dashboard_wallet_subtitle)
-        )
-        WalletBalancesCard(
-            rows = WalletBalanceSummary.rows(state.walletBalances, now),
-            loading = !state.walletBalancesLoaded && state.walletBalancesError == null,
-            error = state.walletBalancesError,
-            now = now
-        )
-    }
+    WalletBalancesCard(
+        rows = WalletBalanceSummary.rows(state.walletBalances, now),
+        loading = !state.walletBalancesLoaded && state.walletBalancesError == null,
+        error = state.walletBalancesError,
+        now = now
+    )
 }
 
 @Composable
@@ -372,9 +367,19 @@ internal fun WalletBalancesCard(
     now: Long
 ) {
     CasriCard {
-        Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
+        Column {
+            Text(
+                stringResource(R.string.dashboard_wallet_balances),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                stringResource(R.string.dashboard_wallet_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (loading) {
                 Row(
+                    modifier = Modifier.padding(top = CasriSpacing.Tight),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
                 ) {
@@ -390,45 +395,65 @@ internal fun WalletBalancesCard(
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
             }
-            rows.forEach { row ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(row.wallet.displayName, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = row.balance?.let {
-                                stringResource(
-                                    R.string.dashboard_wallet_from_sms,
-                                    formatTimeAgo(it.updatedAt, now)
-                                )
-                            } ?: stringResource(R.string.dashboard_wallet_not_received),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = row.balance?.let {
-                                formatWalletAmount(it.currency, it.balance)
-                            } ?: "—",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (row.balance == null) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                        if (row.stale) {
-                            Text(
-                                stringResource(R.string.dashboard_wallet_stale),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+            if (rows.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(top = CasriSpacing.Compact),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                )
+            }
+            rows.forEachIndexed { index, row ->
+                WalletBalanceRow(row = row, now = now)
+                if (index != rows.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletBalanceRow(row: WalletBalanceRow, now: Long) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = CasriSpacing.Compact),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(row.wallet.displayName, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = row.balance?.let {
+                    stringResource(
+                        R.string.dashboard_wallet_from_sms,
+                        formatTimeAgo(it.updatedAt, now)
+                    )
+                } ?: stringResource(R.string.dashboard_wallet_not_received),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = row.balance?.let {
+                    formatWalletAmount(it.currency, it.balance)
+                } ?: "—",
+                style = MaterialTheme.typography.titleSmall,
+                color = if (row.balance == null) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+            if (row.stale) {
+                Text(
+                    stringResource(R.string.dashboard_wallet_stale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

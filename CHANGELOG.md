@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Dashboard color pass: the Amtel EVC balance card uses the brand red gradient again (with a separate light and dark gradient), the Today total uses the red accent, and all wallet balances now live in one card with a header and hairline-separated rows instead of a section header plus a plain list. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
+
 - Customers page polish: each customer card now reads as a ledger entry with a payment-to-Amtel route line, a small plan stamp, one status marker and a single history line; the heavy extended Add FAB became a quiet header action (the empty state still offers Add customer); sort/filter meaning is fixed and filters toggle off; the search field is on the 4px grid; the detail sheet has one primary action plus a quiet Delete, with Edit in the header; and the bundle sheet no longer repeats the USSD code on every row. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
 
 - Motion and routing cleanup: one shared easing curve and two durations; tab switches crossfade in 180ms instead of the slow Navigation Compose default, Account slides in a quarter width over 300ms and pops out in 180ms, the sync strip rises 10dp instead of half its height, and collapsible Settings sections fade rather than animating height. The Account detail route now hides the bottom tab bar and handles its own navigation-bar inset. Unit suite, debug build, and instrumentation-test APK compile pass; device motion verification is pending.

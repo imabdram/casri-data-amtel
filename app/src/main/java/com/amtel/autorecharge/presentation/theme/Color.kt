@@ -40,3 +40,7 @@ val CasriDarkWarning = Color(0xFFF3BE72)
 val CasriDarkWarningContainer = Color(0xFF3A2A12)
 val CasriDarkError = Color(0xFFFF8F8F)
 val CasriDarkErrorContainer = Color(0xFF3D1B1B)
+
+// Brand gradient for the one rich surface (the Amtel balance card).
+val CasriBalanceGradientLight = listOf(CasriRed, Color(0xFF9E2632), CasriRedDeep)
+val CasriBalanceGradientDark = listOf(Color(0xFFA83E49), Color(0xFF7A2831), Color(0xFF3C161B))
