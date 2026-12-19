@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.navigation
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -15,6 +16,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
@@ -23,17 +25,20 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
+/** The five top-level destinations, also used to validate the remembered tab. */
+internal val bottomNavItems = listOf(
+    Screen.Dashboard to Icons.Outlined.Dashboard,
+    Screen.UnknownPayments to Icons.AutoMirrored.Outlined.ReceiptLong,
+    Screen.Customers to Icons.Outlined.People,
+    Screen.Transactions to Icons.AutoMirrored.Outlined.List,
+    Screen.Settings to Icons.Outlined.Settings
+)
+
 @Composable
 fun BottomNavBar(navController: NavController) {
-    val items = listOf(
-        Screen.Dashboard to Icons.Outlined.Dashboard,
-        Screen.UnknownPayments to Icons.AutoMirrored.Outlined.ReceiptLong,
-        Screen.Customers to Icons.Outlined.People,
-        Screen.Transactions to Icons.AutoMirrored.Outlined.List,
-        Screen.Settings to Icons.Outlined.Settings
-    )
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val colors = MaterialTheme.colorScheme
+    val view = LocalView.current
 
     NavigationBar(
         containerColor = colors.surface,
@@ -41,7 +46,7 @@ fun BottomNavBar(navController: NavController) {
         // Keep the bar above gesture/three-button system navigation on every device.
         windowInsets = NavigationBarDefaults.windowInsets
     ) {
-        items.forEach { (screen, icon) ->
+        bottomNavItems.forEach { (screen, icon) ->
             NavigationBarItem(
                 modifier = androidx.compose.ui.Modifier.testTag("tab_${screen.route}"),
                 icon = {
@@ -66,7 +71,12 @@ fun BottomNavBar(navController: NavController) {
                 },
                 selected = currentRoute == screen.route,
                 onClick = {
-                    navController.navigateToTopLevel(screen.route)
+                    if (currentRoute != screen.route) {
+                        // A light tick confirms the tab changed; the system setting decides
+                        // whether the phone actually vibrates.
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        navController.navigateToTopLevel(screen.route)
+                    }
                 },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = colors.primary,

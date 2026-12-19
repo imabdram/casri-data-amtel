@@ -129,6 +129,12 @@ class TransactionRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun getSinceStats(since: Long): TransactionRepository.SinceStats =
+        withContext(Dispatchers.IO) {
+            val stats = transactionDao.getSinceStats(since)
+            TransactionRepository.SinceStats(stats.total, stats.confirmed)
+        }
+
     override suspend fun insert(transaction: TransactionEntity): Long = withContext(Dispatchers.IO) {
         database.withTransaction {
             val now = System.currentTimeMillis()

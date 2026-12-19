@@ -87,6 +87,9 @@ open class FakeTransactionRepository : TransactionRepository {
     override fun observeLastSuccessfulRecharge(): Flow<TransactionRepository.LastSuccessfulRecharge?> =
         MutableStateFlow(null)
 
+    override suspend fun getSinceStats(since: Long): TransactionRepository.SinceStats =
+        TransactionRepository.SinceStats(total = 0, confirmed = 0)
+
     override suspend fun insert(transaction: TransactionEntity): Long {
         val id = if (transaction.id > 0) transaction.id else (inserted.maxOfOrNull { it.id } ?: 0) + 1
         inserted += transaction.copy(id = id)

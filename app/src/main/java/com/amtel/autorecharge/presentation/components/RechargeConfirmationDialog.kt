@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation.components
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.model.PlanType
@@ -34,6 +36,7 @@ fun RechargeConfirmationDialog(
     onDismiss: () -> Unit
 ) {
     var confirmed by remember { mutableStateOf(false) }
+    val view = LocalView.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recharge_confirm_title)) },
@@ -54,6 +57,7 @@ fun RechargeConfirmationDialog(
                 onClick = {
                     if (!confirmed) {
                         confirmed = true
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onConfirm()
                     }
                 }

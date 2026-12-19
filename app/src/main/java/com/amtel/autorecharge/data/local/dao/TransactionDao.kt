@@ -184,6 +184,16 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING', 'SENT')")
     suspend fun countPendingRechargeWork(): Int
 
+    @Query(
+        """
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS confirmed
+        FROM transactions
+        WHERE timestamp > :since
+        """
+    )
+    suspend fun getSinceStats(since: Long): SinceStats
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
@@ -262,5 +272,10 @@ interface TransactionDao {
         val customerName: String,
         val amount: Double,
         val timestamp: Long
+    )
+
+    data class SinceStats(
+        val total: Int,
+        val confirmed: Int
     )
 }

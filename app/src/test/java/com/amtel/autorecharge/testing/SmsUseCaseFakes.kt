@@ -83,6 +83,7 @@ class FakeUnknownPaymentRepository : UnknownPaymentRepository {
 
     override fun getActive(): Flow<List<UnknownPaymentEntity>> = MutableStateFlow(inserted.toList())
     override fun getActiveCount(): Flow<Int> = MutableStateFlow(inserted.size)
+    override suspend fun countActiveSince(since: Long): Int = 0
 
     override suspend fun getByUniqueKey(key: String): UnknownPaymentEntity? =
         inserted.firstOrNull { it.uniqueKey == key }

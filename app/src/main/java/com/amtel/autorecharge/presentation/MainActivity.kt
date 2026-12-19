@@ -18,6 +18,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -83,6 +89,7 @@ import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
 import com.amtel.autorecharge.presentation.onboarding.PermissionOnboardingScreen
 import com.amtel.autorecharge.presentation.sync.ForegroundCustomerSync
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
+import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -236,7 +243,9 @@ class MainActivity : FragmentActivity() {
                         // First run must sign in before the setup checklist or the app is usable.
                         FirstRunSignInScreen(viewModel = hiltViewModel<AccountViewModel>())
                     } else {
-                        AppNavHost(navController = navController)
+                        UnlockArrival {
+                            AppNavHost(navController = navController)
+                        }
                     }
                     if (locked) {
                         // The lock screen intentionally covers onboarding and navigation.
@@ -302,6 +311,26 @@ class MainActivity : FragmentActivity() {
                 .build()
             prompt.authenticate(info)
         }
+    }
+}
+
+/**
+ * Settles the app into place after unlock: a short fade and an 8dp rise. The lock screen itself
+ * is never animated, only the content that appears once the PIN or biometric succeeds.
+ */
+@Composable
+private fun UnlockArrival(content: @Composable () -> Unit) {
+    val rise = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = visible,
+        enter = fadeIn(tween(CasriMotion.StandardMs, easing = CasriMotion.Curve)) +
+            slideInVertically(
+                animationSpec = tween(CasriMotion.StandardMs, easing = CasriMotion.Curve),
+                initialOffsetY = { rise }
+            )
+    ) {
+        content()
     }
 }
 

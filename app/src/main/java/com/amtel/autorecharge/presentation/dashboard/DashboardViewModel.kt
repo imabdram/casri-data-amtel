@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.dashboard
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.SettingsDataStore
@@ -12,6 +13,7 @@ import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.model.WalletBalance
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
@@ -39,7 +41,8 @@ class DashboardViewModel @Inject constructor(
     connectivityMonitor: ConnectivityMonitor,
     sessionStore: OnlineSessionStore,
     private val customerSyncRepository: CustomerSyncRepository,
-    private val walletBalanceRepository: WalletBalanceRepository
+    private val walletBalanceRepository: WalletBalanceRepository,
+    private val unknownPaymentRepository: UnknownPaymentRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -139,6 +142,28 @@ class DashboardViewModel @Inject constructor(
         sessionStore.signedIn
             .onEach { signedIn -> _state.value = _state.value.copy(accountSignedIn = signedIn) }
             .launchIn(viewModelScope)
+
+        // What changed since the last time this phone looked at the Dashboard. The timestamp is
+        // advanced immediately, so the strip appears once per visit, not on every recomposition.
+        viewModelScope.launch {
+            val prefs = application.getSharedPreferences(VISIT_PREFERENCES, Context.MODE_PRIVATE)
+            val lastVisitAt = prefs.getLong(KEY_LAST_VISIT_AT, 0L)
+            if (lastVisitAt > 0L) {
+                val stats = transactionRepository.getSinceStats(lastVisitAt)
+                val unknownPayments = unknownPaymentRepository.countActiveSince(lastVisitAt)
+                if (stats.total > 0 || unknownPayments > 0) {
+                    _state.value = _state.value.copy(
+                        sinceLastVisit = SinceLastVisit(
+                            at = lastVisitAt,
+                            recharges = stats.total,
+                            confirmedRecharges = stats.confirmed,
+                            unknownPayments = unknownPayments
+                        )
+                    )
+                }
+            }
+            prefs.edit().putLong(KEY_LAST_VISIT_AT, System.currentTimeMillis()).apply()
+        }
     }
 
     fun setMasterSwitch(enabled: Boolean) {
@@ -209,7 +234,15 @@ class DashboardViewModel @Inject constructor(
         val lastSuccessfulRecharge: TransactionRepository.LastSuccessfulRecharge? = null,
         val walletBalances: List<WalletBalance> = emptyList(),
         val walletBalancesLoaded: Boolean = false,
-        val walletBalancesError: String? = null
+        val walletBalancesError: String? = null,
+        val sinceLastVisit: SinceLastVisit? = null
+    )
+
+    data class SinceLastVisit(
+        val at: Long,
+        val recharges: Int,
+        val confirmedRecharges: Int,
+        val unknownPayments: Int
     )
 
     private data class ReadinessSettings(
@@ -218,4 +251,9 @@ class DashboardViewModel @Inject constructor(
         val amtelSimNotOnDevice: Boolean,
         val overlayEnabled: Boolean
     )
+
+    private companion object {
+        const val VISIT_PREFERENCES = "dashboard_visits"
+        const val KEY_LAST_VISIT_AT = "last_visit_at"
+    }
 }

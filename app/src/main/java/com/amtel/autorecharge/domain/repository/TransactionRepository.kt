@@ -55,4 +55,11 @@ interface TransactionRepository {
         val amount: Double,
         val timestamp: Long
     )
+
+    data class SinceStats(
+        val total: Int,
+        val confirmed: Int
+    )
+
+    suspend fun getSinceStats(since: Long): SinceStats
 }

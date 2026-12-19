@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -28,12 +31,26 @@ import com.amtel.autorecharge.presentation.unknown.UnknownPaymentsScreen
 /** Routes that are pushed on top of a tab and own the whole window. */
 private val detailRoutes = setOf(Screen.Account.route)
 
+/** Routes the bottom bar can select, also the only ones worth remembering. */
+private val topLevelRoutes = bottomNavItems.map { it.first.route }.toSet()
+
 @Composable
 fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val context = LocalContext.current
+    // Reopen on the tab the operator last used, but only if it is still a top-level tab.
+    val startDestination = remember(context) {
+        LastTabStore.read(context)?.takeIf { it in topLevelRoutes }
+            ?: Screen.Dashboard.route
+    }
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != null && currentRoute in topLevelRoutes) {
+            LastTabStore.write(context, currentRoute)
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -47,7 +64,7 @@ fun AppNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Dashboard.route,
+            startDestination = startDestination,
             modifier = modifier
                 .padding(innerPadding)
                 // The bottom bar already covers the navigation-bar inset; screens must not add it again.

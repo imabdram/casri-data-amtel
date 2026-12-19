@@ -17,6 +17,14 @@ interface UnknownPaymentDao {
     @Query("SELECT COUNT(*) FROM unknown_payments WHERE isDismissed = 0 AND deletedAt IS NULL")
     fun getActiveCount(): Flow<Int>
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM unknown_payments
+        WHERE timestamp > :since AND isDismissed = 0 AND deletedAt IS NULL
+        """
+    )
+    suspend fun countActiveSince(since: Long): Int
+
     @Query("SELECT * FROM unknown_payments WHERE uniqueKey = :key LIMIT 1")
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
 

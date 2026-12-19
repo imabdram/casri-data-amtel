@@ -21,6 +21,10 @@ class UnknownPaymentRepositoryImpl @Inject constructor(
 
     override fun getActiveCount(): Flow<Int> = unknownPaymentDao.getActiveCount()
 
+    override suspend fun countActiveSince(since: Long): Int = withContext(Dispatchers.IO) {
+        unknownPaymentDao.countActiveSince(since)
+    }
+
     override suspend fun getByUniqueKey(key: String): UnknownPaymentEntity? =
         withContext(Dispatchers.IO) {
             unknownPaymentDao.getByUniqueKey(key)

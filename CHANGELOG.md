@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Daily-use pass: a branded launch screen, a light haptic tick when changing tabs or confirming a manual recharge, a short settle animation after unlock, the app reopening on the tab you last used, and a "Since you left" line on the Dashboard with the number of recharges and unknown payments since your previous visit. Unit suite, debug build, and instrumentation-test APK compile pass; device verification of the feel is pending.
+
 - Dashboard detail tweak: wallet balances are slightly larger, and the Today card now names Sales explicitly (`Sales today · N confirmed`) with the sales amount and the recharged total below it. The duplicate sales line is gone from the balance card. Unit suite and debug build pass; device visual verification is pending.
 
 - Dashboard color pass: the Amtel EVC balance card uses the brand red gradient again (with a separate light and dark gradient), the Today total uses the red accent, and all wallet balances now live in one card with a header and hairline-separated rows instead of a section header plus a plain list. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.

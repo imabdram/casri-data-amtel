@@ -85,6 +85,11 @@ class NavigationUiTest {
             .putBoolean("completed", true)
             .putBoolean("account_prompt_seen", true)
             .commit()
+        // Last-tab memory must not decide where a navigation test starts.
+        context.getSharedPreferences("casri_navigation", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
     }
 
     private fun waitForText(text: String) {

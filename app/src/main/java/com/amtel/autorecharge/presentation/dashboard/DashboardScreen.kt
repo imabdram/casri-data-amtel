@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -100,6 +102,13 @@ fun DashboardScreen(
                         .padding(bottom = CasriSpacing.Hero),
                     verticalArrangement = Arrangement.spacedBy(CasriSpacing.Large)
                 ) {
+                    state.sinceLastVisit?.let { summary ->
+                        SinceLastVisitStrip(
+                            summary = summary,
+                            onOpenTransactions = onOpenTransactions
+                        )
+                    }
+
                     PhoneStatusCard(
                         state = state,
                         onToggle = viewModel::setMasterSwitch,
@@ -136,6 +145,59 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SinceLastVisitStrip(
+    summary: DashboardViewModel.SinceLastVisit,
+    onOpenTransactions: () -> Unit
+) {
+    val parts = buildList {
+        if (summary.recharges > 0) {
+            add(if (summary.recharges == 1) "1 recharge" else "${summary.recharges} recharges")
+        }
+        if (summary.unknownPayments > 0) {
+            add(
+                if (summary.unknownPayments == 1) "1 unknown payment"
+                else "${summary.unknownPayments} unknown payments"
+            )
+        }
+    }
+    if (parts.isEmpty()) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onOpenTransactions)
+            .padding(horizontal = CasriSpacing.Compact, vertical = CasriSpacing.Tight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+        )
+        Spacer(Modifier.width(CasriSpacing.Tight))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Since you left",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = parts.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Text(
+            text = "View",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
     }
 }
 

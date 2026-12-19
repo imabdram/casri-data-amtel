@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Daily-use pass: a branded starting window (`values-v31` splash attributes plus a pre-31 `windowBackground` with the flat white mark on brand red); a light `CLOCK_TICK` haptic on bottom-tab changes and on confirming a manual recharge; a 300ms fade plus 8dp settle when the app unlocks (the lock screen itself stays instant); remembering the last top-level tab across launches (`LastTabStore`); and a "Since you left" Dashboard strip counting recharges and unknown payments since the previous Dashboard visit, with new read-only DAO/repository count queries (no schema change). Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; haptics, splash, and motion still need device verification.
+
 - [x] Dashboard detail tweak: wallet balance figures are one step larger (`titleMedium`), and Today now leads with `Sales today · N confirmed` and the sales amount, with the recharged total beneath it. The duplicate sales line was removed from the balance card. Unit suite and `assembleDebug` pass; device visual verification is pending.
 
 - [x] Dashboard color pass: the Amtel EVC balance is back on the brand surface as a theme-aware red gradient (`CasriBalanceGradientLight`/`Dark`) with a white receipt rule, the Today total carries the red accent, and the wallet balances are consolidated into one card with an internal header and hairline-separated rows, matching the merged phone-status card. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.

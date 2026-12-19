@@ -15,4 +15,5 @@
     <color name="casri_surface_dark">#FF21171A</color>
     <color name="casri_overlay_border">#33FF8491</color>
     <color name="ic_launcher_background">#FFF40202</color>
+    <color name="splash_background">#FFB3263E</color>
 </resources>

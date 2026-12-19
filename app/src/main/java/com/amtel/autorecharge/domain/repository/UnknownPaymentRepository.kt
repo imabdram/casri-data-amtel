@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 interface UnknownPaymentRepository {
     fun getActive(): Flow<List<UnknownPaymentEntity>>
     fun getActiveCount(): Flow<Int>
+    suspend fun countActiveSince(since: Long): Int
     suspend fun getByUniqueKey(key: String): UnknownPaymentEntity?
     suspend fun getByFingerprint(fingerprint: String): UnknownPaymentEntity?
     suspend fun insert(payment: UnknownPaymentEntity): Long

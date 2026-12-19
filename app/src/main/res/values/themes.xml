@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CasriDataAmtel" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.CasriDataAmtel" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Pre-Android-12 starting window: brand background with the flat mark. -->
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
 </resources>
