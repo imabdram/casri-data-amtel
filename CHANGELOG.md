@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Fixed fresh-install sync never pulling remote customers/history: an empty outbox now sends one pull-only sync request per page instead of skipping the server request entirely. This was why a newly installed or signed-in phone could stay empty until a local change created an outbox event. `assembleDebug` passes; device verification is pending.
+
 - Unslop polish pass on the Android UI: moved the app chrome from red/pink-tinted surfaces to a warm neutral paper-and-ink ramp with red kept as the single accent; removed colored icon bubbles and filled status pills; switched the bottom navigation to outlined icons at one size; tightened card/button/field radii and button height; added tabular figures to money and count styles; softened card shadows to hairlines; and replaced developer-facing URL/build strings with plain user copy. `assembleDebug` passes; device visual verification is pending.
 
 - Faster sync: pending outbox snapshots for the same entity are coalesced to the newest version (quarantined `BLOCKED` events are kept), the upload batch limit is now 250 events, a manual retry or regained connection clears retry backoff, ordinary manual Sync no longer re-queues blocked events (a separate Retry blocked changes action does), and one-time sync work is expedited when Android's quota allows. Added a pure coalescing-policy test and extended the compiled outbox instrumentation test. Unit/contract tests, `assembleDebug`, and `assembleDebugAndroidTest` pass; no device verification was performed.

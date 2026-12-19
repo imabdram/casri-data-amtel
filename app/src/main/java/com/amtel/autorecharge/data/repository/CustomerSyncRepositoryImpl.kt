@@ -265,8 +265,15 @@ class CustomerSyncRepositoryImpl @Inject constructor(
             while (true) {
                 val batch = outboxDao.getReady(backoffNow, MAX_UPLOAD_EVENTS)
                 val planner = SyncUploadPlanner(batch)
+                var pullOnlySent = false
                 while (true) {
-                    val segment = planner.nextSegment() ?: break
+                    val plannedSegment = planner.nextSegment()
+                    // A fresh install has an empty outbox. It still needs one request to pull
+                    // remote history, so an empty batch is sent once as a pull-only request.
+                    val pullOnly = plannedSegment == null && batch.isEmpty() && !pullOnlySent
+                    if (plannedSegment == null && !pullOnly) break
+                    if (pullOnly) pullOnlySent = true
+                    val segment = plannedSegment ?: emptyList()
                     val response = try {
                         client.post(
                             sessionToken = session.sessionCookies,
@@ -277,7 +284,9 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                     } catch (failure: CustomerSyncHttpException) {
                         when (failure.statusCode) {
                             400 -> {
-                                if (failure.errorCode == CustomerSyncAttentionMessages.INVALID_REQUEST_CODE) {
+                                if (segment.isEmpty() ||
+                                    failure.errorCode == CustomerSyncAttentionMessages.INVALID_REQUEST_CODE
+                                ) {
                                     // The request itself is malformed (device, cursor, shape), so
                                     // no event is to blame and nothing may be quarantined.
                                     _attention.value = CustomerSyncAttentionMessages.forCode(failure.errorCode, 400)
@@ -335,7 +344,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                         return CustomerSyncAttempt.RETRY
                     }
                     cursor = response.cursor
-                    planner.onUploaded()
+                    if (plannedSegment != null) planner.onUploaded()
                     val moreRemoteEvents = CustomerSyncPullPolicy.hasMore(
                         returnedEvents = response.events.size,
                         maxReturnedEvents = MAX_RETURNED_EVENTS,
