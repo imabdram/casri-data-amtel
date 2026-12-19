@@ -23,7 +23,6 @@
     <!-- Dashboard -->
     <string name="dashboard_title">casri data amtel</string>
     <string name="dashboard_subtitle">Automatic recharge</string>
-    <string name="dashboard_sales_today">Sales today %1$s</string>
     <string name="dashboard_retry_message">Retry, approve or dismiss them from Transactions</string>
     <string name="dashboard_today_title">Today</string>
     <string name="dashboard_today_subtitle">Confirmed recharge activity</string>
@@ -33,10 +32,6 @@
     <plurals name="dashboard_queue_waiting">
         <item quantity="one">%1$d recharge waiting in the queue</item>
         <item quantity="other">%1$d recharges waiting in the queue</item>
-    </plurals>
-    <plurals name="dashboard_confirmed_count">
-        <item quantity="one">%1$d confirmed recharge</item>
-        <item quantity="other">%1$d confirmed recharges</item>
     </plurals>
     <plurals name="dashboard_action_needed_title">
         <item quantity="one">%1$d transaction needs attention</item>

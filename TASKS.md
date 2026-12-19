@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Dashboard detail tweak: wallet balance figures are one step larger (`titleMedium`), and Today now leads with `Sales today · N confirmed` and the sales amount, with the recharged total beneath it. The duplicate sales line was removed from the balance card. Unit suite and `assembleDebug` pass; device visual verification is pending.
+
 - [x] Dashboard color pass: the Amtel EVC balance is back on the brand surface as a theme-aware red gradient (`CasriBalanceGradientLight`/`Dark`) with a white receipt rule, the Today total carries the red accent, and the wallet balances are consolidated into one card with an internal header and hairline-separated rows, matching the merged phone-status card. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.
 
 - [x] Unslop pass on Customers: the customer card is now a ledger entry with a `payment → Amtel` route line, a small red plan stamp, one status dot and a single-line history summary instead of three equal stat boxes; the header keeps one Add text action and the extended FAB is gone (the empty state offers Add customer); the sort icon now means sort, status and plan filters are grouped and toggle off, and "All" clears both; the search field is 56dp with shorter copy; the detail sheet keeps one primary action and a quiet Delete, with Edit moved to the header; the bundle sheet shows the USSD code once and uses ink amounts; money uses one exact format and card dividers are 10% hairlines. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; visual verification on a device is pending.

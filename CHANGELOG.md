@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Dashboard detail tweak: wallet balances are slightly larger, and the Today card now names Sales explicitly (`Sales today · N confirmed`) with the sales amount and the recharged total below it. The duplicate sales line is gone from the balance card. Unit suite and debug build pass; device visual verification is pending.
+
 - Dashboard color pass: the Amtel EVC balance card uses the brand red gradient again (with a separate light and dark gradient), the Today total uses the red accent, and all wallet balances now live in one card with a header and hairline-separated rows instead of a section header plus a plain list. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
 
 - Customers page polish: each customer card now reads as a ledger entry with a payment-to-Amtel route line, a small plan stamp, one status marker and a single history line; the heavy extended Add FAB became a quiet header action (the empty state still offers Add customer); sort/filter meaning is fixed and filters toggle off; the search field is on the 4px grid; the detail sheet has one primary action plus a quiet Delete, with Edit in the header; and the bundle sheet no longer repeats the USSD code on every row. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.

@@ -109,11 +109,7 @@ fun DashboardScreen(
 
                     BalanceHero(
                         amount = state.evcBalance?.let { formatMoneyExact(it) } ?: "—",
-                        label = stringResource(R.string.dashboard_evc_balance),
-                        secondaryText = stringResource(
-                            R.string.dashboard_sales_today,
-                            formatMoneyExact(state.todaySales)
-                        )
+                        label = stringResource(R.string.dashboard_evc_balance)
                     )
 
                     WalletBalancesSection(state = state)
@@ -266,16 +262,17 @@ private fun TodaySection(state: DashboardViewModel.DashboardState) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = formatMoneyExact(state.todayTotal),
+                        text = "Sales today · ${state.todayRecharges} confirmed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = formatMoneyExact(state.todaySales),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = pluralStringResource(
-                            R.plurals.dashboard_confirmed_count,
-                            state.todayRecharges,
-                            state.todayRecharges
-                        ),
+                        text = "${formatMoneyExact(state.todayTotal)} recharged",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -441,7 +438,7 @@ private fun WalletBalanceRow(row: WalletBalanceRow, now: Long) {
                 text = row.balance?.let {
                     formatWalletAmount(it.currency, it.balance)
                 } ?: "—",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = if (row.balance == null) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
