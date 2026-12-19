@@ -1,9 +1,7 @@
 package com.amtel.autorecharge.presentation.dashboard
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.amtel.autorecharge.domain.model.WalletBalance
@@ -39,7 +37,7 @@ class WalletBalancesCardTest {
         show(WalletBalanceSummary.rows(emptyList(), now))
 
         composeRule.onNodeWithText(WalletType.MYCASH.displayName).assertIsDisplayed()
-        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(1)
+        composeRule.onNodeWithText("Not received yet").assertIsDisplayed()
     }
 
     @Test
@@ -63,7 +61,7 @@ class WalletBalancesCardTest {
         )
         show(rows)
 
-        composeRule.onNodeWithText("USD 10.25").assertIsDisplayed()
+        composeRule.onNodeWithText("$10.25").assertIsDisplayed()
         composeRule.onNodeWithText("From SMS · 10 min ago").assertIsDisplayed()
         composeRule.onNodeWithText("Stale").assertIsDisplayed()
     }
@@ -78,6 +76,6 @@ class WalletBalancesCardTest {
     fun showsErrorStateWithoutInventingBalances() {
         show(rows = WalletBalanceSummary.rows(emptyList(), now), error = "Wallet balances could not be loaded.")
         composeRule.onNodeWithText("Wallet balances could not be loaded.").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Unavailable").assertCountEquals(1)
+        composeRule.onNodeWithText("Not received yet").assertIsDisplayed()
     }
 }

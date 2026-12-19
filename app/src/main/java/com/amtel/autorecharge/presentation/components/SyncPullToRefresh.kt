@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
@@ -102,8 +104,16 @@ fun SyncPullToRefresh(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 }
+            enter = fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
+                slideInVertically(
+                    animationSpec = tween(CasriMotion.FastMs, easing = CasriMotion.Curve),
+                    initialOffsetY = { it / 4 }
+                ),
+            exit = fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
+                slideOutVertically(
+                    animationSpec = tween(CasriMotion.FastMs, easing = CasriMotion.Curve),
+                    targetOffsetY = { it / 4 }
+                )
         ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,

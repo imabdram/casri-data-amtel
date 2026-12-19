@@ -1,5 +1,10 @@
 package com.amtel.autorecharge.presentation.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -10,21 +15,34 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.amtel.autorecharge.presentation.account.AccountScreen
 import com.amtel.autorecharge.presentation.customers.CustomersScreen
 import com.amtel.autorecharge.presentation.dashboard.DashboardScreen
 import com.amtel.autorecharge.presentation.settings.SettingsScreen
+import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.transactions.TransactionsScreen
 import com.amtel.autorecharge.presentation.unknown.UnknownPaymentsScreen
-import com.amtel.autorecharge.presentation.account.AccountScreen
+
+/** Routes that are pushed on top of a tab and own the whole window. */
+private val detailRoutes = setOf(Screen.Account.route)
 
 @Composable
 fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+
     Scaffold(
-        bottomBar = { BottomNavBar(navController) },
+        bottomBar = {
+            // Detail screens provide their own back action, so the tab bar would sit there
+            // with nothing selected. Top-level screens keep it.
+            if (currentRoute !in detailRoutes) {
+                BottomNavBar(navController)
+            }
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         NavHost(
@@ -33,7 +51,12 @@ fun AppNavHost(
             modifier = modifier
                 .padding(innerPadding)
                 // The bottom bar already covers the navigation-bar inset; screens must not add it again.
-                .consumeWindowInsets(innerPadding)
+                .consumeWindowInsets(innerPadding),
+            // Peer tabs crossfade quickly; they do not slide, because neither is "deeper".
+            enterTransition = { fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) },
+            exitTransition = { fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) },
+            popEnterTransition = { fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) },
+            popExitTransition = { fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) }
         ) {
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
@@ -56,7 +79,31 @@ fun AppNavHost(
             composable(Screen.UnknownPayments.route) {
                 UnknownPaymentsScreen(viewModel = hiltViewModel())
             }
-            composable(Screen.Account.route) {
+            composable(
+                route = Screen.Account.route,
+                // A detail screen enters like a receipt pulled from a drawer: a short
+                // quarter-width slide with a fade, and leaves the same way.
+                enterTransition = {
+                    fadeIn(tween(CasriMotion.StandardMs, easing = CasriMotion.Curve)) +
+                        slideInHorizontally(
+                            animationSpec = tween(CasriMotion.StandardMs, easing = CasriMotion.Curve),
+                            initialOffsetX = { it / 4 }
+                        )
+                },
+                exitTransition = {
+                    fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve))
+                },
+                popEnterTransition = {
+                    fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve))
+                },
+                popExitTransition = {
+                    fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
+                        slideOutHorizontally(
+                            animationSpec = tween(CasriMotion.FastMs, easing = CasriMotion.Curve),
+                            targetOffsetX = { it / 4 }
+                        )
+                }
+            ) {
                 AccountScreen(viewModel = hiltViewModel(), onBack = { navController.popBackStack() })
             }
         }

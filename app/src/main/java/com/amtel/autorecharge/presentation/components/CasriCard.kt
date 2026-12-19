@@ -30,6 +30,10 @@ fun CasriCard(
 ) {
     val shape = RoundedCornerShape(CasriSizes.CardCorner)
     val cardModifier = modifier.fillMaxWidth()
+    val border = BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    )
     if (onClick != null) {
         Surface(
             onClick = onClick,
@@ -38,7 +42,7 @@ fun CasriCard(
             color = containerColor,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            border = border
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }
@@ -49,7 +53,7 @@ fun CasriCard(
             color = containerColor,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            border = border
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }

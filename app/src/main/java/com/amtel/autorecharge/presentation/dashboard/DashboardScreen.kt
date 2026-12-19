@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,10 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -35,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -47,16 +45,13 @@ import com.amtel.autorecharge.presentation.components.CasriBannerTone
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriTextAction
-import com.amtel.autorecharge.presentation.components.MetricCard
-import com.amtel.autorecharge.presentation.components.MetricTone
 import com.amtel.autorecharge.presentation.components.SectionHeader
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.formatDateTime
-import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.formatTimeAgo
 import com.amtel.autorecharge.presentation.format.formatWalletAmount
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
-import com.amtel.autorecharge.presentation.theme.CasriTheme
 import kotlinx.coroutines.delay
 
 @Composable
@@ -82,100 +77,267 @@ fun DashboardScreen(
     }
 
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .statusBarsPadding()
-        ) {
-            CasriScreenHeader(
-                title = stringResource(R.string.dashboard_title),
-                subtitle = stringResource(R.string.dashboard_subtitle)
-            )
-
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CasriSpacing.Section)
-                    .padding(bottom = CasriSpacing.Hero),
-                verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+                    .padding(padding)
+                    .statusBarsPadding()
             ) {
-                AutomationCard(
-                    state = state,
-                    onToggle = viewModel::setMasterSwitch,
-                    onOpenSettings = onOpenSettings
+                CasriScreenHeader(
+                    title = stringResource(R.string.dashboard_title),
+                    subtitle = stringResource(R.string.dashboard_subtitle)
                 )
 
-                OnlineStatusCard(state = state, onOpenAccount = onOpenAccount)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = CasriSpacing.Section)
+                        .padding(bottom = CasriSpacing.Hero),
+                    verticalArrangement = Arrangement.spacedBy(CasriSpacing.Large)
+                ) {
+                    PhoneStatusCard(
+                        state = state,
+                        onToggle = viewModel::setMasterSwitch,
+                        onOpenSettings = onOpenSettings,
+                        onOpenAccount = onOpenAccount
+                    )
 
-                BalanceHero(
-                    amount = state.evcBalance?.let { formatMoney(it) } ?: "—",
-                    label = stringResource(R.string.dashboard_evc_balance),
-                    secondaryText = stringResource(R.string.dashboard_sales_today, formatMoney(state.todaySales))
-                )
+                    BalanceHero(
+                        amount = state.evcBalance?.let { formatMoneyExact(it) } ?: "—",
+                        label = stringResource(R.string.dashboard_evc_balance),
+                        secondaryText = stringResource(
+                            R.string.dashboard_sales_today,
+                            formatMoneyExact(state.todaySales)
+                        )
+                    )
 
-                WalletBalancesSection(state = state)
+                    WalletBalancesSection(state = state)
 
-                if (state.actionNeededCount > 0) {
-                    CasriBanner(
-                        tone = CasriBannerTone.ERROR,
-                        title = stringResource(R.string.dashboard_action_needed_title, state.actionNeededCount),
-                        message = stringResource(R.string.dashboard_retry_message),
-                        modifier = Modifier.clickable(onClick = onOpenTransactions)
+                    if (state.actionNeededCount > 0) {
+                        CasriBanner(
+                            tone = CasriBannerTone.ERROR,
+                            title = pluralStringResource(
+                                R.plurals.dashboard_action_needed_title,
+                                state.actionNeededCount,
+                                state.actionNeededCount
+                            ),
+                            message = stringResource(R.string.dashboard_retry_message),
+                            modifier = Modifier.clickable(onClick = onOpenTransactions)
+                        )
+                    }
+
+                    TodaySection(state = state)
+
+                    RecentActivitySection(
+                        state = state,
+                        onOpenTransactions = onOpenTransactions
                     )
                 }
+            }
+        }
+    }
+}
 
-                SectionHeader(
-                    title = stringResource(R.string.dashboard_today_title),
-                    subtitle = stringResource(R.string.dashboard_today_subtitle, formatMoney(state.todayTotal)),
-                    modifier = Modifier.padding(top = CasriSpacing.Tight)
+@Composable
+private fun PhoneStatusCard(
+    state: DashboardViewModel.DashboardState,
+    onToggle: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit
+) {
+    val readiness = state.readiness
+    val ready = readiness.isReady
+    val online = state.internetAvailable && state.accountSignedIn
+    val automationColor = when (readiness.status) {
+        AutomationReadinessStatus.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
+        AutomationReadinessStatus.READY -> MaterialTheme.colorScheme.onSurface
+        AutomationReadinessStatus.ACTION_NEEDED -> MaterialTheme.colorScheme.error
+    }
+    val automationDescription = when (readiness.status) {
+        AutomationReadinessStatus.PAUSED ->
+            stringResource(R.string.dashboard_automation_paused)
+        AutomationReadinessStatus.ACTION_NEEDED ->
+            stringResource(
+                R.string.dashboard_automation_missing,
+                readiness.missing.joinToString { it.label }
+            )
+        AutomationReadinessStatus.READY ->
+            stringResource(R.string.dashboard_automation_ready)
+    }
+    val onlineDescription = when {
+        !state.internetAvailable -> stringResource(R.string.dashboard_local_available)
+        !state.accountSignedIn -> stringResource(R.string.dashboard_sign_in_connect)
+        else -> stringResource(R.string.dashboard_connected)
+    }
+
+    CasriCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.dashboard_automation_title),
+                    style = MaterialTheme.typography.titleMedium
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-                    MetricCard(
-                        title = stringResource(R.string.dashboard_today),
-                        value = state.todayRecharges.toString(),
-                        modifier = Modifier.weight(1f)
+                Text(
+                    text = automationDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(CasriSpacing.Compact))
+            Switch(checked = state.masterSwitchOn, onCheckedChange = onToggle)
+        }
+        Row(
+            modifier = Modifier.padding(top = CasriSpacing.Tight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusDot(automationColor)
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Text(
+                text = readiness.status.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = automationColor
+            )
+            if (!ready) {
+                Spacer(Modifier.weight(1f))
+                CasriTextAction(
+                    text = stringResource(R.string.dashboard_check_settings),
+                    onClick = onOpenSettings
+                )
+            }
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = CasriSpacing.Compact),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(
+                if (online) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        if (online) R.string.common_online else R.string.common_offline
+                    ),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = onlineDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            CasriTextAction(
+                text = stringResource(
+                    if (state.accountSignedIn) R.string.dashboard_account
+                    else R.string.common_sign_in
+                ),
+                onClick = onOpenAccount
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .background(color, CircleShape)
+    )
+}
+
+@Composable
+private fun TodaySection(state: DashboardViewModel.DashboardState) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+        SectionHeader(
+            title = stringResource(R.string.dashboard_today_title),
+            subtitle = stringResource(R.string.dashboard_today_subtitle)
+        )
+        CasriCard {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = formatMoneyExact(state.todayTotal),
+                        style = MaterialTheme.typography.headlineMedium
                     )
-                    MetricCard(
-                        title = stringResource(R.string.dashboard_pending),
-                        value = state.pendingCount.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricCard(
-                        title = stringResource(R.string.dashboard_failed),
-                        value = state.failedCount.toString(),
-                        tone = MetricTone.ERROR,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (state.queueLength > 0) {
                     Text(
                         text = pluralStringResource(
-                            R.plurals.dashboard_queue_waiting,
-                            state.queueLength,
-                            state.queueLength
+                            R.plurals.dashboard_confirmed_count,
+                            state.todayRecharges,
+                            state.todayRecharges
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                SectionHeader(
-                    title = stringResource(R.string.dashboard_recent_activity),
-                    subtitle = stringResource(R.string.dashboard_recent_subtitle),
-                    actionLabel = stringResource(R.string.dashboard_view_all),
-                    onAction = onOpenTransactions,
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(CasriSpacing.Micro)
+                ) {
+                    QuietStat(
+                        label = stringResource(R.string.dashboard_pending),
+                        value = state.pendingCount.toString()
+                    )
+                    QuietStat(
+                        label = stringResource(R.string.dashboard_failed),
+                        value = state.failedCount.toString(),
+                        valueColor = if (state.failedCount > 0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+            if (state.queueLength > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(top = CasriSpacing.Compact),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                )
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.dashboard_queue_waiting,
+                        state.queueLength,
+                        state.queueLength
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
-                RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
             }
         }
-        }
+    }
+}
+
+@Composable
+private fun QuietStat(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            color = valueColor
+        )
     }
 }
 
@@ -188,17 +350,18 @@ private fun WalletBalancesSection(state: DashboardViewModel.DashboardState) {
             now = System.currentTimeMillis()
         }
     }
-    SectionHeader(
-        title = stringResource(R.string.dashboard_wallet_balances),
-        subtitle = stringResource(R.string.dashboard_wallet_subtitle),
-        modifier = Modifier.padding(top = CasriSpacing.Tight)
-    )
-    WalletBalancesCard(
-        rows = WalletBalanceSummary.rows(state.walletBalances, now),
-        loading = !state.walletBalancesLoaded && state.walletBalancesError == null,
-        error = state.walletBalancesError,
-        now = now
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+        SectionHeader(
+            title = stringResource(R.string.dashboard_wallet_balances),
+            subtitle = stringResource(R.string.dashboard_wallet_subtitle)
+        )
+        WalletBalancesCard(
+            rows = WalletBalanceSummary.rows(state.walletBalances, now),
+            loading = !state.walletBalancesLoaded && state.walletBalancesError == null,
+            error = state.walletBalancesError,
+            now = now
+        )
+    }
 }
 
 @Composable
@@ -249,7 +412,7 @@ internal fun WalletBalancesCard(
                         Text(
                             text = row.balance?.let {
                                 formatWalletAmount(it.currency, it.balance)
-                            } ?: stringResource(R.string.dashboard_wallet_unavailable),
+                            } ?: "—",
                             style = MaterialTheme.typography.titleSmall,
                             color = if (row.balance == null) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -261,7 +424,7 @@ internal fun WalletBalancesCard(
                             Text(
                                 stringResource(R.string.dashboard_wallet_stale),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = CasriTheme.colors.warning
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -272,100 +435,18 @@ internal fun WalletBalancesCard(
 }
 
 @Composable
-private fun OnlineStatusCard(
+private fun RecentActivitySection(
     state: DashboardViewModel.DashboardState,
-    onOpenAccount: () -> Unit
+    onOpenTransactions: () -> Unit
 ) {
-    // "Online" requires both a working internet connection and a signed-in account;
-    // internet alone is not enough to call this phone online.
-    val online = state.internetAvailable && state.accountSignedIn
-    val statusColor = if (online) CasriTheme.colors.success else MaterialTheme.colorScheme.error
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(9.dp).background(statusColor, CircleShape)
-            )
-            Spacer(Modifier.width(CasriSpacing.Tight))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(if (online) R.string.common_online else R.string.common_offline),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = statusColor
-                )
-                Text(
-                    text = when {
-                        !state.internetAvailable -> stringResource(R.string.dashboard_local_available)
-                        !state.accountSignedIn -> stringResource(R.string.dashboard_sign_in_connect)
-                        else -> stringResource(R.string.dashboard_connected)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            CasriTextAction(
-                text = stringResource(if (state.accountSignedIn) R.string.dashboard_account else R.string.common_sign_in),
-                onClick = onOpenAccount
-            )
-        }
-    }
-}
-
-@Composable
-private fun AutomationCard(
-    state: DashboardViewModel.DashboardState,
-    onToggle: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    val readiness = state.readiness
-    val ready = readiness.isReady
-    val statusText = readiness.status.label
-    val statusColor = when (readiness.status) {
-        AutomationReadinessStatus.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
-        AutomationReadinessStatus.READY -> CasriTheme.colors.success
-        AutomationReadinessStatus.ACTION_NEEDED -> CasriTheme.colors.warning
-    }
-    val description = when (readiness.status) {
-        AutomationReadinessStatus.PAUSED ->
-            stringResource(R.string.dashboard_automation_paused)
-        AutomationReadinessStatus.ACTION_NEEDED ->
-            stringResource(R.string.dashboard_automation_missing, readiness.missing.joinToString { it.label })
-        AutomationReadinessStatus.READY ->
-            stringResource(R.string.dashboard_automation_ready)
-    }
-
-    CasriCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.dashboard_automation_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(CasriSpacing.Compact))
-            Switch(checked = state.masterSwitchOn, onCheckedChange = onToggle)
-        }
-        Row(
-            modifier = Modifier.padding(top = CasriSpacing.Tight),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(statusColor, CircleShape)
-            )
-            Spacer(Modifier.width(CasriSpacing.Tight))
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelMedium,
-                color = statusColor
-            )
-            if (!ready) {
-                Spacer(Modifier.weight(1f))
-                CasriTextAction(text = stringResource(R.string.dashboard_check_settings), onClick = onOpenSettings)
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+        SectionHeader(
+            title = stringResource(R.string.dashboard_recent_activity),
+            subtitle = stringResource(R.string.dashboard_recent_subtitle),
+            actionLabel = stringResource(R.string.dashboard_view_all),
+            onAction = onOpenTransactions
+        )
+        RecentActivityCard(state = state, onOpenTransactions = onOpenTransactions)
     }
 }
 
@@ -391,13 +472,6 @@ private fun RecentActivityCard(
     }
     CasriCard(onClick = onOpenTransactions) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                tint = CasriTheme.colors.success,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(CasriSpacing.Compact))
             Column(modifier = Modifier.weight(1f)) {
                 Text(last.customerName, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -407,9 +481,30 @@ private fun RecentActivityCard(
                 )
             }
             Text(
-                formatMoney(last.amount),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                formatMoneyExact(last.amount),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(top = CasriSpacing.Compact),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        )
+        Row(
+            modifier = Modifier.padding(top = CasriSpacing.Tight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusDot(MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Text(
+                text = stringResource(R.string.dashboard_confirmed_stamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.dashboard_amtel_sms),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

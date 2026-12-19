@@ -24,10 +24,9 @@
     <string name="dashboard_title">casri data amtel</string>
     <string name="dashboard_subtitle">Automatic recharge</string>
     <string name="dashboard_sales_today">Sales today %1$s</string>
-    <string name="dashboard_retry_message">Retry, approve or dismiss them from Transactions.</string>
+    <string name="dashboard_retry_message">Retry, approve or dismiss them from Transactions</string>
     <string name="dashboard_today_title">Today</string>
-    <string name="dashboard_today_subtitle">Confirmed recharge activity · %1$s today</string>
-    <string name="dashboard_today">Today</string>
+    <string name="dashboard_today_subtitle">Confirmed recharge activity</string>
     <string name="dashboard_pending">Pending</string>
     <string name="dashboard_failed">Failed</string>
     <string name="dashboard_evc_balance">Amtel EVC balance</string>
@@ -35,10 +34,19 @@
         <item quantity="one">%1$d recharge waiting in the queue</item>
         <item quantity="other">%1$d recharges waiting in the queue</item>
     </plurals>
-    <string name="dashboard_action_needed_title">%1$d transaction(s) need attention</string>
+    <plurals name="dashboard_confirmed_count">
+        <item quantity="one">%1$d confirmed recharge</item>
+        <item quantity="other">%1$d confirmed recharges</item>
+    </plurals>
+    <plurals name="dashboard_action_needed_title">
+        <item quantity="one">%1$d transaction needs attention</item>
+        <item quantity="other">%1$d transactions need attention</item>
+    </plurals>
     <string name="dashboard_recent_activity">Recent activity</string>
     <string name="dashboard_recent_subtitle">Latest confirmed recharge</string>
     <string name="dashboard_view_all">View all</string>
+    <string name="dashboard_confirmed_stamp">Confirmed</string>
+    <string name="dashboard_amtel_sms">Amtel SMS</string>
     <string name="dashboard_local_available">Local payments and recharges remain available.</string>
     <string name="dashboard_sign_in_connect">Sign in to connect this phone to your account.</string>
     <string name="dashboard_connected">This phone is connected to your operator account.</string>
@@ -53,7 +61,6 @@
     <string name="dashboard_wallet_balances">Wallet balances</string>
     <string name="dashboard_wallet_subtitle">Latest balance from trusted SMS</string>
     <string name="dashboard_wallet_loading">Loading balances…</string>
-    <string name="dashboard_wallet_unavailable">Unavailable</string>
     <string name="dashboard_wallet_not_received">Not received yet</string>
     <string name="dashboard_wallet_from_sms">From SMS · %1$s</string>
     <string name="dashboard_wallet_stale">Stale</string>

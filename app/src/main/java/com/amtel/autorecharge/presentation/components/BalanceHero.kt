@@ -1,17 +1,16 @@
 package com.amtel.autorecharge.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,7 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 
-/** Prominent balance surface; financial values are always fully visible, never animated away. */
+/**
+ * Prominent balance surface, set like a receipt total: the figure is ink on a quiet surface,
+ * a hairline closes it, and the accent is reserved for a real status. Financial values are
+ * always fully visible, never animated away.
+ */
 @Composable
 fun BalanceHero(
     amount: String,
@@ -35,31 +38,33 @@ fun BalanceHero(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.primary,
-        tonalElevation = 0.dp
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surface,
+        tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.10f))
     ) {
         Column(modifier = Modifier.padding(CasriSpacing.Section)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onPrimary.copy(alpha = 0.85f),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant
+            )
             Text(
                 text = amount,
                 style = MaterialTheme.typography.displayMedium,
-                color = colors.onPrimary,
+                color = colors.onSurface,
                 modifier = Modifier.padding(top = CasriSpacing.Tight)
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(top = CasriSpacing.Compact),
+                color = colors.onSurface.copy(alpha = 0.10f)
             )
             if (secondaryText != null) {
                 Text(
                     text = secondaryText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onPrimary.copy(alpha = 0.78f),
-                    modifier = Modifier.padding(top = 2.dp)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = CasriSpacing.Tight)
                 )
             }
             if (supportingText != null) {
@@ -72,16 +77,15 @@ fun BalanceHero(
                         modifier = Modifier
                             .size(8.dp)
                             .background(
-                                supportingTone ?: colors.onPrimary.copy(alpha = 0.8f),
+                                supportingTone ?: colors.onSurfaceVariant,
                                 CircleShape
                             )
                     )
                     Text(
                         text = supportingText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onPrimary.copy(alpha = 0.9f)
+                        color = colors.onSurfaceVariant
                     )
-                    Spacer(Modifier.width(0.dp))
                 }
             }
         }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -90,6 +91,8 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit) {
                 // The app draws edge-to-edge; Account is a detail screen nested in the
                 // host Scaffold, so it must claim the status-bar inset itself.
                 .statusBarsPadding()
+                // Account hides the host bottom bar, so it also owns the navigation inset.
+                .navigationBarsPadding()
                 // Keep form fields above the keyboard instead of letting it cover them.
                 .imePadding()
         ) {

@@ -1,10 +1,9 @@
 package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.theme.CasriSizes
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
@@ -140,8 +140,9 @@ fun SettingsSection(
         if (collapsible) {
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                // Fade only: animating height stutters on weak devices.
+                enter = fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)),
+                exit = fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve))
             ) {
                 sectionContent()
             }

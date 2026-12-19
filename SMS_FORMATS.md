@@ -85,6 +85,16 @@ B1RTOP261217.1256.C9KDmb Confirmed On 17 Dec 2026 at 12:56PM.You top-uped USD 5.
 - When a MYCASH incoming-payment SMS and one or more top-up confirmations are concatenated, the incoming payment remains the payment event and the top-up amounts are subtracted from its reported balance.
 - Top-up-only messages cannot establish a balance when no previous MYCASH balance exists; the dashboard keeps the balance unavailable rather than guessing.
 
+### MYCASH statement parsing (wallet balance engine)
+
+`domain/wallet/MycashWalletSmsParser` is the full statement parser used by the balance engine. It is separate from the payment parser above, so it can read outgoing transfers too without creating customer payments or recharges.
+
+- Recognized: incoming transfers (`ka heshay`, `Ayaad ka heshay ganacsade`, `Received from`), outgoing transfers (`uwareejisay`, including merchant `(code), Tell No:`), deposits (`ayaa dhigatay akoon kaaga`), withdrawals (`ayaa kala baxday akoon kaaga`), salary (`Mushaar ka heshay`) and `B1RTOP... You top-uped` confirmations.
+- The provider-reported balance (`Haraagaagu` / `Haraagagu`, with or without a colon) is authoritative. A calculated running total is kept only for audit and flags a discrepancy; it never replaces the reported balance on the dashboard.
+- OTPs, `Code is ...`, verification messages and `subscriber/sms//...` links are noise and never move the balance.
+- Dates use `On 19 Dec 2026 at 08:41PM`, interpreted as East Africa Time.
+- CSV **import** uses `CsvParser` with a `timestamp` column plus either `raw_sms` or `type`+`amount` (optional `balance`, `counterparty`, `phone`, `merchant_code`). There is no MYCASH CSV export.
+
 ## EVC (`192` / `EVCPlus`)
 
 ### Sample — bare payer number and lowercase balance

@@ -15,6 +15,10 @@ fun formatMoney(amount: Double): String {
     return "$" + body
 }
 
+/** Exact money for statement-style surfaces: always two decimals, never a bare whole number. */
+fun formatMoneyExact(amount: Double): String =
+    "$" + String.format(Locale.US, "%,.2f", amount)
+
 fun formatDateTime(timestamp: Long): String =
     SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(timestamp))
 
@@ -39,9 +43,16 @@ fun formatTimeAgo(timestamp: Long, now: Long): String {
     }
 }
 
-/** Wallet amounts always keep their currency label; no bare financial value is shown. */
+/**
+ * Wallet amounts use the same money shape as the rest of the dashboard. Non-USD wallets keep
+ * their currency label because their symbol would be ambiguous.
+ */
 fun formatWalletAmount(currency: String, amount: Double): String =
-    "$currency " + String.format(Locale.US, "%,.2f", amount)
+    if (currency.equals("USD", ignoreCase = true)) {
+        formatMoneyExact(amount)
+    } else {
+        "$currency " + String.format(Locale.US, "%,.2f", amount)
+    }
 
 /** Device-local start of the day containing [timestamp]. */
 fun startOfDay(timestamp: Long): Long = Calendar.getInstance().apply {
