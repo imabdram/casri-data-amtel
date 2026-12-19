@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
@@ -34,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -68,21 +67,20 @@ import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriCard
-import com.amtel.autorecharge.presentation.components.CasriDangerButton
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriLoadingState
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSearchField
-import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
+import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.CustomerCard
 import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.components.RechargeConfirmationDialog
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.displayName
-import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.ussdCode
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import kotlinx.coroutines.delay
@@ -118,22 +116,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        floatingActionButton = {
-            if (state.selectedTab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        editingCustomer = null
-                        showForm = true
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(16.dp),
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Add customer") }
-                )
-            }
-        }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
             modifier = Modifier
@@ -143,18 +126,27 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
         ) {
             CasriScreenHeader(
                 title = "Customers",
-                subtitle = when {
-                    state.selectedTab == 1 -> "${state.ignoredNumbers.size} ignored numbers"
-                    state.customerCount == 1 -> "1 customer"
-                    else -> "${state.customerCount} customers"
+                subtitle = if (state.selectedTab == 1) {
+                    "Ignored payment numbers"
+                } else {
+                    "Payment numbers and Amtel lines"
+                },
+                trailing = {
+                    CasriTextAction(
+                        text = "Add",
+                        onClick = {
+                            editingCustomer = null
+                            showForm = true
+                        }
+                    )
                 }
             )
 
             Column(modifier = Modifier.padding(horizontal = CasriSpacing.Section)) {
                 CasriSegmentedControl(
                     options = listOf(
-                        CasriSegment(0, "Customers (${state.customerCount})"),
-                        CasriSegment(1, "Ignored (${state.ignoredNumbers.size})")
+                        CasriSegment(0, "Customers", state.customerCount),
+                        CasriSegment(1, "Ignored", state.ignoredNumbers.size)
                     ),
                     selected = state.selectedTab,
                     onSelect = viewModel::setTab
@@ -164,19 +156,15 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     CasriSearchField(
                         value = state.searchQuery,
                         onValueChange = viewModel::setSearchQuery,
-                        placeholder = "Search by name or phone number",
-                        modifier = Modifier.height(54.dp),
+                        placeholder = "Search name or number",
+                        modifier = Modifier.height(56.dp),
                         trailingAction = {
                             Box {
                                 IconButton(onClick = { sortMenuOpen = true }) {
                                     Icon(
-                                        imageVector = Icons.Default.FilterList,
+                                        imageVector = Icons.AutoMirrored.Filled.Sort,
                                         contentDescription = "Sort customers",
-                                        tint = if (state.sort == CustomerSort.NAME) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        } else {
-                                            MaterialTheme.colorScheme.primary
-                                        }
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 DropdownMenu(
@@ -202,12 +190,18 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                         }
                     )
                     Spacer(Modifier.height(CasriSpacing.Tight))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         item {
                             PlanFilterChip(
                                 label = "All",
-                                selected = state.planFilter == null,
-                                onClick = { viewModel.setPlanFilter(null) }
+                                selected = state.planFilter == null && state.statusFilter == null,
+                                onClick = {
+                                    viewModel.setPlanFilter(null)
+                                    viewModel.setStatusFilter(null)
+                                }
                             )
                         }
                         items(CustomerStatusFilter.entries, key = { it.name }) { status ->
@@ -221,17 +215,21 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                                 }
                             )
                         }
-                        item { Spacer(Modifier.width(CasriSpacing.Micro)) }
+                        item { FilterGroupDivider() }
                         items(PlanType.entries, key = { it.name }) { plan ->
                             PlanFilterChip(
                                 label = plan.displayName(),
                                 selected = state.planFilter == plan,
-                                onClick = { viewModel.setPlanFilter(plan) }
+                                onClick = {
+                                    viewModel.setPlanFilter(
+                                        if (state.planFilter == plan) null else plan
+                                    )
+                                }
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(CasriSpacing.Compact))
+                Spacer(Modifier.height(CasriSpacing.Large))
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -240,6 +238,10 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     state.selectedTab == 0 -> CustomersList(
                         state = state,
                         onOpen = { detailsCustomer = it },
+                        onAddCustomer = {
+                            editingCustomer = null
+                            showForm = true
+                        },
                         onClearFilters = {
                             viewModel.clearSearch()
                             viewModel.setPlanFilter(null)
@@ -357,13 +359,24 @@ private fun PlanFilterChip(label: String, selected: Boolean, onClick: () -> Unit
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        modifier = Modifier.height(38.dp),
+        modifier = Modifier.height(36.dp),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surface,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
+    )
+}
+
+@Composable
+private fun FilterGroupDivider() {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = CasriSpacing.Micro)
+            .width(1.dp)
+            .height(20.dp)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
     )
 }
 
@@ -371,6 +384,7 @@ private fun PlanFilterChip(label: String, selected: Boolean, onClick: () -> Unit
 private fun CustomersList(
     state: CustomersViewModel.CustomersState,
     onOpen: (CustomerEntity) -> Unit,
+    onAddCustomer: () -> Unit,
     onClearFilters: () -> Unit
 ) {
     val hasFilters = state.searchQuery.isNotBlank() || state.planFilter != null || state.statusFilter != null
@@ -395,7 +409,9 @@ private fun CustomersList(
             CasriEmptyState(
                 icon = Icons.Default.Person,
                 title = "No customers yet",
-                description = "Customer records will appear here when transactions are detected."
+                description = "Customer records will appear here when transactions are detected.",
+                actionLabel = "Add customer",
+                onAction = onAddCustomer
             )
         }
 
@@ -405,7 +421,7 @@ private fun CustomersList(
                 start = CasriSpacing.Section,
                 end = CasriSpacing.Section,
                 top = CasriSpacing.Micro,
-                bottom = 96.dp
+                bottom = CasriSpacing.Hero
             ),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {
@@ -438,7 +454,7 @@ private fun IgnoredList(
         contentPadding = PaddingValues(
             start = CasriSpacing.Section,
             end = CasriSpacing.Section,
-            bottom = 96.dp
+            bottom = CasriSpacing.Hero
         ),
         verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
     ) {
@@ -498,7 +514,14 @@ private fun CustomerDetailsSheet(
                     Text(
                         customer.plan.displayName(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit customer",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(
@@ -536,7 +559,7 @@ private fun CustomerDetailsSheet(
                     Icon(
                         imageVector = Icons.Default.PersonAdd,
                         contentDescription = "Save customer to contacts",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -544,7 +567,7 @@ private fun CustomerDetailsSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
                 DetailStat(
                     label = "Recharged",
-                    value = summary?.let { formatMoney(it.confirmedTotal) } ?: "—",
+                    value = summary?.let { formatMoneyExact(it.confirmedTotal) } ?: "—",
                     modifier = Modifier.weight(1f)
                 )
                 DetailStat(
@@ -561,7 +584,7 @@ private fun CustomerDetailsSheet(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
 
             Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -625,17 +648,11 @@ private fun CustomerDetailsSheet(
                 onClick = onRecharge,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
-                CasriSecondaryButton(
-                    text = "Edit customer",
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f)
-                )
-                CasriDangerButton(
-                    text = "Delete",
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f)
-                )
+            TextButton(
+                onClick = onDelete,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Delete customer", color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -702,7 +719,8 @@ private fun BundlePickerSheet(
         ) {
             Text(stringResource(R.string.customers_recharge_title, customer.name), style = MaterialTheme.typography.titleLarge)
             Text(
-                stringResource(R.string.customers_bundle_summary, customer.rechargeNumber, customer.plan.displayName()),
+                stringResource(R.string.customers_bundle_summary, customer.rechargeNumber, customer.plan.displayName()) +
+                    " · ${customer.plan.ussdCode()}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -721,20 +739,15 @@ private fun BundlePickerSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = formatMoney(bundle.amount),
+                                text = formatMoneyExact(bundle.amount),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(Modifier.width(CasriSpacing.Compact))
                             Text(
                                 text = bundle.label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = customer.plan.ussdCode(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

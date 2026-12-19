@@ -61,7 +61,7 @@ class NavigationUiTest {
             composeRule.onNodeWithTag("tab_settings").assertIsDisplayed()
 
             composeRule.onNodeWithTag("tab_customers").performClick()
-        waitForText("Add customer")
+        waitForText("Search name or number")
 
             composeRule.onNodeWithTag("tab_transactions").performClick()
             waitForText("Search by phone, name or transaction ID")
