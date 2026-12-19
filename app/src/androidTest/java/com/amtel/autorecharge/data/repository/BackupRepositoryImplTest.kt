@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.domain.model.PlanType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,6 +29,7 @@ class BackupRepositoryImplTest {
         customerRepository = CustomerRepositoryImpl(db, db.customerDao(), db.customerSyncOutboxDao())
         repository = BackupRepositoryImpl(
             context,
+            db,
             customerRepository,
             IgnoredNumberRepositoryImpl(db, db.ignoredNumberDao(), db.customerSyncOutboxDao()),
             db.ignoredNumberDao()
@@ -128,6 +130,27 @@ class BackupRepositoryImplTest {
     }
 
     @Test
+    fun importSkipsExistingIgnoredNumbersAndTheirSyncEvents() = runBlocking {
+        val payload = """
+            {
+              "version": 2,
+              "appVersion": "1.0.0",
+              "exportedAt": 0,
+              "customers": [],
+              "ignoredNumbers": [
+                {"normalizedNumber":"612345678","senderName":"EVC","ignoredAt":0}
+              ]
+            }
+        """.trimIndent()
+
+        assertEquals(1, repository.importFromJson(payload))
+        val eventsAfterFirst = db.customerSyncOutboxDao().count()
+        assertEquals(0, repository.importFromJson(payload))
+        assertEquals(eventsAfterFirst, db.customerSyncOutboxDao().count())
+        assertEquals(1, db.ignoredNumberDao().getAll().first().size)
+    }
+
+    @Test
     fun restoreKeepsSyncIdentityAndDoesNotDuplicatePendingEvents() = runBlocking {
         val payload = """
             {
@@ -144,7 +167,7 @@ class BackupRepositoryImplTest {
         assertEquals(1, repository.importFromJson(payload))
         assertEquals(0, repository.importFromJson(payload))
         val restored = db.customerDao().getBySyncId("d0000000-0000-4000-8000-000000000004")
-        val events = db.customerSyncOutboxDao().getReadyForBackup()
+        val events = db.customerSyncOutboxDao().getReady(Long.MAX_VALUE, Int.MAX_VALUE)
         assertEquals(3, restored?.entityVersion)
         assertEquals(1, events.size)
         assertEquals("d0000000-0000-4000-8000-000000000004", events.single().entityId)

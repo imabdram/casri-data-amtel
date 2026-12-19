@@ -93,8 +93,9 @@ class UnknownPaymentsViewModel @Inject constructor(
                 _saveError.value = "Payment Number and Amtel Number must be different."
                 return@launch
             }
-            if (customerRepository.findByNumber(normalizedPayingNumber) != null ||
-                (normalizedRechargeNumber.isNotBlank() && customerRepository.findByNumber(normalizedRechargeNumber) != null)
+            if (customerRepository.findByAnyNumberExcept(normalizedPayingNumber, 0L) != null ||
+                (normalizedRechargeNumber.isNotBlank() &&
+                    customerRepository.findByAnyNumberExcept(normalizedRechargeNumber, 0L) != null)
             ) {
                 _saveError.value = "This payment or Amtel number already belongs to another customer."
                 return@launch

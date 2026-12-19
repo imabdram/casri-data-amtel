@@ -146,6 +146,18 @@ class CustomerSyncRoomApplierTest {
         assertEquals(0, database.customerSyncOutboxDao().count())
     }
 
+    @Test
+    fun duplicateNumberFromAnotherDeviceIsKeptButPaused() = runBlocking {
+        database.customerDao().insert(customer())
+        val remoteId = UUID.randomUUID().toString()
+
+        applier.applyResponse(emptyList(), listOf(event(remoteId, version = 1)), cursor = 2)
+
+        val remote = checkNotNull(database.customerDao().getBySyncId(remoteId))
+        assertEquals(false, remote.isEnabled)
+        assertEquals(2, database.customerDao().getAllIncludingDeleted().size)
+    }
+
     private fun customer() = CustomerEntity(
         name = "Local name",
         payingNumber = "252710000001",

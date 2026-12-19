@@ -17,6 +17,17 @@ class CustomerSyncAttentionMessagesTest {
     }
 
     @Test
+    fun removedDeviceIsDistinctFromAnUnregisteredOne() {
+        val attention = CustomerSyncAttentionMessages.forCode(
+            CustomerSyncAttentionMessages.DEVICE_REVOKED_CODE,
+            409
+        )
+
+        assertEquals(SyncAttentionKind.DEVICE, attention.kind)
+        assertEquals(CustomerSyncAttentionMessages.DEVICE_REMOVED, attention.message)
+    }
+
+    @Test
     fun expiredSessionIsAuthenticationNotAGenericDeadEnd() {
         val attention = CustomerSyncAttentionMessages.forCode(
             CustomerSyncAttentionMessages.AUTHENTICATION_REQUIRED_CODE,

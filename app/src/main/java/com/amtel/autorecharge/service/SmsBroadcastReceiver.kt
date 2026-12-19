@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.parser.SmsParserRegistry
 import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.domain.usecase.ProcessIncomingSmsUseCase
@@ -27,8 +28,13 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
     @Inject
     lateinit var settings: SettingsDataStore
 
+    @Inject
+    lateinit var sessionStore: OnlineSessionStore
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        // Signed out or wiped: process nothing, store nothing, queue nothing.
+        if (sessionStore.get() == null) return
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         val sender = messages.firstOrNull()?.originatingAddress ?: return

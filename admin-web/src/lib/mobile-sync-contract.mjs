@@ -46,6 +46,14 @@ export class MobileSyncDeviceError extends Error {
   }
 }
 
+/** The device row still exists but was removed (revoked). Recovery requires a real sign-in. */
+export class MobileSyncDeviceRevokedError extends Error {
+  constructor() {
+    super("The registered device was removed.");
+    this.name = "MobileSyncDeviceRevokedError";
+  }
+}
+
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

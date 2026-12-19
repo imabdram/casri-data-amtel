@@ -10,6 +10,7 @@ internal data class SyncAttention(
 
 internal object CustomerSyncAttentionMessages {
     const val DEVICE_UNAVAILABLE_CODE = "device_unavailable"
+    const val DEVICE_REVOKED_CODE = "device_revoked"
     const val AUTHENTICATION_REQUIRED_CODE = "authentication_required"
     const val ACCOUNT_SUSPENDED_CODE = "account_suspended"
     const val ACCOUNT_ACCESS_DENIED_CODE = "account_access_denied"
@@ -20,6 +21,8 @@ internal object CustomerSyncAttentionMessages {
 
     const val DEVICE_REVOKED =
         "This device was revoked or is no longer registered. Register this phone from Account, or sign in again."
+    const val DEVICE_REMOVED =
+        "This phone was removed from the account. Automatic recharge stopped, and local data is erased once in-flight recharges settle. Sign in again to restore the account's records."
     const val AUTHENTICATION_REQUIRED =
         "Your sign-in expired. Sign in again from Account. Saved changes stay on this phone."
     const val ACCOUNT_ACCESS =
@@ -36,6 +39,7 @@ internal object CustomerSyncAttentionMessages {
      * server omits a machine-readable `code`.
      */
     fun forCode(code: String?, statusCode: Int? = null): SyncAttention = when (code) {
+        DEVICE_REVOKED_CODE -> SyncAttention(SyncAttentionKind.DEVICE, DEVICE_REMOVED)
         DEVICE_UNAVAILABLE_CODE -> SyncAttention(SyncAttentionKind.DEVICE, DEVICE_REVOKED)
         ACCOUNT_SUSPENDED_CODE, ACCOUNT_ACCESS_DENIED_CODE, ACCOUNT_INACTIVE_CODE ->
             SyncAttention(SyncAttentionKind.ACCOUNT_ACCESS, ACCOUNT_ACCESS)

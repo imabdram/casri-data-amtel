@@ -25,13 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -108,6 +113,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     var detailsCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
 
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
@@ -147,8 +153,8 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
             Column(modifier = Modifier.padding(horizontal = CasriSpacing.Section)) {
                 CasriSegmentedControl(
                     options = listOf(
-                        CasriSegment(0, "Customers", state.customerCount),
-                        CasriSegment(1, "Ignored", state.ignoredNumbers.size)
+                        CasriSegment(0, "Customers (${state.customerCount})"),
+                        CasriSegment(1, "Ignored (${state.ignoredNumbers.size})")
                     ),
                     selected = state.selectedTab,
                     onSelect = viewModel::setTab
@@ -158,22 +164,69 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     CasriSearchField(
                         value = state.searchQuery,
                         onValueChange = viewModel::setSearchQuery,
-                        placeholder = "Search by name or phone number"
+                        placeholder = "Search by name or phone number",
+                        modifier = Modifier.height(54.dp),
+                        trailingAction = {
+                            Box {
+                                IconButton(onClick = { sortMenuOpen = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.FilterList,
+                                        contentDescription = "Sort customers",
+                                        tint = if (state.sort == CustomerSort.NAME) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuOpen,
+                                    onDismissRequest = { sortMenuOpen = false }
+                                ) {
+                                    CustomerSort.entries.forEach { sort ->
+                                        DropdownMenuItem(
+                                            text = { Text(sort.label) },
+                                            onClick = {
+                                                viewModel.setSort(sort)
+                                                sortMenuOpen = false
+                                            },
+                                            leadingIcon = {
+                                                if (state.sort == sort) {
+                                                    Icon(Icons.Default.Check, contentDescription = null)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     )
                     Spacer(Modifier.height(CasriSpacing.Tight))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
                         item {
-                            FilterChip(
+                            PlanFilterChip(
+                                label = "All",
                                 selected = state.planFilter == null,
-                                onClick = { viewModel.setPlanFilter(null) },
-                                label = { Text("All") }
+                                onClick = { viewModel.setPlanFilter(null) }
                             )
                         }
                         items(PlanType.entries, key = { it.name }) { plan ->
-                            FilterChip(
+                            PlanFilterChip(
+                                label = plan.displayName(),
                                 selected = state.planFilter == plan,
-                                onClick = { viewModel.setPlanFilter(plan) },
-                                label = { Text(plan.displayName()) }
+                                onClick = { viewModel.setPlanFilter(plan) }
+                            )
+                        }
+                        item { Spacer(Modifier.width(CasriSpacing.Micro)) }
+                        items(CustomerStatusFilter.entries, key = { it.name }) { status ->
+                            PlanFilterChip(
+                                label = if (status == CustomerStatusFilter.ACTIVE) "Active" else "Paused",
+                                selected = state.statusFilter == status,
+                                onClick = {
+                                    viewModel.setStatusFilter(
+                                        if (state.statusFilter == status) null else status
+                                    )
+                                }
                             )
                         }
                     }
@@ -187,7 +240,11 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     state.selectedTab == 0 -> CustomersList(
                         state = state,
                         onOpen = { detailsCustomer = it },
-                        onClearSearch = viewModel::clearSearch
+                        onClearFilters = {
+                            viewModel.clearSearch()
+                            viewModel.setPlanFilter(null)
+                            viewModel.setStatusFilter(null)
+                        }
                     )
                     else -> IgnoredList(
                         ignored = state.ignoredNumbers,
@@ -295,22 +352,39 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
 }
 
 @Composable
+private fun PlanFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        modifier = Modifier.height(38.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        )
+    )
+}
+
+@Composable
 private fun CustomersList(
     state: CustomersViewModel.CustomersState,
     onOpen: (CustomerEntity) -> Unit,
-    onClearSearch: () -> Unit
+    onClearFilters: () -> Unit
 ) {
+    val hasFilters = state.searchQuery.isNotBlank() || state.planFilter != null || state.statusFilter != null
     when {
-        state.customers.isEmpty() && state.searchQuery.isNotBlank() -> Box(
+        state.customers.isEmpty() && hasFilters -> Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
             CasriEmptyState(
                 icon = Icons.Default.Search,
                 title = "No matches",
-                description = "No customer matches \"${state.searchQuery.trim()}\".",
-                actionLabel = "Clear search",
-                onAction = onClearSearch
+                description = "No customer matches the current search or filters.",
+                actionLabel = "Clear filters",
+                onAction = onClearFilters
             )
         }
 
@@ -434,18 +508,18 @@ private fun CustomerDetailsSheet(
                             ContactsContract.Contacts.CONTENT_URI
                         ).apply {
                             putExtra(ContactsContract.Intents.Insert.NAME, contactNameFor(customer.name))
-                            putExtra(ContactsContract.Intents.Insert.PHONE, customer.rechargeNumber)
+                            putExtra(ContactsContract.Intents.Insert.PHONE, contactNumber(customer.rechargeNumber))
                             putExtra(
                                 ContactsContract.Intents.Insert.PHONE_TYPE,
                                 ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
                             )
-                            putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE, customer.payingNumber)
+                            putExtra(ContactsContract.Intents.Insert.SECONDARY_PHONE, contactNumber(customer.payingNumber))
                             putExtra(
                                 ContactsContract.Intents.Insert.SECONDARY_PHONE_TYPE,
                                 ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
                             )
                             customer.payingNumber2?.takeIf { it.isNotBlank() }?.let { number ->
-                                putExtra(ContactsContract.Intents.Insert.TERTIARY_PHONE, number)
+                                putExtra(ContactsContract.Intents.Insert.TERTIARY_PHONE, contactNumber(number))
                                 putExtra(
                                     ContactsContract.Intents.Insert.TERTIARY_PHONE_TYPE,
                                     ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
@@ -576,6 +650,10 @@ private fun contactNameFor(customerName: String): String {
         .ifBlank { "Customer" }
     return "${YearMonth.now()} $shortName"
 }
+
+/** Stored numbers are normalized without the leading 0; contacts expect the local form. */
+private fun contactNumber(number: String): String =
+    if (number.isBlank() || number.startsWith("0")) number else "0$number"
 
 @Composable
 private fun DetailStat(label: String, value: String, modifier: Modifier = Modifier) {

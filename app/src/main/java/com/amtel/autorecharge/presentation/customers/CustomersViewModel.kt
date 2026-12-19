@@ -51,15 +51,18 @@ class CustomersViewModel @Inject constructor(
     val pendingRecharge: StateFlow<PendingManualRecharge?> = _pendingRecharge
     private val searchQuery = MutableStateFlow("")
     private val planFilter = MutableStateFlow<PlanType?>(null)
+    private val statusFilter = MutableStateFlow<CustomerStatusFilter?>(null)
+    private val sortOrder = MutableStateFlow(CustomerSort.NAME)
 
     init {
         val searchedCustomers = combine(
             searchQuery.debounce(250).distinctUntilChanged(),
-            planFilter
-        ) { query, plan -> query to plan }
-            .flatMapLatest { (query, plan) ->
-                customerRepository.search(query).map { customers ->
-                    if (plan == null) customers else customers.filter { it.plan == plan }
+            planFilter,
+            statusFilter
+        ) { query, plan, status -> Triple(query, plan, status) }
+            .flatMapLatest { (query, plan, status) ->
+                customerRepository.search(effectiveSearchQuery(query)).map { customers ->
+                    filterCustomers(customers, plan, status)
                 }
             }
 
@@ -67,14 +70,17 @@ class CustomersViewModel @Inject constructor(
             searchedCustomers,
             ignoredNumberRepository.getAll(),
             bundleRepository.getAll(),
-            customerRepository.observeRechargeSummaries()
-        ) { customers, ignored, bundles, summaries ->
+            customerRepository.observeRechargeSummaries(),
+            sortOrder
+        ) { customers, ignored, bundles, summaries, sort ->
+            val summaryByCustomer = summaries.associateBy { it.customerId }
             _state.value = _state.value.copy(
-                customers = customers,
+                customers = sortCustomers(customers, summaryByCustomer, sort),
                 ignoredNumbers = ignored,
                 bundles = bundles.filter { it.isEnabled },
-                summaries = summaries.associateBy { it.customerId },
+                summaries = summaryByCustomer,
                 searchQuery = searchQuery.value,
+                sort = sort,
                 isLoading = false
             )
         }.launchIn(viewModelScope)
@@ -96,6 +102,16 @@ class CustomersViewModel @Inject constructor(
     fun setPlanFilter(plan: PlanType?) {
         planFilter.value = plan
         _state.value = _state.value.copy(planFilter = plan)
+    }
+
+    fun setStatusFilter(status: CustomerStatusFilter?) {
+        statusFilter.value = status
+        _state.value = _state.value.copy(statusFilter = status)
+    }
+
+    fun setSort(sort: CustomerSort) {
+        sortOrder.value = sort
+        _state.value = _state.value.copy(sort = sort)
     }
 
     fun setTab(index: Int) {
@@ -269,8 +285,48 @@ class CustomersViewModel @Inject constructor(
         val bundles: List<BundleEntity> = emptyList(),
         val searchQuery: String = "",
         val planFilter: PlanType? = null,
+        val statusFilter: CustomerStatusFilter? = null,
+        val sort: CustomerSort = CustomerSort.NAME,
         val selectedTab: Int = 0,
         val customerCount: Int = 0,
         val isLoading: Boolean = true
     )
+}
+
+/** Customers list ordering. */
+enum class CustomerSort(val label: String) {
+    NAME("Name A–Z"),
+    RECENTLY_ADDED("Recently added"),
+    MOST_RECHARGED("Most recharged"),
+    LEAST_RECHARGED("Least recharged")
+}
+
+/** Receiving-payments switch state used to filter the list. */
+enum class CustomerStatusFilter { ACTIVE, PAUSED }
+
+internal fun filterCustomers(
+    customers: List<CustomerEntity>,
+    plan: PlanType?,
+    status: CustomerStatusFilter?
+): List<CustomerEntity> = customers.filter { customer ->
+    (plan == null || customer.plan == plan) &&
+        (status == null || customer.isEnabled == (status == CustomerStatusFilter.ACTIVE))
+}
+
+/** Saved numbers drop the leading 0 and country code, so a typed number is matched the same way. */
+internal fun effectiveSearchQuery(query: String): String {
+    val trimmed = query.trim()
+    if (trimmed.any { it.isLetter() }) return trimmed
+    return PhoneNormalizer.normalize(trimmed).ifEmpty { trimmed }
+}
+
+internal fun sortCustomers(
+    customers: List<CustomerEntity>,
+    summaries: Map<Long, CustomerRechargeSummary>,
+    sort: CustomerSort
+): List<CustomerEntity> = when (sort) {
+    CustomerSort.NAME -> customers.sortedBy { it.name.lowercase() }
+    CustomerSort.RECENTLY_ADDED -> customers.sortedByDescending { it.createdAt }
+    CustomerSort.MOST_RECHARGED -> customers.sortedByDescending { summaries[it.id]?.confirmedTotal ?: 0.0 }
+    CustomerSort.LEAST_RECHARGED -> customers.sortedBy { summaries[it.id]?.confirmedTotal ?: 0.0 }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   MobileSyncDeviceError,
+  MobileSyncDeviceRevokedError,
   processCustomerSync,
   validateSyncRequest,
 } from "@/lib/mobile-sync-contract.mjs";
@@ -57,12 +58,16 @@ export async function POST(request: NextRequest) {
       transaction: (work) => sql.begin(async (tx) => {
         const transaction: SyncTransaction = {
           findActiveDevice: async (accountId, deviceId) => {
-            const [device] = await tx<{ id: string }[]>`
-              select id from app.devices
-              where id = ${deviceId} and account_id = ${accountId} and revoked_at is null
+            const [device] = await tx<{ id: string; revokedAt: Date | null }[]>`
+              select id, revoked_at as "revokedAt" from app.devices
+              where id = ${deviceId} and account_id = ${accountId}
               for update
             `;
-            return device ?? null;
+            if (!device) return null;
+            // A removed device must not recover itself. A missing row may be
+            // re-registered; a revoked one requires signing in again.
+            if (device.revokedAt) throw new MobileSyncDeviceRevokedError();
+            return { id: device.id };
           },
           insertEventIfAbsent: async (accountId, deviceId, event: CustomerSyncEvent) => {
             await tx`
@@ -106,9 +111,15 @@ export async function POST(request: NextRequest) {
       const result = await processCustomerSync(operator.accountId, validation.data, store);
       return NextResponse.json(result, { headers: noStore });
     } catch (failure) {
+      if (failure instanceof MobileSyncDeviceRevokedError) {
+        return NextResponse.json(
+          { code: "device_revoked", error: "This phone was removed from the account. Sign in again to register it." },
+          { status: 409, headers: noStore }
+        );
+      }
       if (failure instanceof MobileSyncDeviceError) {
         return NextResponse.json(
-          { code: "device_unavailable", error: "This phone is not registered or has been revoked. Sign in again to register it." },
+          { code: "device_unavailable", error: "This phone is not registered. Sign in again to register it." },
           { status: 409, headers: noStore }
         );
       }

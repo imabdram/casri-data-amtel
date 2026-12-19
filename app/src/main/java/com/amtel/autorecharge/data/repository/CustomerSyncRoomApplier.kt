@@ -48,7 +48,7 @@ internal class CustomerSyncRoomApplier(
         localDeviceId: String? = null
     ) {
         database.withTransaction {
-            if (acknowledgedEventIds.isNotEmpty()) outboxDao.deleteAcknowledged(acknowledgedEventIds)
+            if (acknowledgedEventIds.isNotEmpty()) outboxDao.deleteByIds(acknowledgedEventIds)
             val acknowledged = acknowledgedEventIds.toHashSet()
             for (event in events) applyRemoteEvent(event, acknowledged, localDeviceId)
             stateDao.updateCursor(cursor, syncedAt)
@@ -110,7 +110,18 @@ internal class CustomerSyncRoomApplier(
                     deletedAt = null,
                     serverSequence = event.sequence
                 )
-                if (current == null) customerDao.insert(customer) else customerDao.update(customer)
+                val numberTakenByAnother = listOfNotNull(
+                    customer.payingNumber.takeIf { it.isNotBlank() },
+                    customer.payingNumber2?.takeIf { it.isNotBlank() },
+                    customer.rechargeNumber.takeIf { it.isNotBlank() }
+                ).any { number ->
+                    customerDao.findByNumber(number).any { it.syncId != customer.syncId }
+                }
+                // Two offline devices can create customers with the same number. Keep both rows so
+                // nothing is lost, but pause the duplicate: matching stays ambiguous (null) until
+                // an operator deletes or fixes one, so no payment is recharged to a guessed number.
+                val toSave = if (numberTakenByAnother) customer.copy(isEnabled = false) else customer
+                if (current == null) customerDao.insert(toSave) else customerDao.update(toSave)
             }
             "delete" -> {
                 val existing = current ?: return

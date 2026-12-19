@@ -84,15 +84,15 @@ class HistoryOutboxSyncTest {
     fun transactionInsertAndStatusChangesQueueMonotonicVersions() = runBlocking {
         val id = transactions.insert(transaction())
         val outbox = database.customerSyncOutboxDao()
-        val first = outbox.getReadyForBackup().single()
+        val first = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         val saved = checkNotNull(database.transactionDao().getById(id))
         assertEquals(saved.syncId, first.entityId)
         assertEquals(saved.syncVersion, first.entityVersion)
 
         transactions.updateStatus(id, TransactionStatus.SENT)
-        val afterSent = outbox.getReadyForBackup().single()
+        val afterSent = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         transactions.confirm(id, "REF-SYNTHETIC")
-        val afterConfirm = outbox.getReadyForBackup().single()
+        val afterConfirm = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
 
         // Older snapshots are coalesced; the remaining event is always the newest version.
         assertTrue(first.entityVersion < afterSent.entityVersion)
@@ -104,11 +104,11 @@ class HistoryOutboxSyncTest {
     fun unknownPaymentInsertDismissAndDeleteCoalesceToTombstone() = runBlocking {
         val outbox = database.customerSyncOutboxDao()
         val id = unknownPayments.insert(unknownPayment())
-        val afterInsert = outbox.getReadyForBackup().single()
+        val afterInsert = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         unknownPayments.dismiss(id)
-        val afterDismiss = outbox.getReadyForBackup().single()
+        val afterDismiss = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         unknownPayments.delete(id)
-        val afterDelete = outbox.getReadyForBackup().single()
+        val afterDelete = outbox.getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
 
         assertTrue(afterInsert.entityVersion < afterDismiss.entityVersion)
         assertTrue(afterDismiss.entityVersion < afterDelete.entityVersion)

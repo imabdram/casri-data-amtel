@@ -260,6 +260,9 @@ internal fun SignInContent(state: AccountViewModel.AccountState, viewModel: Acco
                 tone = CasriBannerTone.INFO
             )
         }
+        state.wipeReason?.let { reason ->
+            CasriBanner(message = reason, tone = CasriBannerTone.WARNING)
+        }
         if (state.syncState.status == CustomerSyncStatus.NEEDS_ATTENTION) {
             CasriBanner(message = state.syncState.message, tone = CasriBannerTone.WARNING)
         }

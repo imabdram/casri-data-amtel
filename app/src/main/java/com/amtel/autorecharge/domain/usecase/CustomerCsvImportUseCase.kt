@@ -29,7 +29,7 @@ class CustomerCsvImportUseCase @Inject constructor(
             val numbers = listOfNotNull(row.payingNumber, row.payingNumber2, row.rechargeNumber)
 
             // Re-check at commit time: another customer may have been added after the preview.
-            if (numbers.any { customerRepository.findByNumber(it) != null }) {
+            if (numbers.any { customerRepository.findByAnyNumberExcept(it, 0L) != null }) {
                 skipped++
                 continue
             }

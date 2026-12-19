@@ -25,6 +25,7 @@ export interface SyncStore {
 }
 
 export class MobileSyncDeviceError extends Error {}
+export class MobileSyncDeviceRevokedError extends Error {}
 
 export const MAX_SYNC_UPLOAD_EVENTS: number;
 export const MAX_SYNC_RETURN_EVENTS: number;

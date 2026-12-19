@@ -17,6 +17,7 @@ import com.amtel.autorecharge.domain.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -55,6 +56,9 @@ class AccountViewModel @Inject constructor(
         settings.masterSwitch.onEach { masterSwitchOn ->
             _state.value = _state.value.copy(masterSwitchOn = masterSwitchOn)
         }.launchIn(viewModelScope)
+        settings.wipeReason.onEach { reason ->
+            _state.value = _state.value.copy(wipeReason = reason)
+        }.launchIn(viewModelScope)
         sessionStore.session.value?.takeIf { !it.passwordChangeRequired && it.deviceId.isNotBlank() }?.let { session ->
             viewModelScope.launch {
                 if (syncRepository.accountDataOwner() == null) {
@@ -67,6 +71,13 @@ class AccountViewModel @Inject constructor(
     fun signIn(identifier: String, password: String) {
         if (_state.value.busy) return
         viewModelScope.launch {
+            // A pending device-removal wipe would erase whatever this sign-in restores.
+            if (settings.pendingWipe.first()) {
+                _state.value = _state.value.copy(
+                    error = "This phone is being reset. Wait for it to finish, then sign in."
+                )
+                return@launch
+            }
             _state.value = _state.value.copy(busy = true, error = null, message = null)
             val result = authRepository.signIn(identifier, password)
             if (result.isSuccess) {
@@ -140,6 +151,8 @@ class AccountViewModel @Inject constructor(
                         syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
                     }
                     authRepository.saveSession(prepared)
+                    // A successful sign-in is the only thing that clears a post-removal notice.
+                    settings.setWipeReason(null)
                     // Signing in never re-enables automatic recharge; the switch
                     // stays OFF until the operator turns it on explicitly.
                     automationCoordinator.signIn()
@@ -439,6 +452,7 @@ class AccountViewModel @Inject constructor(
         val masterSwitchOn: Boolean = false,
         val signOutWork: SignOutWorkSummary = SignOutWorkSummary(),
         val showSignOutConfirmation: Boolean = false,
+        val wipeReason: String? = null,
         val error: String? = null,
         val message: String? = null
     )

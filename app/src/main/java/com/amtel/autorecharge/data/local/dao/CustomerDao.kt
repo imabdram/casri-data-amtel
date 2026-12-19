@@ -21,15 +21,19 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CustomerEntity?
 
+    /**
+     * Every active customer owning [number]. More than one result is a cross-device duplicate;
+     * callers that recharge money must treat that as ambiguous instead of picking one.
+     */
     @Query(
         """
         SELECT * FROM customers 
         WHERE deletedAt IS NULL
           AND (payingNumber = :number OR payingNumber2 = :number OR rechargeNumber = :number)
-        LIMIT 1
+        ORDER BY id ASC
         """
     )
-    suspend fun findByNumber(number: String): CustomerEntity?
+    suspend fun findByNumber(number: String): List<CustomerEntity>
 
     @Query(
         """

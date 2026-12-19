@@ -39,7 +39,9 @@ class CustomerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun findByNumber(number: String): CustomerEntity? = withContext(Dispatchers.IO) {
-        customerDao.findByNumber(PhoneNormalizer.normalize(number))
+        // Ambiguous when two customers share the number after a cross-device merge: return null
+        // so a payment is held for review instead of being recharged to a guessed Amtel number.
+        customerDao.findByNumber(PhoneNormalizer.normalize(number)).singleOrNull()
     }
 
     override fun search(query: String): Flow<List<CustomerEntity>> = customerDao.search(query)

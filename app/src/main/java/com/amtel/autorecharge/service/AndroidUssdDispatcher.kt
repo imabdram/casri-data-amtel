@@ -8,6 +8,7 @@ import android.net.Uri
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
+import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,7 +24,8 @@ import kotlin.coroutines.resume
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 class AndroidUssdDispatcher @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val sessionStore: OnlineSessionStore
 ) : UssdDispatcher {
 
     override suspend fun dispatch(
@@ -31,6 +33,10 @@ class AndroidUssdDispatcher @Inject constructor(
         subscriptionId: Int,
         silent: Boolean
     ): Result<Unit> {
+        // Last line before USSD: never send for a signed-out or erased account.
+        if (sessionStore.get() == null) {
+            return Result.failure(IllegalStateException("Sign in to send a recharge."))
+        }
         // Never dial through a stale stored ID after a SIM is removed or moved. If phone-state
         // access is unavailable, keep the existing dispatcher behavior and let telephony fail.
         val activeSubscriptionIds = runCatching {

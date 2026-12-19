@@ -1,39 +1,54 @@
 package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.amtel.autorecharge.domain.repository.CustomerSyncStatus
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
+/**
+ * Pull-to-refresh around a screen plus the sync notification.
+ *
+ * The notification is anchored to the bottom, so it never draws under the status bar or over
+ * the screen title, and it respects the navigation-bar inset in gesture and 3-button modes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SyncPullToRefresh(
     state: CustomerSyncUiState,
@@ -41,75 +56,86 @@ fun SyncPullToRefresh(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    val latestOnRefresh by rememberUpdatedState(onRefresh)
     val latestState by rememberUpdatedState(state)
-    val threshold = with(LocalDensity.current) { 88.dp.toPx() }
-    var distance by remember { mutableFloatStateOf(0f) }
-    var showStatus by remember { mutableStateOf(false) }
-    var gestureHandled by remember { mutableStateOf(false) }
-    val connection = remember(threshold) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (available.y <= 0f) {
-                    if (available.y < 0f) {
-                        distance = 0f
-                        gestureHandled = false
-                    }
-                    return Offset.Zero
-                }
-                if (gestureHandled || latestState.status == CustomerSyncStatus.SYNCING) return Offset.Zero
-                distance += available.y
-                if (distance >= threshold) {
-                    distance = 0f
-                    gestureHandled = true
-                    showStatus = true
-                    if (latestState.canSync) latestOnRefresh()
-                    scope.launch {
-                        while (latestState.status == CustomerSyncStatus.SYNCING) delay(100)
-                        delay(1_800)
-                        showStatus = false
-                    }
-                }
-                return Offset.Zero
-            }
+    val latestOnRefresh by rememberUpdatedState(onRefresh)
+    // Stable lambda: the pull state is remembered on its identity, and it reads the newest state.
+    val enabled = remember {
+        { latestState.canSync && latestState.status != CustomerSyncStatus.SYNCING }
+    }
+    val pullState = rememberPullToRefreshState(
+        PullToRefreshDefaults.PositionalThreshold,
+        enabled
+    )
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                distance = 0f
-                gestureHandled = false
-                return Velocity.Zero
-            }
+    // One refresh at a time: the gesture is ignored while a sync runs, and the indicator
+    // stays visible until that sync settles.
+    LaunchedEffect(pullState.isRefreshing) {
+        if (!pullState.isRefreshing) return@LaunchedEffect
+        if (latestState.canSync && latestState.status != CustomerSyncStatus.SYNCING) {
+            latestOnRefresh()
         }
+        delay(300)
+        while (latestState.status == CustomerSyncStatus.SYNCING) delay(100)
+        delay(1_000)
+        pullState.endRefresh()
     }
 
-    Box(modifier = modifier.fillMaxSize().nestedScroll(connection)) {
+    var dismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(state.status, state.message) { dismissed = false }
+    val showNotification = (
+        pullState.isRefreshing || state.status == CustomerSyncStatus.SYNCING
+        ) && !dismissed
+
+    Box(modifier = modifier.fillMaxSize().nestedScroll(pullState.nestedScrollConnection)) {
         content()
+
+        PullToRefreshContainer(
+            state = pullState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+        )
+
         AnimatedVisibility(
-            visible = showStatus || state.status == CustomerSyncStatus.SYNCING,
-            modifier = Modifier.align(Alignment.TopCenter)
+            visible = showNotification,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 }
         ) {
             Surface(
-                shape = MaterialTheme.shapes.large,
-                tonalElevation = 4.dp,
-                color = MaterialTheme.colorScheme.surface
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                tonalElevation = 3.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (state.status == CustomerSyncStatus.SYNCING) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.inverseOnSurface
+                        )
+                        Spacer(Modifier.width(12.dp))
                     }
                     Text(
                         text = state.message,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 8.dp)
                     )
+                    IconButton(onClick = { dismissed = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss notification"
+                        )
+                    }
                 }
             }
         }

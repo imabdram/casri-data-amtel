@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.navigation
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -29,7 +30,10 @@ fun AppNavHost(
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
-            modifier = modifier.padding(innerPadding)
+            modifier = modifier
+                .padding(innerPadding)
+                // The bottom bar already covers the navigation-bar inset; screens must not add it again.
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(Screen.Dashboard.route) {
                 DashboardScreen(

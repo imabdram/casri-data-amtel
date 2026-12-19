@@ -72,6 +72,8 @@ class SettingsDataStore @Inject constructor(
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
+        val PENDING_WIPE = booleanPreferencesKey("cdar_pending_wipe")
+        val WIPE_REASON = stringPreferencesKey("cdar_wipe_reason")
     }
 
     override val masterSwitch: Flow<Boolean> = dataStore.data
@@ -136,6 +138,14 @@ class SettingsDataStore @Inject constructor(
 
     val lastBackupAt: Flow<Long?> = dataStore.data
         .map { it[Keys.LAST_BACKUP_AT] }
+
+    /** True while a device-removal wipe is waiting for in-flight recharge work to settle. */
+    val pendingWipe: Flow<Boolean> = dataStore.data
+        .map { it[Keys.PENDING_WIPE] ?: false }
+
+    /** Survives the wipe so the sign-in screen can explain why local data was erased. */
+    val wipeReason: Flow<String?> = dataStore.data
+        .map { it[Keys.WIPE_REASON] }
 
     override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
@@ -239,6 +249,23 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[Keys.OVERLAY_ENABLED] = enabled }
     }
 
+    suspend fun setPendingWipe(pending: Boolean) {
+        dataStore.edit {
+            if (pending) it[Keys.PENDING_WIPE] = true else it.remove(Keys.PENDING_WIPE)
+        }
+    }
+
+    suspend fun setWipeReason(reason: String?) {
+        dataStore.edit {
+            if (reason == null) it.remove(Keys.WIPE_REASON) else it[Keys.WIPE_REASON] = reason
+        }
+    }
+
+    /** Removes every stored setting, including PINs, SIM choice, and sender lists. */
+    suspend fun clearAll() {
+        dataStore.edit { it.clear() }
+    }
+
     private fun parseSenderList(saved: String?, default: List<String>): List<String> {
         val value = saved?.takeIf { it.isNotBlank() }
         return value?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: default
@@ -288,7 +315,7 @@ class SettingsDataStore @Inject constructor(
 
     companion object {
         private const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        private const val PIN_KEY_ALIAS = "casri_amtel_pin_v1"
+        internal const val PIN_KEY_ALIAS = "casri_amtel_pin_v1"
         private const val PIN_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val ENCRYPTED_PIN_PREFIX = "encrypted:v1:"
         private const val GCM_IV_LENGTH = 12

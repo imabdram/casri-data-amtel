@@ -47,7 +47,8 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     private val sessionStore: OnlineSessionStore,
     private val connectivityMonitor: ConnectivityMonitor,
     private val workScheduler: CustomerSyncWorkScheduler,
-    private val authRepository: OnlineAuthRepository
+    private val authRepository: OnlineAuthRepository,
+    private val wipeCoordinator: AccountWipeCoordinator
 ) : CustomerSyncRepository {
     private val outboxDao = database.customerSyncOutboxDao()
     private val stateDao = database.customerSyncStateDao()
@@ -301,7 +302,19 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                                 continue
                             }
                             401, 403, 409 -> {
-                                // A revoked/unregistered device can often be re-established with
+                                // A removed device is terminal: stop everything and erase the
+                                // phone instead of letting it register itself again.
+                                if (failure.statusCode == 409 &&
+                                    failure.errorCode == CustomerSyncAttentionMessages.DEVICE_REVOKED_CODE
+                                ) {
+                                    _attention.value = CustomerSyncAttentionMessages.forCode(
+                                        failure.errorCode,
+                                        failure.statusCode
+                                    )
+                                    wipeCoordinator.requestDeviceRemovalWipe()
+                                    return CustomerSyncAttempt.NEEDS_ATTENTION
+                                }
+                                // An unregistered device can often be re-established with
                                 // the existing session. Do it once, then retry the same segment.
                                 if (failure.statusCode == 409 && !deviceRecoveryAttempted &&
                                     recoverDeviceRegistration()

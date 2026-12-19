@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.domain.usecase
 
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
+import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
@@ -79,39 +80,13 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                         fingerprint = payment.fingerprint
                     )
                 )
-            } else if (customer.isEnabled) {
-                val hasPin = settings.amtelPin.first().isNotBlank()
-                val transaction = TransactionEntity(
-                    uniqueKey = payment.uniqueKey,
-                    provider = payment.provider,
-                    customerId = customer.id,
-                    customerName = customer.name,
-                    payingNumber = payment.payingNumber,
-                    rechargeNumber = customer.rechargeNumber,
-                    amount = payment.amount,
-                    plan = customer.plan,
-                    ussdCode = UssdFormatter.buildMaskedForStorage(
-                        customer.plan,
-                        customer.rechargeNumber,
-                        payment.amount,
-                        hasPin
-                    ),
-                    status = TransactionStatus.MANUAL_REVIEW,
-                    errorMessage = "Automatic recharge was off when this payment was received",
-                    rawSms = payment.rawSms,
-                    timestamp = payment.timestamp,
-                    providerEventTimestamp = payment.providerEventTimestamp,
-                    receivedAt = payment.timestamp,
-                    fingerprint = payment.fingerprint
+            } else {
+                recordForReview(
+                    payment = payment,
+                    customer = customer,
+                    reason = "Automatic recharge was off when this payment was received",
+                    notificationTitle = "Payment received while recharge was off"
                 )
-                val id = insertTransactionIfNew(transaction)
-                if (id != -1L) {
-                    notificationHelper.showPaymentNotification(
-                        "Payment received while recharge was off",
-                        "${customer.name}: review this payment in Transactions",
-                        "transactions"
-                    )
-                }
             }
             return
         }
@@ -141,7 +116,15 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             return
         }
 
-        if (!customer.isEnabled) return
+        if (!customer.isEnabled) {
+            recordForReview(
+                payment = payment,
+                customer = customer,
+                reason = "Receiving payments is off for this customer",
+                notificationTitle = "Payment from a paused customer"
+            )
+            return
+        }
 
         val isValidAmount = bundleRepository.isValidAmount(customer.plan, payment.amount)
         val hasPin = settings.amtelPin.first().isNotBlank()
@@ -247,6 +230,47 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             notificationHelper.showPaymentNotification(
                 "Invalid Amount",
                 "\$${payment.amount} from ${customer.name}",
+                "transactions"
+            )
+        }
+    }
+
+    /** Records a payment that must not be recharged automatically, so the money is never lost. */
+    private suspend fun recordForReview(
+        payment: ParsedSms.Payment,
+        customer: CustomerEntity,
+        reason: String,
+        notificationTitle: String
+    ) {
+        val hasPin = settings.amtelPin.first().isNotBlank()
+        val transaction = TransactionEntity(
+            uniqueKey = payment.uniqueKey,
+            provider = payment.provider,
+            customerId = customer.id,
+            customerName = customer.name,
+            payingNumber = payment.payingNumber,
+            rechargeNumber = customer.rechargeNumber,
+            amount = payment.amount,
+            plan = customer.plan,
+            ussdCode = UssdFormatter.buildMaskedForStorage(
+                customer.plan,
+                customer.rechargeNumber,
+                payment.amount,
+                hasPin
+            ),
+            status = TransactionStatus.MANUAL_REVIEW,
+            errorMessage = reason,
+            rawSms = payment.rawSms,
+            timestamp = payment.timestamp,
+            providerEventTimestamp = payment.providerEventTimestamp,
+            receivedAt = payment.timestamp,
+            fingerprint = payment.fingerprint
+        )
+        val id = insertTransactionIfNew(transaction)
+        if (id != -1L) {
+            notificationHelper.showPaymentNotification(
+                notificationTitle,
+                "${customer.name}: review this payment in Transactions",
                 "transactions"
             )
         }

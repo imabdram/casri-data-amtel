@@ -2,6 +2,40 @@
 
 ## Completed
 
+- [x] Deployed the current `admin-web` (250-event sync upload cap) to Vercel production at `https://admin-web-two-flax.vercel.app` with `vercel deploy --prod --project admin-web` from the repository root. Production alias and `/api/health` verified; the installed 1.2.24 app can sync the 321 queued changes without an app update. Recovered the expired Vercel CLI session and removed the stray `.vercel`, `.env.local` and `.gitignore` files created by the failed home-directory deploy attempt.
+
+- [x] Cross-device duplicate customer numbers: `CustomerDao.findByNumber` returns all matches and the repository returns null when ambiguous, so payments from a shared number are held as unknown payments; the sync applier keeps both rows but pauses an incoming duplicate; existence checks switched to `findByAnyNumberExcept`. Added an applier test. A per-column unique index was skipped (cross-column uniqueness, existing duplicates would break migration). `assembleDebug`, `assembleDebugAndroidTest` and the unit suite pass.
+
+- [x] Customer form: added `!duplicatePaymentNumbers` to `canSave`, debounced both duplicate-number DB checks by 250 ms, and removed an empty leftover `if`. `assembleDebug` and the full unit suite pass; device verification is pending.
+
+- [x] Payment from a paused customer is now recorded as a `MANUAL_REVIEW` transaction with a notification instead of being dropped, so the customer sheet text is accurate and the money leaves a trace. Extracted `recordForReview` shared with the master-switch-off path and added a decision test. Full unit suite and `assembleDebug` pass.
+
+- [x] Notifications use a unique incrementing id (and matching PendingIntent request code) instead of `title.hashCode()`, so same-titled alerts no longer replace each other. `assembleDebug` passes; device verification is pending.
+
+- [x] Untracked build artifacts and template assets (`assemble-debug.log`, `dev-tools/backups/*.zip`, `dev-tools/test-results/**`, the five unused Next.js `public/*.svg`) and widened `.gitignore`; the files stay on disk.
+
+- [x] Replaced the blanket `-keep class com.amtel.autorecharge.**` R8 rule with the targeted Hilt/Room/serialization keeps. `assembleRelease` succeeds (R8 shrinks and obfuscates app code, release APK ~2.8 MB); runtime verification on a device is pending.
+
+- [x] De-duplicated `CustomerSyncOutboxDao`: kept the single `deleteByIds` (used by coalescing and now by the sync applier) and dropped the unused `getReadyForBackup`, updating the instrumentation tests to use the production queries (`getReady`, `getForEntity`). `assembleDebug`, `assembleDebugAndroidTest` and the unit suite pass; the instrumentation suite needs a device.
+
+- [x] Wrapped `BackupRepositoryImpl.importFromJson` in one `AppDatabase.withTransaction` and skipped ignored numbers that already exist, so a partial restore is impossible and re-imports queue no extra sync events. Added the skip case to `BackupRepositoryImplTest`. `assembleDebug` and `assembleDebugAndroidTest` pass; the instrumentation suite needs a device.
+
+- [x] Added `ProcessIncomingSmsUseCaseDecisionTest` covering the payment decision branches with the existing JVM fakes: external recharge in the review window, recent manual recharge, invalid amount, and master switch off (each asserts the stored status, reason and that nothing is queued). Made `FakeExternalRechargeRepository`, `FakeBundleRepository` and `FakeTransactionRepository` configurable for these cases. Targeted test and the full unit suite pass.
+
+- [x] Made `WalletBalanceRepositoryImpl.recordFromPayment` idempotent for equal timestamps (`>=`), matching the standalone top-up path, so a duplicated MyCash SMS cannot subtract its top-up twice. `assembleDebug` passes; device verification is pending.
+
+- [x] Removed secrets from saved instance state in `MainActivity`: `enteredPin`, `password` and `pinDraft` now use `remember` instead of `rememberSaveable`. `assembleDebug` passes; device verification is pending.
+
+- [x] Fixed `OnlineSessionStore.readStored()` splitting the 7-field saved session with `limit = 6`, which lost `passwordChangeRequired` and `fullName` after a restart. Now uses `limit = 7`; existing stored sessions are compatible. `assembleDebug` passes; device verification is pending.
+
+- [x] Contact-save from the customer sheet now prefixes the leading 0 on stored numbers (`0717102026` instead of `717102026`). `assembleDebug` passes; device verification is pending.
+
+- [x] Sync notification and pull-to-refresh: `SyncPullToRefresh` now drives the Material 3 pull-to-refresh state/indicator (Material3 1.2.1 has no `PullToRefreshBox`), refuses overlapping pulls while syncing, and keeps the indicator until sync settles. The notification moved to a bottom M3 snackbar surface with multiline text, a dismiss button, and navigation-bar insets instead of drawing under the status bar and over the header. Filters, search and scroll position are preserved. `assembleDebug` and `assembleDebugAndroidTest` pass; Samsung device testing across navigation modes is pending.
+
+- [x] Customers page search and filters: 54dp search field with a far-right filter icon opening a sort menu (Name A–Z, Recently added, Most recharged, Least recharged), 38dp plan chips with a distinct primary-filled selected state, numeric search that accepts a leading 0 or country code (`0717102026` → `717102026`), counts shown as `Customers (12)` / `Ignored (3)`, and Active / Paused status chips with a Clear filters empty state. Added `CustomersSearchSortTest` for query normalization, ordering and filtering. Full unit suite and `assembleDebug` pass; device visual verification is pending.
+
+- [x] Added small call and copy actions beside the paying number on unknown payment cards, reusing the shared `NumberActions` component. `assembleDebug` passes; device visual verification is pending.
+
 - [x] Unslop polish pass on the Android UI: warm neutral surfaces with the brand red kept as the single accent, quiet status rows instead of filled pills, no colored icon bubbles, outlined bottom-nav icons, tighter radii/button sizing, tabular figures for amounts, and plain user-facing sync copy. `assembleDebug` passes; device visual verification is pending.
 
 - [x] Sync speed-up: (1) outbox snapshots for one entity are coalesced in a Room transaction to the newest version, never removing `BLOCKED` events; (2) upload batch limit raised from 100 to 250 in the Android client and server contract; (3) manual retry and regained connectivity reset exponential retry backoff, and ordinary manual Sync no longer requeues blocked events (new Retry blocked changes action in Account); (4) one-time sync work uses `setExpedited` with `RUN_AS_NON_EXPEDITED_WORK_REQUEST`. Added `OutboxCoalescingPolicyTest` and extended the compiled outbox instrumentation test for coalescing and backoff reset. Android full unit suite, admin-web mobile-sync contract tests, `assembleDebug`, and `assembleDebugAndroidTest` pass; device timing verification is still pending.

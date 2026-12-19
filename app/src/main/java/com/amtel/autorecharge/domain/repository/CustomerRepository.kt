@@ -9,6 +9,7 @@ interface CustomerRepository {
     suspend fun getAllIncludingDeleted(): List<CustomerEntity>
     suspend fun getById(id: Long): CustomerEntity?
     suspend fun findBySyncId(syncId: String): CustomerEntity?
+    /** The single customer owning [number], or null when none or more than one does. */
     suspend fun findByNumber(number: String): CustomerEntity?
     suspend fun findByAnyNumberExcept(number: String, excludeId: Long): CustomerEntity?
     fun search(query: String): Flow<List<CustomerEntity>>

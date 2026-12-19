@@ -47,6 +47,9 @@ class FakeCustomerRepository(private val customer: CustomerEntity?) : CustomerRe
 
 class FakeExternalRechargeRepository : ExternalRechargeRepository {
     val recorded = mutableListOf<ExternalRechargeEntity>()
+    var recent: ExternalRechargeEntity? = null
+    var recentForNumber: ExternalRechargeEntity? = null
+    var latest: ExternalRechargeEntity? = null
 
     override suspend fun record(recharge: ExternalRechargeEntity): Long {
         recorded += recharge
@@ -57,17 +60,17 @@ class FakeExternalRechargeRepository : ExternalRechargeRepository {
         rechargeNumber: String,
         amount: Double,
         since: Long
-    ): ExternalRechargeEntity? = null
+    ): ExternalRechargeEntity? = recent
 
     override suspend fun findRecentForNumber(
         rechargeNumber: String,
         since: Long
-    ): ExternalRechargeEntity? = null
+    ): ExternalRechargeEntity? = recentForNumber
 
     override suspend fun findLatestByNumberAndAmount(
         rechargeNumber: String,
         amount: Double
-    ): ExternalRechargeEntity? = null
+    ): ExternalRechargeEntity? = latest
 }
 
 class FakeAmtelSalesEventRepository : AmtelSalesEventRepository {
@@ -118,10 +121,10 @@ class FakeWalletBalanceRepository : WalletBalanceRepository {
     override suspend fun recordMyCashTopUp(topUp: ParsedSms.MyCashTopUp): Boolean = true
 }
 
-class FakeBundleRepository : BundleRepository {
+class FakeBundleRepository(private val validAmount: Boolean = true) : BundleRepository {
     override fun getAll(): Flow<List<BundleEntity>> = flowOf(emptyList())
     override fun getForPlan(plan: PlanType): Flow<List<BundleEntity>> = flowOf(emptyList())
-    override suspend fun isValidAmount(plan: PlanType, amount: Double): Boolean = true
+    override suspend fun isValidAmount(plan: PlanType, amount: Double): Boolean = validAmount
     override suspend fun update(bundle: BundleEntity) = Unit
     override suspend fun delete(bundle: BundleEntity) = Unit
     override suspend fun seedDefaultsIfEmpty() = Unit

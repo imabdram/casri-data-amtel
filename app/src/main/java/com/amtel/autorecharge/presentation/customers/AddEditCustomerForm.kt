@@ -64,6 +64,7 @@ import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** Stable UI test tags for the customer form. */
@@ -108,23 +109,28 @@ fun AddEditCustomerForm(
         CustomerFormState(customer, initialName, initialPaymentNumber)
     }
     LaunchedEffect(state.paymentNumber, state.paymentTouched, customer?.id) {
-        state.paymentNumberAlreadyUsed = if (
+        if (
             state.paymentTouched &&
             CustomerNumberRules.paymentNumberError(state.paymentNumber) == null
         ) {
-            onCheckPaymentNumberDuplicate(state.paymentNumber, customer?.id ?: 0L)
+            // Same 250 ms debounce as the customer search: one query per settled number.
+            delay(250)
+            state.paymentNumberAlreadyUsed =
+                onCheckPaymentNumberDuplicate(state.paymentNumber, customer?.id ?: 0L)
         } else {
-            false
+            state.paymentNumberAlreadyUsed = false
         }
     }
     LaunchedEffect(state.rechargeNumber, state.rechargeTouched, customer?.id) {
-        state.amtelNumberAlreadyUsed = if (
+        if (
             state.rechargeTouched &&
             CustomerNumberRules.rechargeNumberError(state.rechargeNumber) == null
         ) {
-            onCheckAmtelNumberDuplicate(state.rechargeNumber, customer?.id ?: 0L)
+            delay(250)
+            state.amtelNumberAlreadyUsed =
+                onCheckAmtelNumberDuplicate(state.rechargeNumber, customer?.id ?: 0L)
         } else {
-            false
+            state.amtelNumberAlreadyUsed = false
         }
     }
 
@@ -561,8 +567,6 @@ private fun CustomerFormActionBar(
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            if (!state.canSave && state.isMissingRequiredValue) {
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
                 OutlinedButton(
                     onClick = onDismiss,
@@ -859,6 +863,7 @@ private class CustomerFormState(
             !amtelNumberAlreadyUsed &&
             !paymentNumberDuplicateInForm &&
             !amtelNumberDuplicateInForm &&
+            !duplicatePaymentNumbers &&
             (!addSecondPaymentNumber || secondPaymentNumber.isBlank() ||
                 CustomerNumberRules.paymentNumberError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)

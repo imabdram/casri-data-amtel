@@ -40,6 +40,7 @@ import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
+import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.customers.AddEditCustomerForm
 import com.amtel.autorecharge.presentation.format.RelativeDayGroup
 import com.amtel.autorecharge.presentation.format.formatMoney
@@ -319,11 +320,17 @@ private fun UnknownPaymentCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = CasriSpacing.Micro)
                 )
-                Text(
-                    text = payment.payingNumber,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = CasriSpacing.Micro)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = payment.payingNumber,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(top = CasriSpacing.Micro)
+                    )
+                    NumberActions(
+                        value = payment.payingNumber,
+                        copyDescription = "Copy payment number"
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(

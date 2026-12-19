@@ -11,6 +11,7 @@ import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.presentation.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +22,8 @@ class NotificationHelper @Inject constructor(
 
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    // Each notification gets its own id so a newer one never replaces an earlier one.
+    private val nextNotificationId = AtomicInteger(1_000)
 
     init {
         createChannels()
@@ -80,8 +83,9 @@ class NotificationHelper @Inject constructor(
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("destination", action)
         }
+        val id = nextNotificationId.getAndIncrement()
         val pendingIntent = PendingIntent.getActivity(
-            context, title.hashCode(), intent,
+            context, id, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_PAYMENT)
@@ -100,7 +104,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        notificationManager.notify(title.hashCode(), notification)
+        notificationManager.notify(id, notification)
     }
 
     override fun showAlert(title: String, message: String) {
@@ -113,7 +117,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        notificationManager.notify(title.hashCode(), notification)
+        notificationManager.notify(nextNotificationId.getAndIncrement(), notification)
     }
 
     companion object {

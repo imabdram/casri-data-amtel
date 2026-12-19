@@ -20,9 +20,6 @@ interface CustomerSyncOutboxDao {
     )
     suspend fun getReady(now: Long, limit: Int): List<CustomerSyncOutboxEntity>
 
-    @Query("SELECT * FROM customer_sync_outbox ORDER BY createdAt ASC, eventId ASC")
-    suspend fun getReadyForBackup(): List<CustomerSyncOutboxEntity>
-
     @Query("SELECT COUNT(*) FROM customer_sync_outbox")
     fun observeCount(): Flow<Int>
 
@@ -44,6 +41,7 @@ interface CustomerSyncOutboxDao {
     @Query("SELECT * FROM customer_sync_outbox WHERE entityId = :entityId")
     suspend fun getForEntity(entityId: String): List<CustomerSyncOutboxEntity>
 
+    /** Removes events by id: acknowledged uploads and snapshots superseded by coalescing. */
     @Query("DELETE FROM customer_sync_outbox WHERE eventId IN (:eventIds)")
     suspend fun deleteByIds(eventIds: List<String>)
 
@@ -65,9 +63,6 @@ interface CustomerSyncOutboxDao {
         if (superseded.isNotEmpty()) deleteByIds(superseded)
         return insertIfAbsent(event)
     }
-
-    @Query("DELETE FROM customer_sync_outbox WHERE eventId IN (:eventIds)")
-    suspend fun deleteAcknowledged(eventIds: List<String>)
 
     @Query(
         """

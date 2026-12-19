@@ -2,7 +2,9 @@ package com.amtel.autorecharge.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.amtel.autorecharge.BuildConfig
+import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
@@ -19,6 +21,7 @@ import javax.inject.Singleton
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val database: AppDatabase,
     private val customerRepository: CustomerRepository,
     private val ignoredNumberRepository: com.amtel.autorecharge.domain.repository.IgnoredNumberRepository,
     private val ignoredNumberDao: IgnoredNumberDao
@@ -88,42 +91,47 @@ class BackupRepositoryImpl @Inject constructor(
             throw IllegalStateException("Backup version ${data.version} is not supported")
         }
 
-        var count = 0
-        data.customers.forEach { customer ->
-            if (!hasExistingNumber(customer) &&
-                (customer.syncId.isNullOrBlank() || customerRepository.findBySyncId(customer.syncId) == null)
-            ) {
-                customerRepository.save(
-                    CustomerEntity(
-                        id = 0,
-                        name = customer.name,
-                        payingNumber = customer.payingNumber,
-                        payingNumber2 = customer.payingNumber2,
-                        rechargeNumber = customer.rechargeNumber,
-                        plan = customer.plan,
-                        isEnabled = customer.isEnabled,
-                        createdAt = customer.createdAt,
-                        syncId = customer.syncId?.let(::validSyncId)
-                            ?: java.util.UUID.randomUUID().toString(),
-                        entityVersion = customer.entityVersion.coerceAtLeast(1),
-                        updatedAt = customer.updatedAt,
-                        deletedAt = customer.deletedAt
+        // One transaction: a failure or cancellation restores nothing and enqueues no sync events.
+        return database.withTransaction {
+            var count = 0
+            data.customers.forEach { customer ->
+                if (!hasExistingNumber(customer) &&
+                    (customer.syncId.isNullOrBlank() || customerRepository.findBySyncId(customer.syncId) == null)
+                ) {
+                    customerRepository.save(
+                        CustomerEntity(
+                            id = 0,
+                            name = customer.name,
+                            payingNumber = customer.payingNumber,
+                            payingNumber2 = customer.payingNumber2,
+                            rechargeNumber = customer.rechargeNumber,
+                            plan = customer.plan,
+                            isEnabled = customer.isEnabled,
+                            createdAt = customer.createdAt,
+                            syncId = customer.syncId?.let(::validSyncId)
+                                ?: java.util.UUID.randomUUID().toString(),
+                            entityVersion = customer.entityVersion.coerceAtLeast(1),
+                            updatedAt = customer.updatedAt,
+                            deletedAt = customer.deletedAt
+                        )
+                    )
+                    count++
+                }
+            }
+            data.ignoredNumbers.forEach { ignored ->
+                // Re-importing an existing ignored number would bump its version and queue another sync event.
+                if (ignoredNumberDao.getByNumber(ignored.normalizedNumber) != null) return@forEach
+                ignoredNumberRepository.insert(
+                    IgnoredNumberEntity(
+                        normalizedNumber = ignored.normalizedNumber,
+                        senderName = ignored.senderName,
+                        ignoredAt = ignored.ignoredAt
                     )
                 )
                 count++
             }
+            count
         }
-        data.ignoredNumbers.forEach { ignored ->
-            ignoredNumberRepository.insert(
-                IgnoredNumberEntity(
-                    normalizedNumber = ignored.normalizedNumber,
-                    senderName = ignored.senderName,
-                    ignoredAt = ignored.ignoredAt
-                )
-            )
-            count++
-        }
-        return count
     }
 
     private suspend fun hasExistingNumber(customer: BackupCustomer): Boolean {
@@ -132,7 +140,7 @@ class BackupRepositoryImpl @Inject constructor(
             customer.payingNumber2?.takeIf { it.isNotBlank() },
             customer.rechargeNumber.takeIf { it.isNotBlank() }
         )
-        return numbers.any { customerRepository.findByNumber(it) != null }
+        return numbers.any { customerRepository.findByAnyNumberExcept(it, 0L) != null }
     }
 
     private fun validSyncId(value: String): String? =

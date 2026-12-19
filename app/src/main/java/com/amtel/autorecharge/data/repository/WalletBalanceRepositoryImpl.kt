@@ -48,7 +48,7 @@ class WalletBalanceRepositoryImpl @Inject constructor(
                 ?: payment.timestamp
             database.withTransaction {
                 val existing = dao.get(update.wallet.name)
-                if (existing != null && existing.updatedAt > updatedAt) return@withTransaction false
+                if (existing != null && existing.updatedAt >= updatedAt) return@withTransaction false
                 dao.upsert(
                     WalletBalanceEntity(
                         wallet = update.wallet.name,

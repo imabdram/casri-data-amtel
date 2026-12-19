@@ -313,11 +313,12 @@ private fun AppLockScreen(
     onUnlocked: () -> Unit,
     onVerifyCredentials: suspend (identifier: String, password: String) -> Result<Unit>
 ) {
-    var enteredPin by rememberSaveable { mutableStateOf("") }
+    // Secret text stays out of saved instance state; it is lost on process death by design.
+    var enteredPin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var recovering by rememberSaveable { mutableStateOf(false) }
     var identifier by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var credentialError by remember { mutableStateOf<String?>(null) }
     var verifying by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -470,7 +471,7 @@ private fun PermissionOnboardingHost(
     var status by remember { mutableStateOf(readOnboardingStatus(context)) }
     var overlayGranted by remember { mutableStateOf(canDrawOverlays(context)) }
     var simOptions by remember { mutableStateOf(loadSimOptions(context)) }
-    var pinDraft by rememberSaveable { mutableStateOf("") }
+    var pinDraft by remember { mutableStateOf("") }
 
     val amtelSubscriptionId by settings.amtelSubscriptionId
         .collectAsStateWithLifecycle(initialValue = -1)

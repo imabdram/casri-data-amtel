@@ -51,7 +51,7 @@ class CustomerRepositorySyncTest {
         )
 
         val customer = database.customerDao().getById(id)
-        val event = database.customerSyncOutboxDao().getReadyForBackup().single()
+        val event = database.customerSyncOutboxDao().getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
 
         assertNotNull(customer)
         assertEquals(customer?.syncId, event.entityId)
@@ -69,15 +69,15 @@ class CustomerRepositorySyncTest {
                 plan = PlanType.BULAAL
             )
         )
-        val afterSave = database.customerSyncOutboxDao().getReadyForBackup().single()
+        val afterSave = database.customerSyncOutboxDao().getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         val before = checkNotNull(database.customerDao().getById(id))
         repository.update(before.copy(name = "After"))
-        val afterUpdate = database.customerSyncOutboxDao().getReadyForBackup().single()
+        val afterUpdate = database.customerSyncOutboxDao().getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         val updated = checkNotNull(database.customerDao().getById(id))
         repository.delete(updated)
 
         val deleted = checkNotNull(database.customerDao().getByIdIncludingDeleted(id))
-        val afterDelete = database.customerSyncOutboxDao().getReadyForBackup().single()
+        val afterDelete = database.customerSyncOutboxDao().getReady(Long.MAX_VALUE, Int.MAX_VALUE).single()
         assertEquals("upsert", afterSave.operation)
         assertEquals("upsert", afterUpdate.operation)
         assertEquals("delete", afterDelete.operation)
@@ -105,7 +105,7 @@ class CustomerRepositorySyncTest {
 
         val firstBatch = outbox.getReady(now = 100, limit = 100)
         assertEquals(100, firstBatch.size)
-        outbox.deleteAcknowledged(firstBatch.map { it.eventId })
+        outbox.deleteByIds(firstBatch.map { it.eventId })
 
         val afterPartialSuccess = outbox.getReady(now = 100, limit = 100).single()
         assertEquals(events.last().eventId, afterPartialSuccess.eventId)
@@ -146,7 +146,9 @@ class CustomerRepositorySyncTest {
 
         assertEquals(
             setOf("pending-2", "blocked-1", "blocked-2"),
-            outbox.getReadyForBackup().map { it.eventId }.toSet()
+            (outbox.getForEntity("entity-1") + outbox.getForEntity("entity-2"))
+                .map { it.eventId }
+                .toSet()
         )
     }
 }

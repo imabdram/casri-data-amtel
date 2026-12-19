@@ -66,7 +66,7 @@ class OnlineSessionStore @Inject constructor(
     private fun readStored(): OnlineSession? {
         val encrypted = preferences.getString(KEY_SESSION, null) ?: return null
         return runCatching {
-            val fields = decrypt(encrypted).split('\n', limit = 6)
+            val fields = decrypt(encrypted).split('\n', limit = 7)
             if (fields.size < 4 || fields.take(4).any { it.isBlank() }) return null
             OnlineSession(fields[0], fields[1], fields[2], fields[3], fields.getOrElse(4) { "" }, fields.getOrElse(5) { "false" }.toBoolean(), fields.getOrElse(6) { "" })
         }.getOrNull()
@@ -106,7 +106,7 @@ class OnlineSessionStore @Inject constructor(
     }
 
     companion object {
-        private const val KEY_ALIAS = "casri_online_session_v1"
+        internal const val KEY_ALIAS = "casri_online_session_v1"
         private const val KEY_SESSION = "encrypted_session"
         private const val KEY_INSTALLATION_ID = "installation_id"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
