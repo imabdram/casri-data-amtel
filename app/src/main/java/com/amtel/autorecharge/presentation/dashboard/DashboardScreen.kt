@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
@@ -52,6 +54,7 @@ import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.formatWalletAmount
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 
 @Composable
 fun DashboardScreen(
@@ -99,19 +102,19 @@ fun DashboardScreen(
                         .padding(bottom = CasriSpacing.Hero),
                     verticalArrangement = Arrangement.spacedBy(CasriSpacing.Large)
                 ) {
-                    state.sinceLastVisit?.let { summary ->
-                        SinceLastVisitStrip(
-                            summary = summary,
-                            onOpenTransactions = onOpenTransactions
-                        )
-                    }
-
                     PhoneStatusCard(
                         state = state,
                         onToggle = viewModel::setMasterSwitch,
                         onOpenSettings = onOpenSettings,
                         onOpenAccount = onOpenAccount
                     )
+
+                    state.sinceLastVisit?.let { summary ->
+                        SinceLastVisitStrip(
+                            summary = summary,
+                            onOpenTransactions = onOpenTransactions
+                        )
+                    }
 
                     val walletNow = remember { System.currentTimeMillis() }
                     BalanceHero(
@@ -174,10 +177,10 @@ private fun SinceLastVisitStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onOpenTransactions)
-            .padding(horizontal = CasriSpacing.Compact, vertical = CasriSpacing.Tight),
+            .padding(horizontal = CasriSpacing.Screen, vertical = CasriSpacing.Compact),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -189,18 +192,18 @@ private fun SinceLastVisitStrip(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Since you left",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = parts.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
         Text(
             text = "View",
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
     }
@@ -329,7 +332,7 @@ private fun TodaySection(state: DashboardViewModel.DashboardState) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sales today · ${state.todayRecharges} confirmed",
+                        text = "${state.todayRecharges} confirmed",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -467,7 +470,10 @@ internal fun WalletBalanceRows(
                             text = row.balance?.let {
                                 formatWalletAmount(it.currency, it.balance)
                             } ?: stringResource(R.string.dashboard_wallet_not_received),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -545,12 +551,12 @@ private fun RecentActivityCard(
             modifier = Modifier.padding(top = CasriSpacing.Tight),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StatusDot(MaterialTheme.colorScheme.primary)
+            StatusDot(CasriTheme.colors.success)
             Spacer(Modifier.width(CasriSpacing.Tight))
             Text(
                 text = stringResource(R.string.dashboard_confirmed_stamp),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                color = CasriTheme.colors.success
             )
             Spacer(Modifier.weight(1f))
             Text(

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -84,8 +86,14 @@ fun AppNavHost(
                     onOpenAccount = { navController.navigate(Screen.Account.route) }
                 )
             }
-            composable(Screen.Transactions.route) {
-                TransactionsScreen(viewModel = hiltViewModel())
+            composable(Screen.Transactions.route) { entry ->
+                val reselectSignal by entry.savedStateHandle
+                    .getStateFlow(TAB_RESELECT_KEY, 0L)
+                    .collectAsStateWithLifecycle()
+                TransactionsScreen(
+                    viewModel = hiltViewModel(),
+                    reselectSignal = reselectSignal
+                )
             }
             composable(Screen.Settings.route) {
                 SettingsScreen(viewModel = hiltViewModel(), onOpenAccount = { navController.navigate(Screen.Account.route) })

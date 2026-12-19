@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,12 +95,23 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransactionsScreen(viewModel: TransactionsViewModel) {
+fun TransactionsScreen(viewModel: TransactionsViewModel, reselectSignal: Long = 0L) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val transactions = viewModel.history.collectAsLazyPagingItems()
+    val listState = rememberLazyListState()
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    // Tapping the Transactions tab again returns the list to its head. The handled value is
+    // saved so returning to the tab later does not scroll again on its own.
+    var handledReselect by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(reselectSignal, transactions.itemCount) {
+        if (reselectSignal > handledReselect && transactions.itemCount > 0) {
+            handledReselect = reselectSignal
+            listState.animateScrollToItem(0)
+        }
+    }
 
     // Bounded foreground refresh, same policy as Customers: only while visible and stale.
     LaunchedEffect(lifecycleOwner) {
@@ -203,6 +216,7 @@ fun TransactionsScreen(viewModel: TransactionsViewModel) {
                     }
 
                     else -> LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = CasriSpacing.Section,

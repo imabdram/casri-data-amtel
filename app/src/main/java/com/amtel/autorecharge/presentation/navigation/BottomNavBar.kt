@@ -71,10 +71,12 @@ fun BottomNavBar(navController: NavController) {
                 },
                 selected = currentRoute == screen.route,
                 onClick = {
-                    if (currentRoute != screen.route) {
-                        // A light tick confirms the tab changed; the system setting decides
-                        // whether the phone actually vibrates.
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    // A light tick confirms the tap; the system setting decides whether the
+                    // phone actually vibrates.
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    if (currentRoute == screen.route) {
+                        navController.signalTabReselect()
+                    } else {
                         navController.navigateToTopLevel(screen.route)
                     }
                 },

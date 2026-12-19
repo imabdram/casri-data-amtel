@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Dashboard detail pass: balance-card numbers use bold serif figures; the Today section is titled "Today Sales" and the duplicate "Sales today" line below it is gone; "Confirmed" in recent activity is green; "Since you left" is larger and sits under the phone-status card; and tapping the active bottom tab now signals the screen, with Transactions scrolling back to the top. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device verification is pending.
+
 - [x] Merged all balances into the one gradient card on the Dashboard: the Amtel EVC balance is the hero at the top, a hairline closes it, and MyCash plus any observed wallet balances sit under it in a single inline row separated by short vertical rules. The separate wallet card, its section header and its 60-second "time ago" ticker are gone; a stale wallet is marked inline and a missing one reads "Not received yet". Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.
 
 - [x] Gradient language pass: one `brandGradient` token now drives the launch screen (XML red gradient), the Amtel balance card, every `CasriPrimaryButton`, and the selected segmented-control item. Other surfaces stay neutral so the gradients remain brand moments rather than decoration. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.

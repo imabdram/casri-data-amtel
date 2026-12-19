@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Dashboard detail pass: the balance-card figures are bold serif, the Today section is now "Today Sales" without the repeated "Sales today" line, the recent-activity "Confirmed" marker is green, "Since you left" is larger and moved under the phone-status card, and tapping the active Transactions tab scrolls its list back to the top. Unit suite, debug build, and instrumentation-test APK compile pass; device verification is pending.
+
 - Dashboard balances are now one gradient card: the Amtel EVC balance leads, and MyCash plus any observed wallet balances sit in a single inline row beneath it, separated by hairlines. The separate wallet card and its minute ticker are gone, and stale or missing wallets are marked inline. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
 
 - Gradient pass: the brand red gradient now runs through the launch screen, the Amtel balance card, primary buttons, and the selected segment, from one shared token. Surfaces elsewhere stay neutral. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.
