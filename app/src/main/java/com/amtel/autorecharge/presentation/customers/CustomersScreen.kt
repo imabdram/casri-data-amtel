@@ -210,14 +210,6 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                                 onClick = { viewModel.setPlanFilter(null) }
                             )
                         }
-                        items(PlanType.entries, key = { it.name }) { plan ->
-                            PlanFilterChip(
-                                label = plan.displayName(),
-                                selected = state.planFilter == plan,
-                                onClick = { viewModel.setPlanFilter(plan) }
-                            )
-                        }
-                        item { Spacer(Modifier.width(CasriSpacing.Micro)) }
                         items(CustomerStatusFilter.entries, key = { it.name }) { status ->
                             PlanFilterChip(
                                 label = if (status == CustomerStatusFilter.ACTIVE) "Active" else "Paused",
@@ -227,6 +219,14 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                                         if (state.statusFilter == status) null else status
                                     )
                                 }
+                            )
+                        }
+                        item { Spacer(Modifier.width(CasriSpacing.Micro)) }
+                        items(PlanType.entries, key = { it.name }) { plan ->
+                            PlanFilterChip(
+                                label = plan.displayName(),
+                                selected = state.planFilter == plan,
+                                onClick = { viewModel.setPlanFilter(plan) }
                             )
                         }
                     }

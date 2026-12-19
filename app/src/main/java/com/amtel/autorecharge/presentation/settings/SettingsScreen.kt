@@ -216,6 +216,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
         }
     }
 
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> uri?.let(viewModel::exportCustomersCsv) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { activity?.let(viewModel::refreshPermissions) }
@@ -461,7 +465,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                             arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv")
                         )
                     },
-                    onDownloadSample = { csvSampleLauncher.launch("customers_sample.csv") }
+                    onDownloadSample = { csvSampleLauncher.launch("customers_sample.csv") },
+                    onExport = { csvExportLauncher.launch("customers.csv") }
                 )
 
                 AppearanceSection(state = state, viewModel = viewModel)
@@ -1004,7 +1009,8 @@ private fun BackupSection(
 @Composable
 private fun CustomerImportSection(
     onImport: () -> Unit,
-    onDownloadSample: () -> Unit
+    onDownloadSample: () -> Unit,
+    onExport: () -> Unit
 ) {
     SettingsSection(
         title = "Import customers",
@@ -1022,11 +1028,16 @@ private fun CustomerImportSection(
             onClick = onImport,
             modifier = Modifier.fillMaxWidth()
         )
-        TextButton(
-            onClick = onDownloadSample,
-            modifier = Modifier.align(Alignment.Start)
+        Row(
+            modifier = Modifier.align(Alignment.Start),
+            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
-            Text("Download sample")
+            TextButton(onClick = onDownloadSample) {
+                Text("Download sample")
+            }
+            TextButton(onClick = onExport) {
+                Text("Export customers")
+            }
         }
     }
 }

@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Added "Export customers" next to "Download sample" under Import customers: `CustomerCsvExporter` writes the importer's CSV shape with escaping, `SettingsViewModel.exportCustomersCsv(uri)` writes the chosen file, and `CustomerCsvExporterTest` covers a round-trip. Full unit suite and `assembleDebug` pass.
+
 - [x] Deployed the current `admin-web` (250-event sync upload cap) to Vercel production at `https://admin-web-two-flax.vercel.app` with `vercel deploy --prod --project admin-web` from the repository root. Production alias and `/api/health` verified; the installed 1.2.24 app can sync the 321 queued changes without an app update. Recovered the expired Vercel CLI session and removed the stray `.vercel`, `.env.local` and `.gitignore` files created by the failed home-directory deploy attempt.
 
 - [x] Cross-device duplicate customer numbers: `CustomerDao.findByNumber` returns all matches and the repository returns null when ambiguous, so payments from a shared number are held as unknown payments; the sync applier keeps both rows but pauses an incoming duplicate; existence checks switched to `findByAnyNumberExcept`. Added an applier test. A per-column unique index was skipped (cross-column uniqueness, existing duplicates would break migration). `assembleDebug`, `assembleDebugAndroidTest` and the unit suite pass.

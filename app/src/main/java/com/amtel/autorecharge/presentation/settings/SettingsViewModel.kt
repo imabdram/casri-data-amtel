@@ -21,9 +21,11 @@ import com.amtel.autorecharge.data.update.GithubReleaseUpdateChecker
 import com.amtel.autorecharge.data.update.UpdateCheckResult
 import com.amtel.autorecharge.domain.automation.AutomationReadiness
 import com.amtel.autorecharge.domain.customerimport.CsvFileError
+import com.amtel.autorecharge.domain.customerimport.CustomerCsvExporter
 import com.amtel.autorecharge.domain.customerimport.CustomerCsvImportResult
 import com.amtel.autorecharge.domain.customerimport.CustomerCsvParseResult
 import com.amtel.autorecharge.domain.customerimport.CustomerCsvPreview
+import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.usecase.CustomerCsvImportUseCase
 import com.amtel.autorecharge.domain.usecase.ExportImportBackupUseCase
 import com.amtel.autorecharge.domain.ussd.AmtelPinRules
@@ -33,6 +35,7 @@ import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.Job
@@ -48,6 +51,7 @@ class SettingsViewModel @Inject constructor(
     private val sessionStore: OnlineSessionStore,
     private val backupUseCase: ExportImportBackupUseCase,
     private val csvImportUseCase: CustomerCsvImportUseCase,
+    private val customerRepository: CustomerRepository,
     private val csvFileReader: CustomerCsvFileReader,
     private val updateChecker: GithubReleaseUpdateChecker
 ) : ViewModel() {
@@ -324,6 +328,18 @@ class SettingsViewModel @Inject constructor(
     fun import(uri: Uri) {
         viewModelScope.launch {
             backupUseCase.import(uri)
+        }
+    }
+
+    /** Writes every customer as CSV in the same shape the importer accepts. */
+    fun exportCustomersCsv(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val csv = CustomerCsvExporter.toCsv(customerRepository.getAll().first())
+                application.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(csv.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException("Could not open output stream")
+            }
         }
     }
 

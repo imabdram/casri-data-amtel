@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Customers can now be exported as CSV from Settings → Import customers: an "Export customers" action sits next to "Download sample" and writes a file the importer accepts (name, payment, Amtel, plan, second payment, enabled), with proper CSV escaping. Added `CustomerCsvExporterTest`. Full unit suite and `assembleDebug` pass.
+
 - Device removal is now terminal and erases the phone. The sync API distinguishes a removed device (`device_revoked`) from a missing one (`device_unavailable`). On removal the app turns automatic recharge off, stops the service, clears the session, and wipes Room data, DataStore settings, and keystore keys; the wipe waits for queued, sending, or awaiting-confirmation recharge work to settle, retries after process death, and the sign-in screen explains it. A missing device row is still re-registered with the existing session. Signed-out phones now process no SMS and send no USSD. Unit tests and admin-web sync contract tests pass; device verification is pending.
 
 - Cross-device duplicate customer numbers are now handled safely: when a synced customer shares a number with an existing one, both rows are kept but the incoming duplicate is paused, and number matching returns no customer while two active rows share a number, so the payment becomes an unknown payment for review instead of being recharged to a guessed Amtel number. CSV import, backup import and unknown-payment assignment keep using the any-match existence check. A unique partial index was not added because uniqueness spans three columns and already-duplicated data would break a migration. `assembleDebug`, `assembleDebugAndroidTest` and the unit suite pass; device verification is pending.
