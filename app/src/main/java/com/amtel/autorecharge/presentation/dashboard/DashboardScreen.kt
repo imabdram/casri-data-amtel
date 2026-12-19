@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.presentation.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,9 @@ import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.formatWalletAmount
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
+
+/** Below this Amtel EVC balance the Dashboard offers a top-up. */
+private const val LOW_BALANCE_THRESHOLD = 2.0
 
 @Composable
 fun DashboardScreen(
@@ -121,13 +125,23 @@ fun DashboardScreen(
                         amount = state.evcBalance?.let { formatMoneyExact(it) } ?: "—",
                         label = stringResource(R.string.dashboard_evc_balance),
                         footer = {
-                            WalletBalanceRows(
-                                rows = WalletBalanceSummary.rows(state.walletBalances, walletNow),
-                                loading = !state.walletBalancesLoaded &&
-                                    state.walletBalancesError == null,
-                                error = state.walletBalancesError,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            Column {
+                                if (state.evcBalance?.let { it < LOW_BALANCE_THRESHOLD } == true) {
+                                    TopUpAction(
+                                        inProgress = state.topUpInProgress,
+                                        message = state.topUpMessage,
+                                        onClick = viewModel::topUpAmtel
+                                    )
+                                    Spacer(Modifier.height(CasriSpacing.Compact))
+                                }
+                                WalletBalanceRows(
+                                    rows = WalletBalanceSummary.rows(state.walletBalances, walletNow),
+                                    loading = !state.walletBalancesLoaded &&
+                                        state.walletBalancesError == null,
+                                    error = state.walletBalancesError,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
                         }
                     )
 
@@ -410,6 +424,48 @@ private fun QuietStat(
 }
 
 @Composable
+private fun TopUpAction(
+    inProgress: Boolean,
+    message: String?,
+    onClick: () -> Unit
+) {
+    val contentColor = MaterialTheme.colorScheme.onPrimary
+    val shape = RoundedCornerShape(8.dp)
+    Column {
+        Row(
+            modifier = Modifier
+                .clip(shape)
+                .border(1.dp, contentColor.copy(alpha = 0.35f), shape)
+                .clickable(enabled = !inProgress, onClick = onClick)
+                .padding(horizontal = CasriSpacing.Tight, vertical = CasriSpacing.Micro),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+        ) {
+            if (inProgress) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(12.dp),
+                    strokeWidth = 1.5.dp,
+                    color = contentColor
+                )
+            }
+            Text(
+                text = "Top up · $AMTEL_TOP_UP_USSD",
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor
+            )
+        }
+        message?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor.copy(alpha = 0.80f),
+                modifier = Modifier.padding(top = CasriSpacing.Micro)
+            )
+        }
+    }
+}
+
+@Composable
 internal fun WalletBalanceRows(
     rows: List<WalletBalanceRow>,
     loading: Boolean,
@@ -461,7 +517,7 @@ internal fun WalletBalanceRows(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = row.wallet.displayName,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = contentColor.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -470,7 +526,7 @@ internal fun WalletBalanceRows(
                             text = row.balance?.let {
                                 formatWalletAmount(it.currency, it.balance)
                             } ?: stringResource(R.string.dashboard_wallet_not_received),
-                            style = MaterialTheme.typography.titleSmall.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold
                             ),

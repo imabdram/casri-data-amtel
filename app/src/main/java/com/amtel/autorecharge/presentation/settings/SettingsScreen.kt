@@ -1183,12 +1183,12 @@ private fun AppInfoSection(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Amtel Casri Data",
+            text = "casri data amtel",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            text = "Version ${state.versionName} (${state.versionCode})",
+            text = "Version ${state.versionName}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

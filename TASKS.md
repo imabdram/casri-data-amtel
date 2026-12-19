@@ -2,6 +2,10 @@
 
 ## Completed
 
+- [x] Low-balance top-up and notification markers: when the Amtel EVC balance is under $2, the gradient balance card shows a small `Top up · *930#` action. It opens the interactive USSD menu through the existing Amtel SIM and signed-in USSD gate, shows an inline failure message, and never runs automatically. Notifications now start their body with a colored marker matching the small icon (`✓` success, `?` unknown, `!` alert). Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; no real USSD was sent and device verification is pending.
+
+- [x] Wallet and version cleanup: the wallet names in the balance card are one step larger and the serif wallet amounts moved from `titleSmall` to `titleMedium`; the Settings footer now reads `casri data amtel` in the required lowercase and `Version <name>` without the parenthesized build number. Unit suite and `assembleDebug` pass; device visual verification is pending.
+
 - [x] Dashboard detail pass: balance-card numbers use bold serif figures; the Today section is titled "Today Sales" and the duplicate "Sales today" line below it is gone; "Confirmed" in recent activity is green; "Since you left" is larger and sits under the phone-status card; and tapping the active bottom tab now signals the screen, with Transactions scrolling back to the top. Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device verification is pending.
 
 - [x] Merged all balances into the one gradient card on the Dashboard: the Amtel EVC balance is the hero at the top, a hairline closes it, and MyCash plus any observed wallet balances sit under it in a single inline row separated by short vertical rules. The separate wallet card, its section header and its 60-second "time ago" ticker are gone; a stale wallet is marked inline and a missing one reads "Not received yet". Unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.

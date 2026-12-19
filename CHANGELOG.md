@@ -2,6 +2,10 @@
 
 # Unreleased
 
+- The balance card now offers a small `Top up · *930#` action when the Amtel EVC balance is below $2, opening the interactive USSD menu through the existing SIM and sign-in gates. Notification bodies now begin with a colored `✓`, `?` or `!` marker matching the small icon. Unit suite, debug build, and instrumentation-test APK compile pass; no real USSD was sent and device verification is pending.
+
+- Wallet and version cleanup: wallet names and amounts in the Dashboard balance card are slightly larger, and the Settings footer now shows the lowercase product name with a clean `Version 1.3.8` instead of `Version 1.3.8 (76)`. Unit suite and debug build pass; device visual verification is pending.
+
 - Dashboard detail pass: the balance-card figures are bold serif, the Today section is now "Today Sales" without the repeated "Sales today" line, the recent-activity "Confirmed" marker is green, "Since you left" is larger and moved under the phone-status card, and tapping the active Transactions tab scrolls its list back to the top. Unit suite, debug build, and instrumentation-test APK compile pass; device verification is pending.
 
 - Dashboard balances are now one gradient card: the Amtel EVC balance leads, and MyCash plus any observed wallet balances sit in a single inline row beneath it, separated by hairlines. The separate wallet card and its minute ticker are gone, and stale or missing wallets are marked inline. Unit suite, debug build, and instrumentation-test APK compile pass; device visual verification is pending.

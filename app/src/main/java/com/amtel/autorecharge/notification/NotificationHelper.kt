@@ -6,7 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.presentation.MainActivity
@@ -77,6 +81,21 @@ class NotificationHelper @Inject constructor(
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
+    /**
+     * Puts a short marker at the very start of the notification text, in the matching semantic
+     * color. It mirrors the notification's small icon without relying on an emoji.
+     */
+    private fun marked(message: String, symbol: String, colorRes: Int): CharSequence {
+        val text = SpannableString("$symbol $message")
+        text.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(context, colorRes)),
+            0,
+            symbol.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return text
+    }
+
     override fun showPaymentNotification(title: String, message: String, action: String?) {
         if (!canNotify()) return
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -88,18 +107,16 @@ class NotificationHelper @Inject constructor(
             context, id, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val unknown = action == "unknown"
+        val markerColor = if (unknown) R.color.casri_warning else R.color.casri_success
         val notification = NotificationCompat.Builder(context, CHANNEL_PAYMENT)
             .setContentTitle(title)
-            .setContentText(message)
+            .setContentText(marked(message, if (unknown) "?" else "✓", markerColor))
             .setSmallIcon(
-                if (action == "unknown") R.drawable.ic_notification_unknown
+                if (unknown) R.drawable.ic_notification_unknown
                 else R.drawable.ic_notification_success
             )
-            .setColor(
-                context.getColor(
-                    if (action == "unknown") R.color.casri_warning else R.color.casri_success
-                )
-            )
+            .setColor(context.getColor(markerColor))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -111,7 +128,7 @@ class NotificationHelper @Inject constructor(
         if (!canNotify()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERT)
             .setContentTitle(title)
-            .setContentText(message)
+            .setContentText(marked(message, "!", R.color.casri_danger))
             .setSmallIcon(R.drawable.ic_notification_error)
             .setColor(context.getColor(R.color.casri_danger))
             .setAutoCancel(true)

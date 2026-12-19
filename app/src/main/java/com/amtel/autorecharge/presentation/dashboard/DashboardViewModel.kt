@@ -15,6 +15,7 @@ import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
+import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.service.AndroidAutomationReadiness
 import com.amtel.autorecharge.service.AutoRechargeForegroundService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +32,9 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
 
+/** USSD menu for Amtel top-up, shared by the Dashboard action and its label. */
+const val AMTEL_TOP_UP_USSD = "*930#"
+
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val application: Application,
@@ -42,7 +46,8 @@ class DashboardViewModel @Inject constructor(
     sessionStore: OnlineSessionStore,
     private val customerSyncRepository: CustomerSyncRepository,
     private val walletBalanceRepository: WalletBalanceRepository,
-    private val unknownPaymentRepository: UnknownPaymentRepository
+    private val unknownPaymentRepository: UnknownPaymentRepository,
+    private val ussdDispatcher: UssdDispatcher
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -181,6 +186,37 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch { customerSyncRepository.syncNow() }
     }
 
+    /**
+     * Opens the Amtel top-up menu for a low EVC balance. This is a manual action, so it does not
+     * depend on the automation master switch, but it still needs an Amtel SIM and the same
+     * signed-in USSD gate as every other USSD request.
+     */
+    fun topUpAmtel() {
+        val current = _state.value
+        if (current.topUpInProgress) return
+        if (current.subscriptionId < 0 || current.amtelSimNotOnDevice) {
+            _state.value = current.copy(topUpMessage = "Select the Amtel SIM in Settings first")
+            return
+        }
+        _state.value = current.copy(topUpInProgress = true, topUpMessage = null)
+        viewModelScope.launch {
+            val result = ussdDispatcher.dispatch(
+                ussdCode = AMTEL_TOP_UP_USSD,
+                subscriptionId = current.subscriptionId,
+                silent = false
+            )
+            val message = result.exceptionOrNull()?.message
+                ?: if (result.isFailure) "Could not open the top-up menu" else null
+            _state.value = _state.value.copy(topUpInProgress = false, topUpMessage = message)
+            if (message != null) {
+                delay(5_000)
+                if (_state.value.topUpMessage == message) {
+                    _state.value = _state.value.copy(topUpMessage = null)
+                }
+            }
+        }
+    }
+
     /** Re-reads runtime permission/battery/overlay state when the app returns to the foreground. */
     fun refreshReadiness() {
         val current = _state.value
@@ -235,7 +271,9 @@ class DashboardViewModel @Inject constructor(
         val walletBalances: List<WalletBalance> = emptyList(),
         val walletBalancesLoaded: Boolean = false,
         val walletBalancesError: String? = null,
-        val sinceLastVisit: SinceLastVisit? = null
+        val sinceLastVisit: SinceLastVisit? = null,
+        val topUpInProgress: Boolean = false,
+        val topUpMessage: String? = null
     )
 
     data class SinceLastVisit(
