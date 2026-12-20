@@ -18,6 +18,7 @@ interface RechargeSettings {
     val amtelSimNotOnDevice: Flow<Boolean>
     val ussdDelayMs: Flow<Int>
     val overlayEnabled: Flow<Boolean>
+    val preferredRechargeDeviceId: Flow<String>
     val externalReviewWindowMs: Flow<Int>
     suspend fun setLatestEvcBalance(balance: Double)
 }

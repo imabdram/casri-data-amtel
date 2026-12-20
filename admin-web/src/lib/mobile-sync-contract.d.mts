@@ -17,7 +17,7 @@ export interface SyncTransaction {
   findActiveDevice(accountId: string, deviceId: string): Promise<{ id: string } | null>;
   insertEventIfAbsent(accountId: string, deviceId: string, event: CustomerSyncEvent): Promise<void>;
   listEventsAfter(accountId: string, cursor: number, limit: number): Promise<Array<{ sequence: number | string } & Record<string, unknown>>>;
-  touchDevice(deviceId: string, accountId: string, cursor: number): Promise<void>;
+  touchDevice(deviceId: string, accountId: string): Promise<void>;
 }
 
 export interface SyncStore {

@@ -153,13 +153,16 @@ class SmsParserTest {
     }
 
     @Test
-    fun `timestamp-less payments remain distinct when their contents match`() {
+    fun `timestamp-less identical payments collapse but a different balance stays distinct`() {
         val body = "[EVCPlus] \$0.1 ayaad ka Heshay FARDOWSA CABDIRAXMAAN MIRE (252907102026) via Sahal mfs, Haraagaagu waa \$5.05."
         val first = registry.parse("EVCPlus", body) as ParsedSms.Payment
         val second = registry.parse("EVCPlus", body) as ParsedSms.Payment
+        val otherBalance = registry.parse("EVCPlus", body.replace("\$5.05", "\$5.15")) as ParsedSms.Payment
 
-        assertTrue(first.uniqueKey != second.uniqueKey)
-        assertTrue(first.fingerprint != second.fingerprint)
+        assertEquals(first.uniqueKey, second.uniqueKey)
+        assertEquals(first.fingerprint, second.fingerprint)
+        assertTrue(first.uniqueKey != otherBalance.uniqueKey)
+        assertTrue(first.fingerprint != otherBalance.fingerprint)
     }
 
     @Test

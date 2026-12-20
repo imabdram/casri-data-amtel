@@ -56,6 +56,9 @@ class AccountViewModel @Inject constructor(
         settings.masterSwitch.onEach { masterSwitchOn ->
             _state.value = _state.value.copy(masterSwitchOn = masterSwitchOn)
         }.launchIn(viewModelScope)
+        settings.preferredRechargeDeviceId.onEach { preferred ->
+            _state.value = _state.value.copy(preferredRechargeDeviceId = preferred)
+        }.launchIn(viewModelScope)
         settings.wipeReason.onEach { reason ->
             _state.value = _state.value.copy(wipeReason = reason)
         }.launchIn(viewModelScope)
@@ -146,6 +149,7 @@ class AccountViewModel @Inject constructor(
                 val prepared = result.getOrThrow()
                 try {
                     if (switchAccount) {
+                        settings.setPreferredRechargeDeviceId("")
                         syncRepository.switchAccount(prepared.accountId, prepared.deviceId)
                     } else {
                         syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
@@ -345,6 +349,11 @@ class AccountViewModel @Inject constructor(
         _state.value = _state.value.copy(devicePendingRemoval = null)
     }
 
+    /** Blank means automatic: the phone with the Amtel SIM sends. */
+    fun setPreferredRechargeDevice(deviceId: String) {
+        viewModelScope.launch { settings.setPreferredRechargeDeviceId(deviceId) }
+    }
+
     fun confirmRemoveDevice() {
         val target = _state.value.devicePendingRemoval ?: return
         val current = _state.value
@@ -447,6 +456,7 @@ class AccountViewModel @Inject constructor(
         val devicesLoaded: Boolean = false,
         val devicesError: String? = null,
         val devicePendingRemoval: OnlineDevice? = null,
+        val preferredRechargeDeviceId: String = "",
         val showRegisterDeviceInfo: Boolean = false,
         val showPasswordChange: Boolean = false,
         val masterSwitchOn: Boolean = false,

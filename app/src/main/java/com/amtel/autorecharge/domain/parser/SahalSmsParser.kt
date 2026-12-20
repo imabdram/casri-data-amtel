@@ -28,11 +28,6 @@ class SahalSmsParser : SmsParser {
             "SAHAL_${normalizedNumber}_${amount}_${balance}_${smsTimestamp}"
         }
         val eventTimestamp = SmsEventTimeParser.parse(body)
-        val uniqueKey = SmsFingerprint.uniqueKeyForPayment(
-            baseUniqueKey,
-            eventTimestamp,
-            hasStableReference = tix != null
-        )
 
         return ParsedSms.Payment(
             provider = "SAHAL",
@@ -41,10 +36,10 @@ class SahalSmsParser : SmsParser {
             amount = amount,
             balance = balance,
             rawSms = body,
-            uniqueKey = uniqueKey,
+            uniqueKey = baseUniqueKey,
             timestamp = System.currentTimeMillis(),
             providerEventTimestamp = eventTimestamp,
-            fingerprint = SmsFingerprint.build(provider, normalizedNumber, amount, eventTimestamp, uniqueKey)
+            fingerprint = SmsFingerprint.build(provider, normalizedNumber, amount, balance, eventTimestamp, baseUniqueKey)
         )
     }
 

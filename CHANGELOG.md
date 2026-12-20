@@ -2,6 +2,24 @@
 
 # Unreleased
 
+- You can now choose which registered phone sends recharges. Account → Devices lists "Recharges are sent by" with Automatic (the phone with the Amtel SIM) or a specific other phone. A chosen phone sends even when the receiving phone has an Amtel SIM; if it is offline or cannot send, the receiving phone sends instead. The choice is stored on each phone, not synced. Added a queue test for the preferred-phone handoff; full unit suite and `assembleDebug` pass.
+
+- A manual bundle send started from a synced transaction now keeps its real customer link. `ExecuteRechargeUseCase` accepts an explicit nullable `customerId` (defaulting to the customer entity's id), and the Transactions screen passes the transaction's own `customerId` instead of the placeholder entity's `0`. This keeps the recharge visible in that customer's summary and visible to the recent-manual-recharge duplicate guard. Added a use-case test; full unit suite and `assembleDebug` pass.
+
+- Removed the unused `app.device_cursors` table (migration `0008_drop_device_cursors.sql`) and its two writes. The client already sends its cursor with every sync request and the server never read the stored value; `last_seen_at` is still updated. admin-web TypeScript check and the mobile sync/device contract tests pass; the migration was not applied to a database.
+
+- Reading a stored PIN can no longer crash the app. `SettingsDataStore.decryptPin` wraps keystore decryption in `runCatching` and returns null when the AndroidKeyStore entry is missing or invalid, matching the session store's guarded read. The Amtel PIN maps null to empty (interactive USSD is safe), but the app lock maps it to an unreadable marker, so a lost key keeps the lock engaged and only a genuinely empty stored PIN unlocks. The lock screen directs the operator to sign in via "Forgot PIN?" and then set a new PIN. Full unit suite and `assembleDebug` pass; the keystore failure path itself has no automated test (no keystore harness), but `AppLockTimeoutTest` covers the unreadable marker staying locked.
+
+- Removed the unused `app.accounts.status` column (migration `0007_drop_accounts_status.sql`) and the admin dashboard's Suspended card, which counted it. Account suspension is already tracked on `app.account_members.status`, which every access check reads, so the old column could claim an account was suspended while its phones kept working. The Active accounts card now counts accounts with an active member. admin-web TypeScript check passes; the migration was not applied to a database.
+
+- A repeated delivery of an SMS with no timestamp and no reference is now recognized as the same payment instead of being recharged twice. The random UUID suffix was removed from the payment key; the key already contains the provider, number, amount, balance and any parsed time, so identical messages collapse while payments with a different balance stay distinct. Updated the parser test; the full unit suite passes.
+
+- Device removal now sticks. Registering an installation no longer clears `revoked_at`; a removed device gets a 409 `device_revoked` instead, so a lost or stolen phone with a valid session cannot re-register itself. Administrators can re-authorize a device from the admin website when removal was a mistake. Updated the admin, sync and app messages that said signing in again was enough. admin-web TypeScript check and device-contract tests pass; `assembleDebug` passes. No database-backed route test was added.
+
+- Duplicate protection no longer drops a second real payment that lands in the same minute. The SMS fingerprint now includes the balance stated in the message, so two payments from the same number with the same amount in the same minute stay distinct, while a true duplicate (same balance) is still rejected. Added `SmsFingerprintTest`; full unit suite passes.
+
+- Customers page: the header Add action is now a filled primary button with a plus icon (shown only on the Customers tab, not Ignored), and a customer's Edit action in the details sheet is a labelled `Edit` button with a pencil instead of a bare icon. Long customer names truncate on one line so the actions keep their space. `assembleDebug` passes; device visual verification is pending.
+
 - The balance card now offers a small `Top up · *930#` action when the Amtel EVC balance is below $2, opening the interactive USSD menu through the existing SIM and sign-in gates. Notification bodies now begin with a colored `✓`, `?` or `!` marker matching the small icon. Unit suite, debug build, and instrumentation-test APK compile pass; no real USSD was sent and device verification is pending.
 
 - Wallet and version cleanup: wallet names and amounts in the Dashboard balance card are slightly larger, and the Settings footer now shows the lowercase product name with a clean `Version 1.3.8` instead of `Version 1.3.8 (76)`. Unit suite and debug build pass; device visual verification is pending.

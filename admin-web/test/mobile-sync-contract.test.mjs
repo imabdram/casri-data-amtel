@@ -62,8 +62,7 @@ class MemorySyncStore {
       },
       listEventsAfter: async (accountId, cursor, limit) =>
         this.events.filter((saved) => saved.accountId === accountId && saved.sequence > cursor).slice(0, limit),
-      touchDevice: async () => {},
-    });
+      touchDevice: async () => {},    });
   }
 }
 

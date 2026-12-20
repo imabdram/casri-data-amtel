@@ -39,4 +39,22 @@ class ExecuteRechargeUseCasePinPrivacyTest {
         assertEquals(stored.ussdCode, queued.ussdCode)
         assertFalse(queued.ussdCode.contains(SYNTHETIC_PIN))
     }
+
+    @Test
+    fun `explicit customer id is stored instead of the placeholder entity id`() = runTest {
+        val repository = FakeTransactionRepository()
+        val queue = FakeRechargeQueue()
+        val useCase = ExecuteRechargeUseCase(repository, queue, FakeRechargeSettings())
+        val customer = CustomerEntity(
+            id = 0L,
+            name = "Test Customer",
+            payingNumber = "0711111111",
+            rechargeNumber = "717277574",
+            plan = PlanType.BULAAL
+        )
+
+        val id = useCase(customer, 2.5, customerId = 42L)
+
+        assertEquals(42L, repository.inserted.single { it.id == id }.customerId)
+    }
 }

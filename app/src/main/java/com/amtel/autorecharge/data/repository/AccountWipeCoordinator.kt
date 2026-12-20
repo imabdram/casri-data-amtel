@@ -110,7 +110,7 @@ class AccountWipeCoordinator @Inject constructor(
     companion object {
         const val WIPE_REASON_DEVICE_REMOVED =
             "This phone was removed from its account, so local data on it was erased. " +
-                "Sign in to register it again and restore the account's records."
+                "An administrator must authorize it again before you can sign in and restore the account's records."
         private const val TAG = "AccountWipe"
         private const val ANDROID_KEY_STORE = "AndroidKeyStore"
         private const val FIRST_RETRY_DELAY_MS = 1_000L

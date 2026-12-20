@@ -5,6 +5,7 @@ import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
+import com.amtel.autorecharge.domain.usecase.RemoteRechargeForwarder
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.testing.FakeDispatch
@@ -100,6 +101,65 @@ class UssdQueueManagerPinChangeTest {
         manager.close()
     }
 
+    @Test
+    fun `preferred other phone forwards before local dispatch`() = runTest {
+        val dispatcher = GatedDispatcher()
+        val repository = FakeTransactionRepository().apply {
+            inserted += TransactionEntity(
+                id = 7L,
+                uniqueKey = "MANUAL-TEST-7",
+                provider = "MANUAL",
+                customerName = "Test Customer",
+                payingNumber = "0711111111",
+                rechargeNumber = "717277574",
+                amount = 2.5,
+                plan = PlanType.BULAAL,
+                ussdCode = "*918*717277574*2*5*PIN#",
+                status = TransactionStatus.QUEUED,
+                rawSms = ""
+            )
+        }
+        val settings = GatedRechargeSettings(initialPin = "1357").apply {
+            preferredRechargeDeviceId.value = "other-device"
+        }
+        val forwarder = RecordingForwarder()
+        val manager = UssdQueueManager(
+            transactionRepository = repository,
+            settings = settings,
+            notificationHelper = FakeSmsNotifier(),
+            dispatcher = dispatcher,
+            overlayController = FakeRechargeOverlayController(),
+            scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler)),
+            remoteForwarder = forwarder
+        )
+
+        manager.enqueue(
+            RechargeRequest(
+                transactionId = 7L,
+                customerName = "Test Customer",
+                payingNumber = "0711111111",
+                rechargeNumber = "717277574",
+                amount = 2.5,
+                plan = PlanType.BULAAL,
+                ussdCode = "*918*717277574*2*5*PIN#"
+            )
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, forwarder.forwarded)
+        assertTrue(dispatcher.calls.isEmpty())
+        manager.close()
+    }
+
+    private class RecordingForwarder : RemoteRechargeForwarder {
+        var forwarded = 0
+        override suspend fun prefersAnotherDevice(): Boolean = true
+        override suspend fun forward(transaction: TransactionEntity): Boolean {
+            forwarded++
+            return true
+        }
+    }
+
     private class GatedDispatcher : UssdDispatcher {
         val calls = mutableListOf<FakeDispatch>()
         val firstCall = CompletableDeferred<FakeDispatch>()
@@ -122,6 +182,7 @@ class UssdQueueManagerPinChangeTest {
         override val amtelSimNotOnDevice = MutableStateFlow(false)
         override val ussdDelayMs = MutableStateFlow(0)
         override val overlayEnabled = MutableStateFlow(false)
+        override val preferredRechargeDeviceId = MutableStateFlow("")
         override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
         private val pinState = MutableStateFlow(initialPin)

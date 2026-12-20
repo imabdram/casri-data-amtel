@@ -72,6 +72,7 @@ class SettingsDataStore @Inject constructor(
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
+        val PREFERRED_RECHARGE_DEVICE_ID = stringPreferencesKey("cdar_preferred_recharge_device_id")
         val PENDING_WIPE = booleanPreferencesKey("cdar_pending_wipe")
         val WIPE_REASON = stringPreferencesKey("cdar_wipe_reason")
     }
@@ -80,10 +81,10 @@ class SettingsDataStore @Inject constructor(
         .map { it[Keys.MASTER_SWITCH] ?: true }
 
     override val amtelPin: Flow<String> = dataStore.data
-        .map { decryptPin(it[Keys.AMTEL_PIN].orEmpty()) }
+        .map { decryptPin(it[Keys.AMTEL_PIN].orEmpty()).orEmpty() }
 
     val appLockPin: Flow<String> = dataStore.data
-        .map { decryptPin(it[Keys.APP_LOCK_PIN].orEmpty()) }
+        .map { decryptPin(it[Keys.APP_LOCK_PIN].orEmpty()) ?: APP_LOCK_PIN_UNREADABLE }
 
     val appLockBiometrics: Flow<Boolean> = dataStore.data
         .map { it[Keys.APP_LOCK_BIOMETRICS] ?: false }
@@ -149,6 +150,17 @@ class SettingsDataStore @Inject constructor(
 
     override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
+
+    /** Id of the registered phone that should send recharges; blank means automatic. */
+    override val preferredRechargeDeviceId: Flow<String> = dataStore.data
+        .map { it[Keys.PREFERRED_RECHARGE_DEVICE_ID].orEmpty() }
+
+    suspend fun setPreferredRechargeDeviceId(deviceId: String) {
+        dataStore.edit {
+            if (deviceId.isBlank()) it.remove(Keys.PREFERRED_RECHARGE_DEVICE_ID)
+            else it[Keys.PREFERRED_RECHARGE_DEVICE_ID] = deviceId
+        }
+    }
 
     override suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
@@ -278,17 +290,21 @@ class SettingsDataStore @Inject constructor(
         return ENCRYPTED_PIN_PREFIX + Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
-    private fun decryptPin(value: String): String {
+    private fun decryptPin(value: String): String? {
         if (value.isEmpty()) return ""
         if (!value.startsWith(ENCRYPTED_PIN_PREFIX)) return value
 
-        val bytes = Base64.decode(value.removePrefix(ENCRYPTED_PIN_PREFIX), Base64.NO_WRAP)
-        val buffer = ByteBuffer.wrap(bytes)
-        val iv = ByteArray(GCM_IV_LENGTH).also(buffer::get)
-        val encrypted = ByteArray(buffer.remaining()).also(buffer::get)
-        val cipher = Cipher.getInstance(PIN_TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, pinKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
-        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        // A lost or invalid keystore key is reported as null, never as an empty PIN: the
+        // app lock must stay engaged and only a genuinely empty stored PIN may unlock.
+        return runCatching {
+            val bytes = Base64.decode(value.removePrefix(ENCRYPTED_PIN_PREFIX), Base64.NO_WRAP)
+            val buffer = ByteBuffer.wrap(bytes)
+            val iv = ByteArray(GCM_IV_LENGTH).also(buffer::get)
+            val encrypted = ByteArray(buffer.remaining()).also(buffer::get)
+            val cipher = Cipher.getInstance(PIN_TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, pinKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        }.getOrNull()
     }
 
     private fun pinKey(): SecretKey {
@@ -316,6 +332,8 @@ class SettingsDataStore @Inject constructor(
     companion object {
         private const val ANDROID_KEY_STORE = "AndroidKeyStore"
         internal const val PIN_KEY_ALIAS = "casri_amtel_pin_v1"
+        /** Keeps the lock engaged when a stored app-lock PIN cannot be decrypted. */
+        const val APP_LOCK_PIN_UNREADABLE = "app-lock-pin-unreadable"
         private const val PIN_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val ENCRYPTED_PIN_PREFIX = "encrypted:v1:"
         private const val GCM_IV_LENGTH = 12

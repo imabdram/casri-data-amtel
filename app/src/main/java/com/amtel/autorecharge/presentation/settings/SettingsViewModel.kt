@@ -71,7 +71,13 @@ class SettingsViewModel @Inject constructor(
             }
             .launchIn(viewModelScope)
         settings.appLockPin
-            .onEach { _state.value = _state.value.copy(appLockPin = it) }
+            .onEach {
+                val unreadable = it == SettingsDataStore.APP_LOCK_PIN_UNREADABLE
+                _state.value = _state.value.copy(
+                    appLockPin = if (unreadable) "" else it,
+                    appLockPinError = if (unreadable) "The saved app lock PIN could not be read. Set a new PIN." else null
+                )
+            }
             .launchIn(viewModelScope)
         settings.appLockBiometrics
             .onEach { _state.value = _state.value.copy(appLockBiometrics = it) }

@@ -153,7 +153,7 @@ export async function processCustomerSync(accountId, request, store) {
     const cursor = events.length
       ? Math.max(...events.map((event) => Number(event.sequence)))
       : request.cursor;
-    await tx.touchDevice(device.id, accountId, cursor);
+    await tx.touchDevice(device.id, accountId);
     return { events, cursor };
   });
 }

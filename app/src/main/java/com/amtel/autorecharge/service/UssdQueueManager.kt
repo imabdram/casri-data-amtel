@@ -129,6 +129,8 @@ class UssdQueueManager internal constructor(
             markFailed(request, "Automatic recharge is off. Review this payment before retrying.")
             return
         }
+        // A preferred other phone sends even when this one has a usable Amtel SIM.
+        if (!request.requireOverlay && remoteForwarder.prefersAnotherDevice() && tryForward(request)) return
         val subscriptionId = settings.amtelSubscriptionId.first()
         val simNotOnDevice = settings.amtelSimNotOnDevice.first()
         if (!AmtelSimReadiness.isReady(subscriptionId, simNotOnDevice)) {
@@ -249,5 +251,6 @@ class UssdQueueManager internal constructor(
 }
 
 private object NoopRemoteRechargeForwarder : RemoteRechargeForwarder {
+    override suspend fun prefersAnotherDevice(): Boolean = false
     override suspend fun forward(transaction: TransactionEntity): Boolean = false
 }

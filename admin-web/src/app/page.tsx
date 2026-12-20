@@ -12,7 +12,7 @@ type Operator = {
   activeDevices: number;
 };
 
-type Summary = { accounts: { total: number; active: number; suspended: number }; activeDevices: number };
+type Summary = { accounts: { total: number; active: number }; activeDevices: number };
 type RegisteredDevice = {
   id: string;
   displayName: string;
@@ -221,7 +221,7 @@ export default function Home() {
   }
 
   async function revokeDevice(operatorId: string, device: RegisteredDevice) {
-    if (!window.confirm(`Remove ${device.displayName} from this operator? The phone will need to sign in again to sync.`)) return;
+    if (!window.confirm(`Remove ${device.displayName} from this operator? The phone stops syncing and cannot register itself again.`)) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -230,10 +230,29 @@ export default function Home() {
         method: "DELETE",
         body: JSON.stringify({ deviceId: device.id }),
       });
-      setNotice(`${device.displayName} was revoked. The operator can register it again by signing in.`);
+      setNotice(`${device.displayName} was revoked. Authorize it again if the operator should keep using it.`);
       await Promise.all([loadDevices(operatorId), loadDashboard()]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not remove this device.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function authorizeDevice(operatorId: string, device: RegisteredDevice) {
+    if (!window.confirm(`Authorize ${device.displayName} again? Its phone can register and sync after signing in.`)) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/admin/operators/${encodeURIComponent(operatorId)}/devices`, {
+        method: "PATCH",
+        body: JSON.stringify({ deviceId: device.id }),
+      });
+      setNotice(`${device.displayName} was authorized again. It can sync after the operator signs in on it.`);
+      await Promise.all([loadDevices(operatorId), loadDashboard()]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not authorize this device.");
     } finally {
       setBusy(false);
     }
@@ -314,7 +333,6 @@ export default function Home() {
           <section className="stats-grid">
             <article className="stat-card"><div className="stat-top"><span>Total operators</span><span className="stat-icon purple">♙</span></div><strong>{summary?.accounts.total ?? 0}</strong><small>Across all operator accounts</small></article>
             <article className="stat-card"><div className="stat-top"><span>Active accounts</span><span className="stat-icon green">✓</span></div><strong>{summary?.accounts.active ?? 0}</strong><small>Ready to sign in and sync</small></article>
-            <article className="stat-card"><div className="stat-top"><span>Suspended</span><span className="stat-icon amber">Ⅱ</span></div><strong>{summary?.accounts.suspended ?? 0}</strong><small>Temporarily restricted</small></article>
             <article className="stat-card"><div className="stat-top"><span>Connected devices</span><span className="stat-icon blue">▣</span></div><strong>{summary?.activeDevices ?? 0}</strong><small>Across all operator accounts</small></article>
           </section>
 
@@ -346,7 +364,7 @@ export default function Home() {
                                   EVC {device.evcSmsReady ? "ready" : "not ready"}
                                 </td>
                                 <td>{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "Never"}</td>
-                                <td>{device.revokedAt ? null : <button className="button secondary-button" disabled={busy} onClick={() => void revokeDevice(operator.id, device)}>Remove device</button>}</td>
+                                <td>{device.revokedAt ? <button className="button secondary-button" disabled={busy} onClick={() => void authorizeDevice(operator.id, device)}>Authorize again</button> : <button className="button secondary-button" disabled={busy} onClick={() => void revokeDevice(operator.id, device)}>Remove device</button>}</td>
                               </tr>
                             ))}
                           </tbody></table></div>

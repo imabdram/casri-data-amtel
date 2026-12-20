@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
@@ -74,7 +75,6 @@ import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSearchField
 import com.amtel.autorecharge.presentation.components.CasriSegment
 import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
-import com.amtel.autorecharge.presentation.components.CasriTextAction
 import com.amtel.autorecharge.presentation.components.CustomerCard
 import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.components.RechargeConfirmationDialog
@@ -132,13 +132,19 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     "Payment numbers and Amtel lines"
                 },
                 trailing = {
-                    CasriTextAction(
-                        text = "Add",
-                        onClick = {
-                            editingCustomer = null
-                            showForm = true
-                        }
-                    )
+                    // Only on the Customers tab: adding a customer is meaningless while
+                    // the Ignored-numbers tab is showing.
+                    if (state.selectedTab == 0) {
+                        CasriPrimaryButton(
+                            text = "Add",
+                            onClick = {
+                                editingCustomer = null
+                                showForm = true
+                            },
+                            icon = Icons.Default.Add,
+                            compact = true
+                        )
+                    }
                 }
             )
 
@@ -510,19 +516,29 @@ private fun CustomerDetailsSheet(
                 CasriAvatar(name = customer.name, size = 52.dp)
                 Spacer(Modifier.width(CasriSpacing.Compact))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(customer.name, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        customer.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         customer.plan.displayName(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = onEdit) {
+                // A labelled action instead of a bare pencil icon, so editing is easy to find.
+                TextButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit customer",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit")
                 }
                 IconButton(
                     onClick = {

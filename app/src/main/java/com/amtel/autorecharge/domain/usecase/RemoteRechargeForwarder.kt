@@ -9,5 +9,8 @@ import com.amtel.autorecharge.data.local.entity.TransactionEntity
  * other Amtel-ready device exists, so the local recharge path keeps working offline.
  */
 interface RemoteRechargeForwarder {
+    /** True when this phone is configured to hand recharges to a different registered phone. */
+    suspend fun prefersAnotherDevice(): Boolean
+
     suspend fun forward(transaction: TransactionEntity): Boolean
 }

@@ -52,7 +52,7 @@ The Android Account screen uses three authenticated mobile routes:
 
 - `POST /api/mobile/devices` registers or refreshes this installation. All active devices for the account are returned by the device-list endpoint; devices can be revoked from another registered phone or the admin website.
 - `GET /api/mobile/devices` lists all of the account's active devices (ID, display name, app version, role flags, last-seen and created times). There is no device-count limit. It never returns installation IDs, SIM subscription IDs, phone numbers, or auth secrets.
-- `DELETE /api/mobile/devices` removes another device from the account. The request must include the current device ID and the target device ID; the server verifies both belong to the authenticated account, refuses self-removal, and leaves the target's local app data and SIM configuration untouched. Removal is idempotent. A removed phone must sign in again before it can re-register.
+- `DELETE /api/mobile/devices` removes another device from the account. The request must include the current device ID and the target device ID; the server verifies both belong to the authenticated account, refuses self-removal, and leaves the target's local app data and SIM configuration untouched. Removal is idempotent. A removed phone cannot register itself again from the app; an administrator must re-authorize it (`PATCH /api/admin/operators/{operatorId}/devices`) before signing in works there again.
 
 Removal is authenticated by the operator's bearer session and confirmed in the app. There is no mobile password step-up endpoint, so the server cannot require a second password entry for this action.
 

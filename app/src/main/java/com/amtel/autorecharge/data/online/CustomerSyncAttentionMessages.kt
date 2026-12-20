@@ -22,7 +22,7 @@ internal object CustomerSyncAttentionMessages {
     const val DEVICE_REVOKED =
         "This device was revoked or is no longer registered. Register this phone from Account, or sign in again."
     const val DEVICE_REMOVED =
-        "This phone was removed from the account. Automatic recharge stopped, and local data is erased once in-flight recharges settle. Sign in again to restore the account's records."
+        "This phone was removed from the account. Automatic recharge stopped, and local data is erased once in-flight recharges settle. An administrator must authorize this phone again before it can sync."
     const val AUTHENTICATION_REQUIRED =
         "Your sign-in expired. Sign in again from Account. Saved changes stay on this phone."
     const val ACCOUNT_ACCESS =

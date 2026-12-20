@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
             `;
             if (!device) return null;
             // A removed device must not recover itself. A missing row may be
-            // re-registered; a revoked one requires signing in again.
+            // re-registered; a revoked one needs an administrator to authorize it again.
             if (device.revokedAt) throw new MobileSyncDeviceRevokedError();
             return { id: device.id };
           },
@@ -89,17 +89,10 @@ export async function POST(request: NextRequest) {
             where account_id = ${accountId} and sequence > ${cursor}
             order by sequence asc limit ${limit}
           `,
-          touchDevice: async (deviceId, accountId, cursor) => {
+          touchDevice: async (deviceId, accountId) => {
             await tx`
               update app.devices set last_seen_at = now(), updated_at = now()
               where id = ${deviceId} and account_id = ${accountId}
-            `;
-            await tx`
-              insert into app.device_cursors (device_id, account_id, last_sequence, updated_at)
-              values (${deviceId}, ${accountId}, ${cursor}, now())
-              on conflict (device_id) do update
-              set last_sequence = greatest(app.device_cursors.last_sequence, excluded.last_sequence),
-                  updated_at = now()
             `;
           },
         };
@@ -113,7 +106,7 @@ export async function POST(request: NextRequest) {
     } catch (failure) {
       if (failure instanceof MobileSyncDeviceRevokedError) {
         return NextResponse.json(
-          { code: "device_revoked", error: "This phone was removed from the account. Sign in again to register it." },
+          { code: "device_revoked", error: "This phone was removed from the account. An administrator must authorize it again." },
           { status: 409, headers: noStore }
         );
       }

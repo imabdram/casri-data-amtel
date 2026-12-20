@@ -320,7 +320,7 @@ class TransactionsViewModel @Inject constructor(
                     rechargeNumber = tx.rechargeNumber,
                     plan = plan
                 )
-            executeRecharge(customer.copy(plan = plan), amount)
+            executeRecharge(customer.copy(plan = plan), amount, customerId = tx.customerId)
         }
     }
 

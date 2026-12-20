@@ -67,14 +67,17 @@ export async function POST(request: NextRequest) {
         sahal_sms_ready = excluded.sahal_sms_ready,
         mycash_sms_ready = excluded.mycash_sms_ready,
         evc_sms_ready = excluded.evc_sms_ready,
-        last_seen_at = now(), updated_at = now(), revoked_at = null
+        last_seen_at = now(), updated_at = now()
+      where app.devices.revoked_at is null
       returning id
     `;
-    await sql`
-      insert into app.device_cursors (device_id, account_id, last_sequence)
-      values (${device.id}, ${operator.accountId}, 0)
-      on conflict (device_id) do nothing
-    `;
+    if (!device) {
+      // A removed device must not clear its own revocation by registering again.
+      return NextResponse.json(
+        { code: "device_revoked", error: "This phone was removed from the account. An administrator must authorize it again." },
+        { status: 409, headers: noStore }
+      );
+    }
     return NextResponse.json({ deviceId: device.id }, { headers: noStore });
   } catch {
     return NextResponse.json({ code: "device_registration_unavailable", error: "Device registration is temporarily unavailable." }, { status: 503, headers: noStore });

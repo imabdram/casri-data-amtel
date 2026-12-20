@@ -351,6 +351,8 @@ private fun AppLockScreen(
     var credentialError by remember { mutableStateOf<String?>(null) }
     var verifying by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // A stored PIN that cannot be decrypted is never treated as "no PIN": the lock stays.
+    val pinUnreadable = expectedPin == SettingsDataStore.APP_LOCK_PIN_UNREADABLE
     LaunchedEffect(biometricsEnabled) {
         if (biometricsEnabled) onBiometric()
     }
@@ -378,7 +380,8 @@ private fun AppLockScreen(
                 Text("Sign in to unlock", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Enter your account credentials to continue. Your app PIN stays unchanged.",
+                    if (pinUnreadable) "Sign in to unlock, then set a new app PIN in Settings."
+                    else "Enter your account credentials to continue. Your app PIN stays unchanged.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -439,30 +442,33 @@ private fun AppLockScreen(
                 Text("App locked", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Enter your app PIN to continue.",
+                    if (pinUnreadable) "The saved app PIN could not be read. Use \"Forgot PIN?\" to sign in and unlock, then set a new PIN."
+                    else "Enter your app PIN to continue.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(24.dp))
-                OutlinedTextField(
-                    value = enteredPin,
-                    onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
-                    label = { Text("App PIN") },
-                    singleLine = true,
-                    isError = error,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        if (enteredPin.isBlank()) return@Button
-                        if (enteredPin == expectedPin) onUnlocked() else error = true
-                    },
-                    enabled = enteredPin.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Unlock") }
+                if (!pinUnreadable) {
+                    OutlinedTextField(
+                        value = enteredPin,
+                        onValueChange = { enteredPin = it.filter(Char::isDigit); error = false },
+                        label = { Text("App PIN") },
+                        singleLine = true,
+                        isError = error,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (enteredPin.isBlank()) return@Button
+                            if (enteredPin == expectedPin) onUnlocked() else error = true
+                        },
+                        enabled = enteredPin.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Unlock") }
+                }
                 if (biometricsEnabled) {
                     TextButton(onClick = onBiometric) {
                         Icon(Icons.Outlined.Fingerprint, contentDescription = null)

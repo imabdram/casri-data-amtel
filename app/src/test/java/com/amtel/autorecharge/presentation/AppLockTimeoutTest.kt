@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.presentation
 
+import com.amtel.autorecharge.data.local.SettingsDataStore
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +47,13 @@ class AppLockTimeoutTest {
     fun `initial state follows the stored pin`() {
         org.junit.Assert.assertEquals(true, AppLockTimeout.initialUnlocked(""))
         org.junit.Assert.assertEquals(false, AppLockTimeout.initialUnlocked("1234"))
+    }
+
+    @Test
+    fun `an unreadable stored pin keeps the app locked`() {
+        val unreadable = SettingsDataStore.APP_LOCK_PIN_UNREADABLE
+        org.junit.Assert.assertEquals(false, AppLockTimeout.initialUnlocked(unreadable))
+        assertTrue(AppLockTimeout.shouldShowLock(unreadable, unlocked = false))
     }
 
     @Test
