@@ -2,6 +2,12 @@
 
 # Unreleased
 
+- Unknown payments: "Match to existing customer" now appears only when a customer with the same name exists (case- and whitespace-insensitive). Cards with no name match skip the action and are shorter. Added `matchableCustomerIds` with a unit test; unit suite (322 tests), `assembleDebug` and `assembleDebugAndroidTest` pass.
+
+- Compact search and filter strip on Customers, Unknown payments and Transactions: the shared search field is 48dp (was 56dp), filter chips are 32dp (was 36dp), and the segmented control is 44dp tall (was ~52dp), giving roughly 40dp more list space. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; no device visual check.
+
+- Dashboard wallet balances now disappear after a day without a new SMS instead of staying as an old "stale" number. MyCash keeps its slot and reads "Not received yet" when its last balance is too old. Removed the now-unused stale flag and label. Updated the wallet summary tests; unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass.
+
 - Customer add/edit form, unslop pass: the plan picker is now a 2x2 grid of compact cards (USSD code as a monospace keycap plus zone) instead of four full-width rows with a duplicate "Selected plan" preview; unselected cards get a visible outline instead of a 40%-alpha one; the "ZONE 2" uppercase red labels are sentence-case neutral text; the dialog sits on `surface`; helper copy is shorter; the form uses 12dp inside groups and 20dp before sections; action buttons use the app's 10dp control radius; and the duplicated local money/plan formatters were replaced with the shared ones. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; no device visual check.
 
 - Customers: tapping the Customers tab while already on it now scrolls the customer list back to the top, matching the Transactions tab. Uses the existing tab-reselect signal (`TAB_RESELECT_KEY`); unit suite (321 tests) and `assembleDebug` pass.

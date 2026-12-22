@@ -534,13 +534,6 @@ internal fun WalletBalanceRows(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (row.stale) {
-                            Text(
-                                text = stringResource(R.string.dashboard_wallet_stale),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor.copy(alpha = 0.72f)
-                            )
-                        }
                     }
                 }
             }

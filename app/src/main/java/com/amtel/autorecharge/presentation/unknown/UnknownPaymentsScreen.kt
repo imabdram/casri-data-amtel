@@ -104,6 +104,9 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
     val reasons = remember(state.payments, state.customers) {
         state.payments.associate { it.id to unknownPaymentReason(it, state.customers) }
     }
+    val matchableIds = remember(state.payments, state.customers) {
+        matchableCustomerIds(state.payments, state.customers)
+    }
 
     fun dismissWithUndo(payments: List<UnknownPaymentEntity>, message: String) {
         if (payments.isEmpty()) return
@@ -179,6 +182,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                     groupByPayer = groupByPayer,
                     onGroupByPayerChange = { groupByPayer = it },
                     reasons = reasons,
+                    matchableIds = matchableIds,
                     onToggleSelection = { payment ->
                         selectedIds = if (payment.id in selectedIds) {
                             selectedIds - payment.id
@@ -348,6 +352,24 @@ internal fun unknownPaymentReason(
     }
 }
 
+/**
+ * Payments whose sender name matches an existing customer, so "Match to existing customer" is
+ * offered only when there is someone to match.
+ */
+internal fun matchableCustomerIds(
+    payments: List<UnknownPaymentEntity>,
+    customers: List<CustomerEntity>
+): Set<Long> {
+    val names = customers.map { normalizePersonName(it.name) }.toSet()
+    return payments
+        .filter { normalizePersonName(it.senderName) in names }
+        .map { it.id }
+        .toSet()
+}
+
+private fun normalizePersonName(name: String): String =
+    name.trim().lowercase().replace(Regex("\\s+"), " ")
+
 @Composable
 internal fun UnknownPaymentsList(
     payments: List<UnknownPaymentEntity>,
@@ -367,7 +389,8 @@ internal fun UnknownPaymentsList(
     onToggleSelection: (UnknownPaymentEntity) -> Unit = {},
     groupByPayer: Boolean = false,
     onGroupByPayerChange: (Boolean) -> Unit = {},
-    reasons: Map<Long, String> = emptyMap()
+    reasons: Map<Long, String> = emptyMap(),
+    matchableIds: Set<Long> = emptySet()
 ) {
     val startOfToday = startOfDay(now)
     val todayPayments = payments.filter { it.timestamp >= startOfToday }
@@ -505,6 +528,7 @@ internal fun UnknownPaymentsList(
                             payment = row.payment,
                             now = now,
                             reason = reasons[row.payment.id],
+                            canMatchCustomer = row.payment.id in matchableIds,
                             selectionMode = selectionMode,
                             selected = row.payment.id in selectedIds,
                             onToggleSelection = { onToggleSelection(row.payment) },
@@ -573,7 +597,7 @@ private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) 
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.height(32.dp),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surface,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -713,6 +737,7 @@ private fun UnknownPaymentCard(
     payment: UnknownPaymentEntity,
     now: Long,
     reason: String?,
+    canMatchCustomer: Boolean,
     selectionMode: Boolean,
     selected: Boolean,
     onToggleSelection: () -> Unit,
@@ -794,11 +819,13 @@ private fun UnknownPaymentCard(
                     .fillMaxWidth()
                     .padding(top = CasriSpacing.Tight)
             )
-            TextButton(
-                onClick = onMatchCustomer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Match to existing customer")
+            if (canMatchCustomer) {
+                TextButton(
+                    onClick = onMatchCustomer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Match to existing customer")
+                }
             }
             Row(
                 modifier = Modifier

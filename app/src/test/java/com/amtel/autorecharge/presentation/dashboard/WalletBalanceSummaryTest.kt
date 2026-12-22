@@ -4,7 +4,6 @@ import com.amtel.autorecharge.domain.model.WalletBalance
 import com.amtel.autorecharge.domain.model.WalletBalancePolicy
 import com.amtel.autorecharge.domain.model.WalletType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,25 +37,25 @@ class WalletBalanceSummaryTest {
     }
 
     @Test
-    fun `fresh balance is not stale`() {
+    fun `fresh balance is shown`() {
         val row = WalletBalanceSummary.rows(
             listOf(balance(WalletType.MYCASH, 3.0, now - 60_000)),
             now
         ).first { it.wallet == WalletType.MYCASH }
 
-        assertFalse(row.stale)
+        assertEquals(3.0, row.balance?.balance)
     }
 
     @Test
-    fun `old balance is flagged stale but still shown`() {
+    fun `balance older than a day is hidden`() {
         val old = now - WalletBalancePolicy.STALE_AFTER_MS - 1
-        val row = WalletBalanceSummary.rows(
+        val rows = WalletBalanceSummary.rows(
             listOf(balance(WalletType.EVCPLUS, 12.0, old)),
             now
-        ).first { it.wallet == WalletType.EVCPLUS }
+        )
 
-        assertTrue(row.stale)
-        assertEquals(12.0, row.balance?.balance)
+        assertEquals(listOf(WalletType.MYCASH), rows.map { it.wallet })
+        assertEquals(null, rows.single().balance)
     }
 
     @Test

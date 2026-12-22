@@ -2,6 +2,12 @@
 
 ## Completed
 
+- [x] Unknown payments: the "Match to existing customer" action is shown only when `matchableCustomerIds` finds an existing customer whose normalized name equals the SMS sender name; otherwise the card is shorter. Added a unit test for the name matching (case/whitespace tolerant, no match when absent). Unit suite (322 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; device verification is pending.
+
+- [x] Unslop pass on the search/filter strip: `CasriSearchField` is 48dp by default (Customers' 56dp override removed), filter chips are 32dp, and `CasriSegmentedControl` items are 36dp (44dp total) with tighter pill padding. Applies to Customers, Unknown payments and Transactions. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; device visual verification is pending.
+
+- [x] Dashboard wallet balances are hidden once older than 24 hours: `WalletBalanceSummary` drops stale entries (keeping the MyCash slot, which then shows "Not received yet"), and the `stale` row flag plus its "Stale" label were removed. Updated the summary tests. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; device verification is pending.
+
 - [x] Unslop pass on the customer add/edit form: 2x2 compact plan cards with mono USSD keycaps and zone (the duplicate selected-plan preview is gone), full-strength card outlines, neutral sentence-case zone labels, `surface` dialog, shorter helpers, 12/20 spacing rhythm, 10dp action buttons, and shared money/plan formatters instead of local copies. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; device visual verification is pending (I could not render the Compose screen).
 
 - [x] Customers tab reselect scrolls the customer list to the top (mirrors Transactions): `CustomersScreen` takes `reselectSignal`, owns the `LazyListState`, and `AppNavHost` passes the saved-state signal. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; device verification is pending.

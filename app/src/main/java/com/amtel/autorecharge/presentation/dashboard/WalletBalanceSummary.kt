@@ -6,14 +6,14 @@ import com.amtel.autorecharge.domain.model.WalletType
 
 data class WalletBalanceRow(
     val wallet: WalletType,
-    val balance: WalletBalance?,
-    val stale: Boolean
+    val balance: WalletBalance?
 )
 
 /**
  * Builds rows only for wallets that have been observed, while always keeping MyCash visible
  * because it is the wallet used for Amtel card top-ups. Missing optional wallets are omitted
- * instead of filling the Dashboard with unavailable rows.
+ * instead of filling the Dashboard with unavailable rows, and a balance that has not been
+ * refreshed for a day is hidden rather than shown as an old number.
  */
 object WalletBalanceSummary {
     fun rows(balances: List<WalletBalance>, now: Long): List<WalletBalanceRow> {
@@ -23,14 +23,12 @@ object WalletBalanceSummary {
             .filter { it.wallet != WalletType.ZAAD }
             .groupBy { it.wallet }
             .mapValues { (_, entries) -> entries.maxByOrNull { it.updatedAt } }
-        val visibleWallets = latest.keys + WalletType.MYCASH
+        val fresh = latest.filterValues { entry ->
+            entry != null && !WalletBalancePolicy.isStale(entry.updatedAt, now)
+        }
+        val visibleWallets = fresh.keys + WalletType.MYCASH
         return WalletType.entries.filter { it in visibleWallets }.map { wallet ->
-            val entry = latest[wallet]
-            WalletBalanceRow(
-                wallet = wallet,
-                balance = entry,
-                stale = entry != null && WalletBalancePolicy.isStale(entry.updatedAt, now)
-            )
+            WalletBalanceRow(wallet = wallet, balance = fresh[wallet])
         }
     }
 }

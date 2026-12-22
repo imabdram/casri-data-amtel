@@ -129,4 +129,15 @@ class UnknownPaymentsFilterTest {
             unknownPaymentReason(payments[0], listOf(customer(1, "Recharge Number", "717000999", rechargeNumber = "717000111")))
         )
     }
+
+    @Test
+    fun `match is offered only for a customer with the same name`() {
+        val customers = listOf(
+            customer(1, "  ali   HASSAN ", "717000999"),
+            customer(2, "Fadumo Mire", "717000888")
+        )
+
+        assertEquals(setOf(1L), matchableCustomerIds(listOf(payments[0]), customers))
+        assertEquals(emptySet<Long>(), matchableCustomerIds(listOf(payments[2]), customers))
+    }
 }

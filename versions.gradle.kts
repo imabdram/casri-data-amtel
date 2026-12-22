@@ -1,2 +1,2 @@
-extra["versionCode"] = 79
-extra["versionName"] = "1.3.11"
+extra["versionCode"] = 80
+extra["versionName"] = "1.3.12"

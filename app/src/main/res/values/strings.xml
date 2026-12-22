@@ -55,7 +55,6 @@
     <string name="dashboard_no_confirmed_desc">Confirmed recharges will appear here as soon as Amtel sends a confirmation SMS.</string>
     <string name="dashboard_wallet_loading">Loading balances…</string>
     <string name="dashboard_wallet_not_received">Not received yet</string>
-    <string name="dashboard_wallet_stale">Stale</string>
 
     <!-- Transactions -->
     <string name="transactions_title">Transactions</string>

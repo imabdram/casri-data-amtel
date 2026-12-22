@@ -189,7 +189,6 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                         value = state.searchQuery,
                         onValueChange = viewModel::setSearchQuery,
                         placeholder = "Search name or number",
-                        modifier = Modifier.height(56.dp),
                         trailingAction = {
                             Box {
                                 IconButton(onClick = { sortMenuOpen = true }) {
@@ -409,7 +408,7 @@ private fun PlanFilterChip(label: String, selected: Boolean, onClick: () -> Unit
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.height(32.dp),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surface,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,

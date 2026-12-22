@@ -56,7 +56,7 @@ fun <T> CasriSegmentedControl(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 36.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .then(
                             if (isSelected) {
@@ -128,7 +128,7 @@ fun <T> CasriFilterPills(
                 onClick = { onSelect(option.value) }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
