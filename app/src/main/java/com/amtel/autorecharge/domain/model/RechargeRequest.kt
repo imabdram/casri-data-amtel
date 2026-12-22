@@ -7,7 +7,5 @@ data class RechargeRequest(
     val rechargeNumber: String,
     val amount: Double,
     val plan: PlanType,
-    val ussdCode: String,
-    /** Remote requests keep the cancel overlay even when the overlay setting is off. */
-    val requireOverlay: Boolean = false
+    val ussdCode: String
 )

@@ -19,7 +19,6 @@ data class WalletBalanceUpdate(
  */
 object WalletBalanceClassifier {
 
-    private val zaadPattern = Regex("""\bZAAD\b""", RegexOption.IGNORE_CASE)
     private val usdPattern = Regex("""\bUSD\b""", RegexOption.IGNORE_CASE)
     private val slshPattern = Regex("""\bSLSH\b|\bSomaliland\s+Shilling\b""", RegexOption.IGNORE_CASE)
     private val balanceMarkerPattern = Regex(
@@ -44,7 +43,9 @@ object WalletBalanceClassifier {
     }
 
     fun walletFor(provider: String, rawSms: String): WalletType? = when (provider.uppercase()) {
-        "SAHAL" -> if (zaadPattern.containsMatchIn(rawSms)) WalletType.ZAAD else WalletType.SAHAL
+        // The sender identifies the wallet. A Sahal message can mention "Telesom ZAAD"
+        // (the payer's network) while the balance it reports is the Sahal wallet.
+        "SAHAL" -> WalletType.SAHAL
         "EVC" -> WalletType.EVCPLUS
         "MYCASH" -> WalletType.MYCASH
         else -> null

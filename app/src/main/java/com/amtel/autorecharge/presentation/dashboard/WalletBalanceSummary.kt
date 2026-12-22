@@ -17,7 +17,10 @@ data class WalletBalanceRow(
  */
 object WalletBalanceSummary {
     fun rows(balances: List<WalletBalance>, now: Long): List<WalletBalanceRow> {
+        // Zaad is not an observable wallet: no sender maps to it. Old builds wrote phantom
+        // ZAAD rows from any Sahal message that mentioned "Telesom ZAAD"; hide those.
         val latest = balances
+            .filter { it.wallet != WalletType.ZAAD }
             .groupBy { it.wallet }
             .mapValues { (_, entries) -> entries.maxByOrNull { it.updatedAt } }
         val visibleWallets = latest.keys + WalletType.MYCASH

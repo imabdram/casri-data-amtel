@@ -72,6 +72,19 @@ class UnknownPaymentRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun restore(id: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val current = unknownPaymentDao.getById(id) ?: return@withTransaction
+            val saved = current.copy(
+                isDismissed = false,
+                updatedAt = System.currentTimeMillis(),
+                syncVersion = current.syncVersion + 1
+            )
+            unknownPaymentDao.update(saved)
+            enqueue(saved)
+        }
+    }
+
     override suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val current = unknownPaymentDao.getById(id) ?: return@withTransaction

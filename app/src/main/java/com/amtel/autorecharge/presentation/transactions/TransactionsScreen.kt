@@ -89,6 +89,7 @@ import com.amtel.autorecharge.presentation.format.bundleExpiryDurationMs
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatRemainingBundleTime
 import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.paymentProviderLabel
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
 import kotlinx.coroutines.delay
@@ -309,7 +310,6 @@ fun TransactionsScreen(viewModel: TransactionsViewModel, reselectSignal: Long = 
             }?.label ?: BundleDefaults.all.firstOrNull {
                 it.plan == transaction.plan && it.amount == transaction.amount
             }?.label,
-            showRemoteRecharge = !state.amtelSimReady,
             onDismiss = viewModel::clearSelection,
             onRetry = {
                 confirmAction = ConfirmRecharge(
@@ -338,7 +338,6 @@ fun TransactionsScreen(viewModel: TransactionsViewModel, reselectSignal: Long = 
                 manualSendFor = item
                 viewModel.clearSelection()
             },
-            onRemoteRecharge = { viewModel.startRemoteRecharge(transaction) },
             onDismissTransaction = {
                 viewModel.dismiss(transaction.id)
             }
@@ -390,67 +389,6 @@ fun TransactionsScreen(viewModel: TransactionsViewModel, reselectSignal: Long = 
         )
     }
 
-    state.remoteRechargeFor?.let { transaction ->
-        AlertDialog(
-            onDismissRequest = viewModel::closeRemoteRecharge,
-            title = { Text("Recharge on another phone") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-                    Text(
-                        "${transaction.customerName} · ${formatMoney(transaction.amount)} · ${transaction.rechargeNumber}",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        "The other phone must be online, registered, and have an Amtel SIM ready. It re-checks this transaction before sending, and you can still cancel from its 5-second overlay.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (state.remoteRechargeLoading) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    if (state.remoteRechargeRequestId == null) {
-                        state.remoteRechargeDevices.forEach { device ->
-                            TextButton(
-                                onClick = { viewModel.sendRemoteRecharge(device.id) },
-                                enabled = !state.remoteRechargeLoading,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(device.displayName)
-                                    Text(
-                                        if (device.amtelSendReady) "Amtel SIM ready" else "Amtel SIM not ready",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            "Status: ${state.remoteRechargeStatus ?: "PENDING"}",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        if (state.remoteRechargeStatus !in setOf("ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED")) {
-                            TextButton(
-                                onClick = viewModel::cancelRemoteRecharge,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Cancel request") }
-                        }
-                    }
-                    state.remoteRechargeMessage?.let { message ->
-                        Text(
-                            message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::closeRemoteRecharge) { Text("Close") }
-            }
-        )
-    }
 }
 
 private data class ConfirmRecharge(
@@ -478,12 +416,10 @@ private fun TransactionEntity.toListItem(): TransactionListItem = TransactionLis
 private fun TransactionDetailsSheet(
     transaction: TransactionEntity,
     bundleLabel: String?,
-    showRemoteRecharge: Boolean,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onApprove: () -> Unit,
     onSendBundle: () -> Unit,
-    onRemoteRecharge: () -> Unit,
     onDismissTransaction: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -581,7 +517,7 @@ private fun TransactionDetailsSheet(
                         transaction.ussdCode
                     )
                 )
-                DetailLine("Provider", transaction.provider.uppercase())
+                DetailLine("Provider", paymentProviderLabel(transaction.provider, transaction.rawSms).uppercase())
                 transaction.amtelConfirmationRef?.let { confirmationRef ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DetailLine("Confirmation reference", confirmationRef, Modifier.weight(1f))
@@ -597,25 +533,11 @@ private fun TransactionDetailsSheet(
             when (transaction.status) {
                 TransactionStatus.FAILED -> {
                     CasriPrimaryButton(text = "Retry recharge", onClick = onRetry, modifier = Modifier.fillMaxWidth())
-                    if (showRemoteRecharge) {
-                        CasriSecondaryButton(
-                            text = "Recharge on another phone",
-                            onClick = onRemoteRecharge,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 
                 TransactionStatus.MANUAL_REVIEW -> {
                     CasriPrimaryButton(text = "Approve & Send", onClick = onApprove, modifier = Modifier.fillMaxWidth())
-                    if (showRemoteRecharge) {
-                        CasriSecondaryButton(
-                            text = "Recharge on another phone",
-                            onClick = onRemoteRecharge,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 

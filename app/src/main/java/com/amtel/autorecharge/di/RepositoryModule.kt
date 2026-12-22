@@ -63,10 +63,4 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindWalletBalanceRepository(impl: WalletBalanceRepositoryImpl): WalletBalanceRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindRemoteRechargeForwarder(
-        impl: com.amtel.autorecharge.data.online.RemoteRechargeForwarderImpl
-    ): com.amtel.autorecharge.domain.usecase.RemoteRechargeForwarder
 }

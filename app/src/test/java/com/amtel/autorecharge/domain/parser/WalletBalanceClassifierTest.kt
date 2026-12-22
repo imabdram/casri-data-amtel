@@ -49,7 +49,7 @@ class WalletBalanceClassifierTest {
     }
 
     @Test
-    fun `parses a Zaad balance from the trusted Sahal Telesom ZAAD message`() {
+    fun `a Sahal message mentioning Telesom ZAAD stays a Sahal balance`() {
         val result = WalletBalanceClassifier.classify(
             payment(
                 "SAHAL",
@@ -57,7 +57,7 @@ class WalletBalanceClassifierTest {
                 balance = 5.05
             )
         )
-        assertEquals(WalletBalanceUpdate(WalletType.ZAAD, 5.05, "USD"), result)
+        assertEquals(WalletBalanceUpdate(WalletType.SAHAL, 5.05, "USD"), result)
     }
 
     @Test

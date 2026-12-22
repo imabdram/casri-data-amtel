@@ -57,6 +57,7 @@ class CustomersViewModelSyncRefreshTest {
                 FakeRechargeQueue(),
                 FakeRechargeSettings()
             ),
+            transactionRepository = FakeTransactionRepository(),
             customerSyncRepository = sync
         )
         return viewModel to sync

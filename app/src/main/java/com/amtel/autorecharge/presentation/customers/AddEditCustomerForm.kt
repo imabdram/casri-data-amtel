@@ -53,8 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -63,9 +65,11 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
+import com.amtel.autorecharge.presentation.format.displayName
+import com.amtel.autorecharge.presentation.format.formatMoney
+import com.amtel.autorecharge.presentation.format.ussdCode
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 /** Stable UI test tags for the customer form. */
 object CustomerFormTags {
@@ -168,7 +172,7 @@ fun AddEditCustomerForm(
                     .offset(y = (-24).dp)
                     .widthIn(max = 560.dp),
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.background
+                color = MaterialTheme.colorScheme.surface
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     when (state.step) {
@@ -213,8 +217,7 @@ private fun CustomerFormContent(
     onClearError: () -> Unit
 ) {
     FormHeader(
-        title = if (isEditing) "Edit customer" else "Add new customer",
-        subtitle = "",
+        title = if (isEditing) "Edit customer" else "Add customer",
         onClose = onDismiss
     )
     HorizontalDivider()
@@ -223,7 +226,7 @@ private fun CustomerFormContent(
         modifier = scrollAreaModifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Screen),
-        verticalArrangement = Arrangement.spacedBy(CasriSpacing.Screen)
+        verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
     ) {
         saveError?.let { FormErrorBanner(it) }
 
@@ -236,7 +239,7 @@ private fun CustomerFormContent(
             },
             modifier = Modifier.fillMaxWidth().testTag(CustomerFormTags.NAME),
             label = { Text("Customer name *") },
-            supportingText = { Text(state.nameError ?: "Shown in your customer list.") },
+            supportingText = { Text(state.nameError ?: "Shown in the customer list.") },
             isError = state.nameError != null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -257,7 +260,7 @@ private fun CustomerFormContent(
                         ?: if (paymentNumberDuplicate) {
                             "This number is already in use. Enter a different number."
                         } else {
-                            "The mobile-money number."
+                            "The number the customer pays from."
                         }
                 )
             },
@@ -304,7 +307,7 @@ private fun CustomerFormContent(
                     val helper = when {
                         state.duplicatePaymentNumbers -> "Payment numbers must be different."
                         state.secondPaymentError != null -> state.secondPaymentError.orEmpty()
-                        else -> "Optional second number this customer pays from."
+                        else -> "Optional second payment number."
                     }
                     Text(helper)
                 },
@@ -332,7 +335,7 @@ private fun CustomerFormContent(
                         ?: if (amtelNumberDuplicate) {
                             "This number is already in use. Enter a different number."
                         } else {
-                            "The Amtel number that receives the data bundle."
+                            "The Amtel number that gets the bundle."
                         }
                 )
             },
@@ -366,14 +369,11 @@ private val planGroups = listOf(
 
 @Composable
 private fun PlanSection(state: CustomerFormState) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
-        Text("Plan *", style = MaterialTheme.typography.titleMedium)
-
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+        Text("Plan", style = MaterialTheme.typography.titleMedium)
         planGroups.forEach { group ->
             PlanGroup(group = group, selected = state.plan, onSelect = state::selectPlan)
         }
-
-        SelectedPlanPreview(plan = state.plan)
     }
 }
 
@@ -383,29 +383,43 @@ private fun PlanGroup(
     selected: PlanType?,
     onSelect: (PlanType) -> Unit
 ) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
         Text(
-            text = group.label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+            text = group.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = CasriSpacing.Micro)
         )
-        Spacer(Modifier.height(6.dp))
-        group.plans.forEach { plan ->
-            PlanOption(plan = plan, selected = selected == plan, onClick = { onSelect(plan) })
-            Spacer(Modifier.height(CasriSpacing.Tight))
+        group.plans.chunked(2).forEach { rowPlans ->
+            Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                rowPlans.forEach { plan ->
+                    PlanOption(
+                        plan = plan,
+                        selected = selected == plan,
+                        onClick = { onSelect(plan) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // Keep a lone card at half width instead of stretching it.
+                if (rowPlans.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun PlanOption(plan: PlanType, selected: Boolean, onClick: () -> Unit) {
+private fun PlanOption(
+    plan: PlanType,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
+            .heightIn(min = 64.dp)
             .testTag(CustomerFormTags.plan(plan)),
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
@@ -413,31 +427,35 @@ private fun PlanOption(plan: PlanType, selected: Boolean, onClick: () -> Unit) {
         },
         border = BorderStroke(
             1.dp,
-            if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-            }
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CasriSpacing.Compact, vertical = CasriSpacing.Tight)
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(
+                horizontal = CasriSpacing.Compact,
+                vertical = CasriSpacing.Tight
+            ),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Micro)
         ) {
-            RadioButton(selected = selected, onClick = null)
-            Spacer(Modifier.width(CasriSpacing.Tight))
-            Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected, onClick = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(CasriSpacing.Micro))
                 Text(
-                    text = planName(plan),
+                    text = plan.displayName(),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+            Row(
+                modifier = Modifier.padding(start = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlanCodeKeycap(plan.ussdCode())
                 Text(
-                    text = "USSD ${planCode(plan)}",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = planZone(plan),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -445,44 +463,29 @@ private fun PlanOption(plan: PlanType, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Small mono tag for the USSD code: the form's one product-specific detail. */
 @Composable
-private fun SelectedPlanPreview(plan: PlanType?) {
+private fun PlanCodeKeycap(code: String) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(4.dp),
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
-        Column(modifier = Modifier.padding(CasriSpacing.Compact)) {
-            Text(
-                text = "Selected plan",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (plan == null) {
-                Text(
-                    text = "No plan selected — choose a plan to save.",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Text(
-                    text = planName(plan),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${planZone(plan)} · USSD ${planCode(plan)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(
+            text = code,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun RechargeSection(state: CustomerFormState, planBundles: List<BundleEntity>) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+    Column(
+        modifier = Modifier.padding(top = CasriSpacing.Tight),
+        verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -505,13 +508,13 @@ private fun RechargeSection(state: CustomerFormState, planBundles: List<BundleEn
         if (state.rechargeAfterSave) {
             if (planBundles.isEmpty()) {
                 Text(
-                    "No bundles are available for this plan. Choose another plan or turn off Recharge after saving.",
+                    "No bundles for this plan. Choose another plan or turn this off.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
             } else {
                 Text(
-                    "Bundle to recharge *",
+                    "Bundle *",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -570,6 +573,7 @@ private fun CustomerFormActionBar(
             Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
                 OutlinedButton(
                     onClick = onDismiss,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Text("Cancel")
@@ -584,6 +588,7 @@ private fun CustomerFormActionBar(
                         }
                     },
                     enabled = state.canSave,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -609,7 +614,6 @@ private fun CustomerConfirmationContent(
 
     FormHeader(
         title = "Confirm recharge",
-        subtitle = "Review these details. Nothing has been sent yet.",
         onClose = onClose
     )
     HorizontalDivider()
@@ -620,6 +624,11 @@ private fun CustomerConfirmationContent(
             .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Screen),
         verticalArrangement = Arrangement.spacedBy(CasriSpacing.Screen)
     ) {
+        Text(
+            "Review these details. Nothing has been sent yet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -631,7 +640,7 @@ private fun CustomerConfirmationContent(
             ) {
                 DetailRow("Customer", pending.name)
                 DetailRow("Amtel number", PhoneNormalizer.normalize(pending.rechargeNumber))
-                DetailRow("Plan", planLabel(pending.plan))
+                DetailRow("Plan", "${pending.plan.displayName()} (${pending.plan.ussdCode()})")
                 DetailRow("Amount", amount?.let(::formatMoney) ?: "Not selected")
             }
         }
@@ -649,9 +658,9 @@ private fun CustomerConfirmationContent(
                 )
                 Spacer(Modifier.width(CasriSpacing.Compact))
                 Text(
-                    text = "Saving this customer also sends a USSD recharge request for " +
+                    text = "Saving sends a USSD recharge for " +
                         "${amount?.let(::formatMoney) ?: "the selected bundle"}. " +
-                        "You can cancel during the countdown overlay.",
+                        "You can cancel during the countdown.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
@@ -690,7 +699,7 @@ private fun CustomerConfirmationContent(
 }
 
 @Composable
-private fun FormHeader(title: String, subtitle: String, onClose: () -> Unit) {
+private fun FormHeader(title: String, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -704,11 +713,6 @@ private fun FormHeader(title: String, subtitle: String, onClose: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Default.Close, contentDescription = "Close")
@@ -887,33 +891,8 @@ private fun requiredNumberError(
     validate: (String) -> String?
 ): String? = if (raw.isBlank()) "Enter $fieldName." else validate(raw)
 
-private fun planName(plan: PlanType): String = when (plan) {
-    PlanType.BULAAL -> "Bulaal"
-    PlanType.BULAAL_LITE -> "Bulaal Lite"
-    PlanType.TANAAD_ZONE_1 -> "Tanaad Zone 1"
-    PlanType.TANAAD_ZONE_2 -> "Tanaad Zone 2"
-}
-
-private fun planCode(plan: PlanType): String = when (plan) {
-    PlanType.BULAAL -> "*918#"
-    PlanType.BULAAL_LITE -> "*919#"
-    PlanType.TANAAD_ZONE_1 -> "*914#"
-    PlanType.TANAAD_ZONE_2 -> "*970#"
-}
-
-private fun planLabel(plan: PlanType): String = "${planName(plan)} (${planCode(plan)})"
-
 private fun planZone(plan: PlanType): String = when (plan) {
     PlanType.BULAAL, PlanType.TANAAD_ZONE_1 -> "Zone 1"
     PlanType.BULAAL_LITE, PlanType.TANAAD_ZONE_2 -> "Zone 2"
-}
-
-private fun formatMoney(amount: Double): String {
-    val body = if (amount % 1.0 == 0.0) {
-        amount.toLong().toString()
-    } else {
-        String.format(Locale.US, "%.2f", amount)
-    }
-    return "$" + body
 }
 

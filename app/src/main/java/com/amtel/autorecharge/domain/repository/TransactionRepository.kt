@@ -36,6 +36,7 @@ interface TransactionRepository {
     suspend fun getByFingerprint(fingerprint: String): TransactionEntity?
     suspend fun getByConfirmationRef(ref: String): TransactionEntity?
     suspend fun findRecentFailedByRechargeAndAmount(rechargeNumber: String, amount: Double, since: Long): TransactionEntity?
+    suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity>
     suspend fun findPendingByRechargeAndAmount(rechargeNumber: String, amount: Double): TransactionEntity?
     suspend fun findRecentManualRecharge(customerId: Long, payingNumber: String, since: Long): TransactionEntity?
     suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double>

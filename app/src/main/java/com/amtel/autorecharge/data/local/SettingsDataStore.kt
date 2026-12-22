@@ -72,7 +72,7 @@ class SettingsDataStore @Inject constructor(
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
-        val PREFERRED_RECHARGE_DEVICE_ID = stringPreferencesKey("cdar_preferred_recharge_device_id")
+
         val PENDING_WIPE = booleanPreferencesKey("cdar_pending_wipe")
         val WIPE_REASON = stringPreferencesKey("cdar_wipe_reason")
     }
@@ -150,17 +150,6 @@ class SettingsDataStore @Inject constructor(
 
     override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
-
-    /** Id of the registered phone that should send recharges; blank means automatic. */
-    override val preferredRechargeDeviceId: Flow<String> = dataStore.data
-        .map { it[Keys.PREFERRED_RECHARGE_DEVICE_ID].orEmpty() }
-
-    suspend fun setPreferredRechargeDeviceId(deviceId: String) {
-        dataStore.edit {
-            if (deviceId.isBlank()) it.remove(Keys.PREFERRED_RECHARGE_DEVICE_ID)
-            else it[Keys.PREFERRED_RECHARGE_DEVICE_ID] = deviceId
-        }
-    }
 
     override suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }

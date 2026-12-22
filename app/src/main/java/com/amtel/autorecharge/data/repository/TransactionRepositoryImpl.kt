@@ -48,6 +48,11 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.getSent()
     }
 
+    override suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity> =
+        withContext(Dispatchers.IO) {
+            transactionDao.getRecentByCustomer(customerId, limit)
+        }
+
     override suspend fun setSentAtIfMissing(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
             // Recovery fills a missing sentAt on an already-SENT row. It is part of the

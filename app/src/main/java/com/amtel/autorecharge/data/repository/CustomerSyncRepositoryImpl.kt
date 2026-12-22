@@ -201,6 +201,17 @@ class CustomerSyncRepositoryImpl @Inject constructor(
     override suspend fun syncInBackground(): CustomerSyncAttempt =
         withContext(Dispatchers.IO) { performSync(ignoreBackoff = true) }
 
+    override suspend fun resyncEverything(): CustomerSyncAttempt =
+        withContext(Dispatchers.IO) {
+            // Wait for a running sync, then restart the pull from the beginning. Uploads and
+            // local rows are untouched; the server replays the full history into the applier.
+            syncLock.withLock {
+                val state = stateDao.get() ?: return@withLock CustomerSyncAttempt.NOT_READY
+                stateDao.save(state.copy(cursor = 0))
+            }
+            performSync(ignoreBackoff = true, allowAttentionRecovery = true)
+        }
+
     override suspend fun pendingCount(): Int = outboxDao.count()
 
     override suspend fun accountDataOwner(): String? = stateDao.get()?.accountId

@@ -60,13 +60,23 @@ class WalletBalanceSummaryTest {
     }
 
     @Test
-    fun `wallets are returned in the required display order`() {
+    fun `phantom Zaad rows are hidden`() {
         val rows = WalletBalanceSummary.rows(
             listOf(balance(WalletType.ZAAD, 4.0, now)),
             now
         )
+
+        assertEquals(listOf(WalletType.MYCASH), rows.map { it.wallet })
+    }
+
+    @Test
+    fun `wallets are returned in the required display order`() {
+        val rows = WalletBalanceSummary.rows(
+            listOf(balance(WalletType.EVCPLUS, 4.0, now)),
+            now
+        )
         assertEquals(
-            listOf(WalletType.ZAAD, WalletType.MYCASH),
+            listOf(WalletType.EVCPLUS, WalletType.MYCASH),
             rows.map { it.wallet }
         )
         assertEquals(4.0, rows.first().balance?.balance)

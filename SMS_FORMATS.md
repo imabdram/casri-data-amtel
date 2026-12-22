@@ -1,6 +1,6 @@
 # SMS Formats & Parsing Rules
 
-All trusted sender IDs are configurable in Settings and matched case-insensitively. Multipart SMS messages are concatenated before parsing.
+All trusted sender IDs are configurable in Settings and matched case-insensitively. Multipart SMS messages are concatenated before parsing. When the sender is not trusted but the body starts with a known provider header (`[SAHAL]`, `[EVCPlus]` / `[-EVCPLUS-]`, `-MYCASH-`), only the wallet balance is updated; payments and recharges still require a trusted sender.
 
 The complete payment decision pipeline after parsing—including deduplication, master-switch behavior, customer and bundle validation, ignored numbers, and external-recharge review—is in [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md#incoming-sms-and-payment-decisions).
 
@@ -44,10 +44,10 @@ No `Tix:`; fallback key uses number, amount, balance, and timestamp minute.
 ```
 -MYCASH- waxaad USD 1.50 ka heshay FARDOWSO CABDISHAKUUR MIRE +252717961195 Tariikhda: On 12 Dec 2026 at 05:13PM Haraagaagu waa USD7.84.
 ```
-- Amount follows `USD `.
+- Amount follows `USD ` (or `$`).
 - Payer name follows `ka heshay`.
 - Payer number is a 9–15 digit number with optional `+`.
-- Balance follows `Haraagaagu waa USD`.
+- Balance follows `Haraagaagu` / `Haraagagu` (optional colon) and `USD` or `$`.
 - Date/time follows `Tariikhda: On `.
 - Only incoming transfers (`ka heshay` / `Ayaad ka heshay`) are accepted. Outgoing transfers (`uwareejisay`) are ignored and must not create a payment or recharge.
 

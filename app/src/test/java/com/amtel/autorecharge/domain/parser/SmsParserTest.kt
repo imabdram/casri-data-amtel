@@ -82,6 +82,16 @@ class SmsParserTest {
     }
 
     @Test
+    fun `parse MYCASH single-a balance spelling and dollar amounts`() {
+        val body = "-MYCASH- waxaad \$1.50 ka heshay FARDOWSO CABDISHAKUUR MIRE +252717961195 Tariikhda: On 12 Dec 2026 at 05:13PM Haraagagu waa \$7.84."
+        val result = registry.parse("MYCASH", body) as? ParsedSms.Payment
+
+        assertNotNull(result)
+        assertEquals(1.50, result?.amount ?: 0.0, 0.001)
+        assertEquals(7.84, result?.balance ?: 0.0, 0.001)
+    }
+
+    @Test
     fun `parse MYCASH subscriber variant`() {
         val body = "-MYCASH- waxaad USD 0.50 ka heshay Khadar Axmed Yaasiin +252710001151 Tariikhda: On 14 Dec 2026 at 10:53AM Haraagaagu waa USD7.14."
         val result = registry.parse("MYCASH", body) as? ParsedSms.Payment

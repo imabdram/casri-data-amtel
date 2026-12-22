@@ -6,7 +6,10 @@ import android.content.Intent
 import android.provider.Telephony
 import com.amtel.autorecharge.data.local.SettingsDataStore
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.parser.SmsParserRegistry
+import com.amtel.autorecharge.domain.parser.SmsProviderHeader
+import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.domain.ussd.SimSelectionPolicy
 import com.amtel.autorecharge.domain.usecase.ProcessIncomingSmsUseCase
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,6 +34,9 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
     @Inject
     lateinit var sessionStore: OnlineSessionStore
 
+    @Inject
+    lateinit var walletBalanceRepository: WalletBalanceRepository
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         // Signed out or wiped: process nothing, store nothing, queue nothing.
@@ -43,13 +49,16 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val provider = when {
+                val trustedProvider = when {
                     settings.sahalSenders.first().any { it.equals(sender, ignoreCase = true) } -> "SAHAL"
                     settings.mycashSenders.first().any { it.equals(sender, ignoreCase = true) } -> "MYCASH"
                     settings.evcSenders.first().any { it.equals(sender, ignoreCase = true) } -> "EVC"
                     settings.amtelConfirmSenders.first().any { it.equals(sender, ignoreCase = true) } -> "AMTEL_CONFIRM"
-                    else -> return@launch
+                    else -> null
                 }
+                // An untrusted sender may still update a wallet balance when the message header
+                // names the provider, but it never creates a payment, unknown payment or recharge.
+                val provider = trustedProvider ?: SmsProviderHeader.providerOf(fullBody) ?: return@launch
 
                 if (provider != "AMTEL_CONFIRM") {
                     // "Not on this phone" describes where the payment SIM lives; it must not
@@ -64,7 +73,15 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                 val parsed = parserRegistry.parseByProvider(provider, sender, fullBody)
                     ?: parserRegistry.parse(sender, fullBody)
                     ?: return@launch
-                processIncomingSms(parsed)
+                if (trustedProvider != null) {
+                    processIncomingSms(parsed)
+                } else {
+                    when (parsed) {
+                        is ParsedSms.Payment -> walletBalanceRepository.recordFromPayment(parsed)
+                        is ParsedSms.MyCashTopUp -> walletBalanceRepository.recordMyCashTopUp(parsed)
+                        else -> Unit
+                    }
+                }
             } finally {
                 pendingResult.finish()
             }

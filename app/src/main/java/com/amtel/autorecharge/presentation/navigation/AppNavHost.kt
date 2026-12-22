@@ -98,8 +98,14 @@ fun AppNavHost(
             composable(Screen.Settings.route) {
                 SettingsScreen(viewModel = hiltViewModel(), onOpenAccount = { navController.navigate(Screen.Account.route) })
             }
-            composable(Screen.Customers.route) {
-                CustomersScreen(viewModel = hiltViewModel())
+            composable(Screen.Customers.route) { entry ->
+                val reselectSignal by entry.savedStateHandle
+                    .getStateFlow(TAB_RESELECT_KEY, 0L)
+                    .collectAsStateWithLifecycle()
+                CustomersScreen(
+                    viewModel = hiltViewModel(),
+                    reselectSignal = reselectSignal
+                )
             }
             composable(Screen.UnknownPayments.route) {
                 UnknownPaymentsScreen(viewModel = hiltViewModel())

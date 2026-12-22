@@ -9,6 +9,7 @@ import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.CustomerRepository
+import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.domain.usecase.ResolveUnknownPaymentUseCase
@@ -27,6 +28,7 @@ class UnknownPaymentsViewModel @Inject constructor(
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val customerRepository: CustomerRepository,
     private val bundleRepository: BundleRepository,
+    private val ignoredNumberRepository: IgnoredNumberRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
     private val resolveUnknownPayment: ResolveUnknownPaymentUseCase
 ) : ViewModel() {
@@ -50,6 +52,12 @@ class UnknownPaymentsViewModel @Inject constructor(
                 )
             }
             .launchIn(viewModelScope)
+
+        customerRepository.getAll()
+            .onEach { customers ->
+                _state.value = _state.value.copy(customers = customers)
+            }
+            .launchIn(viewModelScope)
     }
 
     fun dismiss(payment: UnknownPaymentEntity) {
@@ -58,15 +66,42 @@ class UnknownPaymentsViewModel @Inject constructor(
         }
     }
 
-    fun ignore(payment: UnknownPaymentEntity) {
+    fun dismissMany(payments: List<UnknownPaymentEntity>) {
         viewModelScope.launch {
-            resolveUnknownPayment.ignoreAndDismiss(
-                payment.id,
-                IgnoredNumberEntity(
-                    normalizedNumber = payment.payingNumber,
-                    senderName = payment.senderName
+            payments.forEach { unknownPaymentRepository.dismiss(it.id) }
+        }
+    }
+
+    /** Undo for dismiss/dismissMany. */
+    fun restore(paymentId: Long) {
+        viewModelScope.launch {
+            unknownPaymentRepository.restore(paymentId)
+        }
+    }
+
+    fun ignoreMany(payments: List<UnknownPaymentEntity>) {
+        viewModelScope.launch {
+            payments.groupBy { it.payingNumber }.forEach { (_, group) ->
+                val first = group.first()
+                resolveUnknownPayment.ignoreAndDismiss(
+                    first.id,
+                    IgnoredNumberEntity(
+                        normalizedNumber = first.payingNumber,
+                        senderName = first.senderName
+                    )
                 )
-            )
+                group.drop(1).forEach { unknownPaymentRepository.dismiss(it.id) }
+            }
+        }
+    }
+
+    /** Undo for ignore: removes the ignored number and puts the payments back in review. */
+    fun undoIgnore(numbers: List<String>, payments: List<UnknownPaymentEntity>) {
+        viewModelScope.launch {
+            numbers.distinct().forEach { number ->
+                ignoredNumberRepository.getByNumber(number)?.let { ignoredNumberRepository.delete(it) }
+            }
+            payments.forEach { unknownPaymentRepository.restore(it.id) }
         }
     }
 
@@ -129,6 +164,7 @@ class UnknownPaymentsViewModel @Inject constructor(
 
     data class UnknownPaymentsState(
         val payments: List<UnknownPaymentEntity> = emptyList(),
-        val bundles: List<BundleEntity> = emptyList()
+        val bundles: List<BundleEntity> = emptyList(),
+        val customers: List<CustomerEntity> = emptyList()
     )
 }

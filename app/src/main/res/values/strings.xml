@@ -149,12 +149,8 @@
     <string name="account_device_not_registered_status">Not registered on this account</string>
     <string name="account_device_register_this">Register this phone</string>
     <string name="account_devices_register_another">Register another device</string>
-    <string name="account_recharge_phone_title">Recharges are sent by</string>
-    <string name="account_recharge_phone_automatic">Automatic</string>
-    <string name="account_recharge_phone_automatic_detail">The phone with the Amtel SIM sends.</string>
-    <string name="account_recharge_phone_ready">Amtel SIM ready</string>
-    <string name="account_recharge_phone_not_ready">Amtel SIM not ready</string>
-    <string name="account_recharge_phone_note">If the chosen phone is offline or cannot send, this phone sends instead.</string>
+    <string name="account_sync_resync">Resync everything</string>
+    <string name="account_sync_resync_note">Re-downloads the full account history from the server. Local changes on this phone are kept.</string>
     <string name="account_devices_scope_note">Device registration belongs to your account. SIM selection and local recharge data stay on each phone.</string>
     <string name="account_devices_register_title">Register another device</string>
     <string name="account_devices_register_body">Sign in on the other phone with this same account. That phone registers itself automatically when it signs in. This phone cannot register another device remotely. Each phone keeps its own SIM selection and local recharge data.</string>

@@ -56,6 +56,14 @@ interface CustomerSyncRepository {
      * alone intentionally leaves blocked events untouched.
      */
     suspend fun retryBlockedEvents(): CustomerSyncAttempt = syncNow()
+
+    /**
+     * Re-downloads the whole account history from the server by starting the pull cursor over.
+     * Local rows and pending outbox changes are kept; the latest-edit-wins apply rule protects
+     * anything newer on this phone.
+     */
+    suspend fun resyncEverything(): CustomerSyncAttempt = syncNow()
+
     suspend fun pendingCount(): Int
     suspend fun accountDataOwner(): String?
     suspend fun activateAccount(accountId: String, deviceId: String)

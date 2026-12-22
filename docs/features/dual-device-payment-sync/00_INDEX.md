@@ -13,3 +13,5 @@ Run the numbered prompts in order. `00_AUDIT_AND_CONTRACT.md` is the first imple
 9. `08_TEST_AND_ROLLOUT.md` — complete synthetic two-device verification and release gates.
 
 The feature must not sync raw SMS, PINs, USSD strings, SIM identifiers, tokens, or credentials. A non-Amtel device may display synchronized status but must never execute remote USSD.
+
+> Note (2026-12-22): phone-to-phone recharge was removed. This folder covers data sync only. See `docs/features/dual-device-recharge/00_INDEX.md` for what was removed and how to restore it.

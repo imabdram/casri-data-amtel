@@ -28,7 +28,7 @@ The exact string is assembled at dispatch using the current Amtel PIN. Stored tr
 
 ## Execution Workflow
 
-Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled “Amtel SIM is not on this device” flag. A missing selection and an explicitly unavailable SIM are separate Settings states, but both prevent any USSD/phone call. Before failing, the queue tries to forward the stored transaction to another registered phone of the same account that reports an Amtel SIM; when no handoff is possible (offline, signed out, or no ready device), the request is marked failed with a reason instead of falling through to Android's default SIM. A forwarded payment is marked `FAILED` locally with “Amtel SIM unavailable. Trying another phone.”, and the target phone claims the request, re-validates the transaction from its own database, and runs this same flow with the cancel overlay forced on.
+Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled “Amtel SIM is not on this device” flag. A missing selection and an explicitly unavailable SIM are separate Settings states, but both prevent any USSD/phone call and mark the transaction failed with a reason instead of falling through to Android's default SIM. Recharges never leave this phone; there is no forwarding to another device.
 
 1. `ProcessIncomingSmsUseCase` inserts a `QUEUED` transaction and enqueues `RechargeRequest`.
 2. `UssdQueueManager` consumes from a FIFO `Channel`, reads the current PIN, rebuilds the exact USSD code, and updates the transaction's stored code to its PIN-masked form.

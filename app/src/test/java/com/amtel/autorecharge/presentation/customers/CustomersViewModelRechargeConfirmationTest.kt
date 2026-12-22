@@ -67,6 +67,7 @@ class CustomersViewModelRechargeConfirmationTest {
                 queue,
                 FakeRechargeSettings()
             ),
+            transactionRepository = transactions,
             customerSyncRepository = FakeCustomerSyncRepository()
         )
         return Harness(viewModel, queue, transactions)

@@ -12,5 +12,6 @@ interface UnknownPaymentRepository {
     suspend fun insert(payment: UnknownPaymentEntity): Long
     suspend fun update(payment: UnknownPaymentEntity)
     suspend fun dismiss(id: Long)
+    suspend fun restore(id: Long)
     suspend fun delete(id: Long)
 }

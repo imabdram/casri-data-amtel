@@ -660,40 +660,6 @@ private fun DevicesCard(
                 )
             }
 
-            val otherDevices = displayedDevices.filter { !it.isCurrent && it.device.id.isNotBlank() }
-            val preferredRechargeId = state.preferredRechargeDeviceId
-                .takeIf { id -> otherDevices.any { it.device.id == id } }
-                .orEmpty()
-            if (otherDevices.isNotEmpty()) {
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.account_recharge_phone_title),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                RechargePhoneChoice(
-                    label = stringResource(R.string.account_recharge_phone_automatic),
-                    detail = stringResource(R.string.account_recharge_phone_automatic_detail),
-                    selected = preferredRechargeId.isBlank(),
-                    onClick = { viewModel.setPreferredRechargeDevice("") }
-                )
-                otherDevices.forEach { item ->
-                    RechargePhoneChoice(
-                        label = item.device.displayName,
-                        detail = stringResource(
-                            if (item.device.amtelSendReady) R.string.account_recharge_phone_ready
-                            else R.string.account_recharge_phone_not_ready
-                        ),
-                        selected = preferredRechargeId == item.device.id,
-                        onClick = { viewModel.setPreferredRechargeDevice(item.device.id) }
-                    )
-                }
-                Text(
-                    stringResource(R.string.account_recharge_phone_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             CasriSecondaryButton(
                 text = stringResource(R.string.account_devices_register_another),
                 onClick = viewModel::showRegisterDeviceInfo,
@@ -704,28 +670,6 @@ private fun DevicesCard(
                 stringResource(R.string.account_devices_scope_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun RechargePhoneChoice(
-    label: String,
-    detail: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(if (selected) "✓" else "○", color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(CasriSpacing.Tight))
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Start)
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Start
             )
         }
     }
@@ -828,6 +772,18 @@ private fun CustomerSyncCard(state: AccountViewModel.AccountState, viewModel: Ac
                 onClick = viewModel::syncNow,
                 enabled = sync.canSync && !syncing,
                 modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(
+                onClick = viewModel::resyncEverything,
+                enabled = sync.canSync && !syncing,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.account_sync_resync))
+            }
+            Text(
+                stringResource(R.string.account_sync_resync_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (sync.blockedCount > 0) {
                 TextButton(onClick = viewModel::retryBlockedEvents, modifier = Modifier.fillMaxWidth()) {

@@ -21,7 +21,6 @@ open class FakeRechargeSettings(pin: String = SYNTHETIC_PIN) : RechargeSettings 
     override val amtelSimNotOnDevice = MutableStateFlow(false)
     override val ussdDelayMs = MutableStateFlow(0)
     override val overlayEnabled = MutableStateFlow(false)
-    override val preferredRechargeDeviceId = MutableStateFlow("")
     override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
     override suspend fun setLatestEvcBalance(balance: Double) = Unit

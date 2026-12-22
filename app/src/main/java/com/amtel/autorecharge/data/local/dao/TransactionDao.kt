@@ -131,6 +131,16 @@ interface TransactionDao {
     @Query(
         """
         SELECT * FROM transactions
+        WHERE customerId = :customerId AND deletedAt IS NULL
+        ORDER BY timestamp DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity>
+
+    @Query(
+        """
+        SELECT * FROM transactions
         WHERE provider = 'MANUAL'
           AND timestamp >= :since
           AND status IN ('QUEUED', 'SENDING', 'SENT', 'CONFIRMED', 'FAILED')

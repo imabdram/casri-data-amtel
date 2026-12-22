@@ -54,6 +54,18 @@ fun formatWalletAmount(currency: String, amount: Double): String =
         "$currency " + String.format(Locale.US, "%,.2f", amount)
     }
 
+/**
+ * Human label for the wallet that delivered a payment. EVC is the Amtel card balance, not a
+ * receiving method, so EVCPlus payments are labelled EVCPLUS like Sahal, Zaad and MyCash.
+ */
+fun paymentProviderLabel(provider: String, rawSms: String): String = when {
+    provider.equals("MYCASH", ignoreCase = true) -> "MyCash"
+    provider.equals("EVC", ignoreCase = true) -> "EVCPLUS"
+    provider.equals("SAHAL", ignoreCase = true) && rawSms.contains("ZAAD", ignoreCase = true) -> "Zaad"
+    provider.equals("SAHAL", ignoreCase = true) -> "Sahal"
+    else -> provider
+}
+
 /** Device-local start of the day containing [timestamp]. */
 fun startOfDay(timestamp: Long): Long = Calendar.getInstance().apply {
     timeInMillis = timestamp

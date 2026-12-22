@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.BundleRepository
@@ -13,6 +14,7 @@ import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
+import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.domain.ussd.CustomerNumberRules
 import com.amtel.autorecharge.domain.ussd.PhoneNormalizer
@@ -38,6 +40,7 @@ class CustomersViewModel @Inject constructor(
     private val ignoredNumberRepository: IgnoredNumberRepository,
     private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
+    private val transactionRepository: TransactionRepository,
     private val customerSyncRepository: CustomerSyncRepository
 ) : ViewModel() {
 
@@ -49,6 +52,9 @@ class CustomersViewModel @Inject constructor(
     private val _pendingRecharge = MutableStateFlow<PendingManualRecharge?>(null)
     /** A recharge the user selected but has not confirmed yet. Never queued until confirmed. */
     val pendingRecharge: StateFlow<PendingManualRecharge?> = _pendingRecharge
+    private val _customerHistory = MutableStateFlow<List<TransactionEntity>>(emptyList())
+    /** Recent transactions for the customer whose details are open. */
+    val customerHistory: StateFlow<List<TransactionEntity>> = _customerHistory
     private val searchQuery = MutableStateFlow("")
     private val planFilter = MutableStateFlow<PlanType?>(null)
     private val statusFilter = MutableStateFlow<CustomerStatusFilter?>(null)
@@ -239,6 +245,23 @@ class CustomersViewModel @Inject constructor(
         }
     }
 
+    /** Undo for delete: re-saves the customer, which clears the tombstone with a newer version. */
+    fun restoreCustomer(customer: CustomerEntity) {
+        viewModelScope.launch {
+            customerRepository.save(customer.copy(deletedAt = null))
+        }
+    }
+
+    fun loadCustomerHistory(customerId: Long) {
+        viewModelScope.launch {
+            _customerHistory.value = transactionRepository.getRecentByCustomer(customerId, HISTORY_LIMIT)
+        }
+    }
+
+    fun clearCustomerHistory() {
+        _customerHistory.value = emptyList()
+    }
+
     fun manualRecharge(customer: CustomerEntity, amount: Double) {
         viewModelScope.launch {
             executeRecharge(customer, amount)
@@ -291,6 +314,10 @@ class CustomersViewModel @Inject constructor(
         val customerCount: Int = 0,
         val isLoading: Boolean = true
     )
+
+    private companion object {
+        const val HISTORY_LIMIT = 10
+    }
 }
 
 /** Customers list ordering. */

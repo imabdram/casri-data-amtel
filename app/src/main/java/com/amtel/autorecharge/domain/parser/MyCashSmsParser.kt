@@ -53,7 +53,7 @@ class MyCashSmsParser : SmsParser {
     }
 
     private fun extractAmount(body: String): Double? {
-        val regex = Regex("""USD\s*([0-9]+(?:\.[0-9]+)?)\s+(?:ayaad\s+)?ka\s*heshay""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""(?:USD|\$)\s*([0-9]+(?:\.[0-9]+)?)\s+(?:ayaad\s+)?ka\s*heshay""", RegexOption.IGNORE_CASE)
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
@@ -81,12 +81,12 @@ class MyCashSmsParser : SmsParser {
     }
 
     private fun extractBalance(body: String): Double? {
-        val regex = Regex("""Haraagaagu\s*:?\s*waa\s+USD\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""Haraaga\w*\s*:?\s*waa\s*:?\s*(?:USD|\$)\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 
     private fun extractDateTime(body: String): String {
-        val regex = Regex("""Tariikhda:\s*On\s+(.+?)\s+Haraagaagu""")
+        val regex = Regex("""Tariikhda:\s*On\s+(.+?)\s+Haraaga\w*""", RegexOption.IGNORE_CASE)
         return regex.find(body)?.groupValues?.get(1) ?: ""
     }
 

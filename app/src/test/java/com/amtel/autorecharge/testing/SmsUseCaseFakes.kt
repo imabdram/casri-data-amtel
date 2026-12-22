@@ -99,6 +99,7 @@ class FakeUnknownPaymentRepository : UnknownPaymentRepository {
 
     override suspend fun update(payment: UnknownPaymentEntity) = Unit
     override suspend fun dismiss(id: Long) = Unit
+    override suspend fun restore(id: Long) = Unit
     override suspend fun delete(id: Long) = Unit
 }
 

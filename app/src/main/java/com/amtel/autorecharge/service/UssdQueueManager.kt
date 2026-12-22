@@ -2,14 +2,12 @@ package com.amtel.autorecharge.service
 
 import android.util.Log
 import com.amtel.autorecharge.data.local.AmtelSimReadiness
-import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
-import com.amtel.autorecharge.domain.usecase.RemoteRechargeForwarder
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
@@ -32,8 +30,7 @@ class UssdQueueManager internal constructor(
     private val notificationHelper: SmsNotifier,
     private val dispatcher: UssdDispatcher,
     private val overlayController: RechargeOverlayController,
-    private val scope: CoroutineScope,
-    private val remoteForwarder: RemoteRechargeForwarder = NoopRemoteRechargeForwarder
+    private val scope: CoroutineScope
 ) : RechargeQueue {
 
     @Inject
@@ -42,16 +39,14 @@ class UssdQueueManager internal constructor(
         settings: RechargeSettings,
         notificationHelper: SmsNotifier,
         dispatcher: UssdDispatcher,
-        overlayController: RechargeOverlayController,
-        remoteForwarder: RemoteRechargeForwarder
+        overlayController: RechargeOverlayController
     ) : this(
         transactionRepository,
         settings,
         notificationHelper,
         dispatcher,
         overlayController,
-        CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        remoteForwarder
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
     )
 
     private val queue = Channel<RechargeRequest>(Channel.UNLIMITED)
@@ -130,11 +125,9 @@ class UssdQueueManager internal constructor(
             return
         }
         // A preferred other phone sends even when this one has a usable Amtel SIM.
-        if (!request.requireOverlay && remoteForwarder.prefersAnotherDevice() && tryForward(request)) return
         val subscriptionId = settings.amtelSubscriptionId.first()
         val simNotOnDevice = settings.amtelSimNotOnDevice.first()
         if (!AmtelSimReadiness.isReady(subscriptionId, simNotOnDevice)) {
-            if (tryForward(request)) return
             val reason = AmtelSimReadiness.status(subscriptionId, simNotOnDevice)
             markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
@@ -143,7 +136,7 @@ class UssdQueueManager internal constructor(
 
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
-        val overlayEnabled = settings.overlayEnabled.first() || request.requireOverlay
+        val overlayEnabled = settings.overlayEnabled.first()
         val ussdCode = UssdFormatter.buildUssd(
             request.plan,
             request.rechargeNumber,
@@ -175,7 +168,6 @@ class UssdQueueManager internal constructor(
         val currentSubscriptionId = settings.amtelSubscriptionId.first()
         val currentSimNotOnDevice = settings.amtelSimNotOnDevice.first()
         if (!AmtelSimReadiness.isReady(currentSubscriptionId, currentSimNotOnDevice)) {
-            if (tryForward(request)) return
             val reason = AmtelSimReadiness.status(currentSubscriptionId, currentSimNotOnDevice)
             markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
@@ -196,35 +188,6 @@ class UssdQueueManager internal constructor(
         }
 
         delay(delayMs)
-    }
-
-    /**
-     * When this phone cannot send USSD, hand the stored transaction to another Amtel-ready
-     * phone. Only local-origin payments are forwarded, so a remote request can never bounce
-     * between phones. Returns false when no handoff happened and the normal failure applies.
-     */
-    private suspend fun tryForward(request: RechargeRequest): Boolean {
-        if (request.requireOverlay) return false
-        val transaction = transactionRepository.getById(request.transactionId) ?: return false
-        // Persist the retryable state first: the target phone only executes failed or
-        // review rows, and it may pull this transaction before the request reaches it.
-        transactionRepository.updateStatus(
-            request.transactionId,
-            TransactionStatus.FAILED,
-            "Amtel SIM unavailable. Trying another phone."
-        )
-        val updated = transactionRepository.getById(request.transactionId) ?: return false
-        if (!remoteForwarder.forward(updated)) return false
-        transactionRepository.updateStatus(
-            request.transactionId,
-            TransactionStatus.FAILED,
-            "Sent to another phone for recharge."
-        )
-        notificationHelper.showAlert(
-            "Recharge forwarded",
-            "${request.customerName}: another phone will send this recharge."
-        )
-        return true
     }
 
     private suspend fun markFailed(request: RechargeRequest, message: String) {
@@ -248,9 +211,4 @@ class UssdQueueManager internal constructor(
         const val CONFIRMATION_TIMEOUT_MS = 60_000L
         const val OVERLAY_COUNTDOWN_MS = 10_000L
     }
-}
-
-private object NoopRemoteRechargeForwarder : RemoteRechargeForwarder {
-    override suspend fun prefersAnotherDevice(): Boolean = false
-    override suspend fun forward(transaction: TransactionEntity): Boolean = false
 }

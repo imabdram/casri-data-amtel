@@ -49,6 +49,9 @@ open class FakeTransactionRepository : TransactionRepository {
         MutableStateFlow(TransactionRepository.DashboardStats(0, 0.0, 0, 0))
 
     override suspend fun getById(id: Long): TransactionEntity? = inserted.firstOrNull { it.id == id }
+
+    override suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity> =
+        inserted.filter { it.customerId == customerId }.take(limit)
     override suspend fun getBySyncId(syncId: String): TransactionEntity? =
         inserted.firstOrNull { it.syncId == syncId }
     override suspend fun getByUniqueKey(key: String): TransactionEntity? =

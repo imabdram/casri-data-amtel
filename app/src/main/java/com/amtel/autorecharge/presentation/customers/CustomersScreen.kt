@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -44,14 +46,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +71,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
@@ -80,20 +89,36 @@ import com.amtel.autorecharge.presentation.components.NumberActions
 import com.amtel.autorecharge.presentation.components.RechargeConfirmationDialog
 import com.amtel.autorecharge.presentation.components.SyncPullToRefresh
 import com.amtel.autorecharge.presentation.format.displayName
+import com.amtel.autorecharge.presentation.format.formatDateTime
+import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.ussdCode
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomersScreen(viewModel: CustomersViewModel) {
+fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val pendingRecharge by viewModel.pendingRecharge.collectAsStateWithLifecycle()
+    val customerHistory by viewModel.customerHistory.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val customersListState = rememberLazyListState()
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    // Tapping the Customers tab again returns the list to its head, like Transactions.
+    var handledReselect by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(reselectSignal, state.customers.size) {
+        if (reselectSignal > handledReselect && state.customers.isNotEmpty()) {
+            handledReselect = reselectSignal
+            customersListState.animateScrollToItem(0)
+        }
+    }
 
     // Bounded foreground refresh: only while this screen is visible, and only when stale.
     // It stops automatically when the screen leaves composition or the app is paused.
@@ -116,6 +141,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
@@ -243,6 +269,7 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     state.isLoading -> CasriLoadingState(message = "Loading customers…")
                     state.selectedTab == 0 -> CustomersList(
                         state = state,
+                        listState = customersListState,
                         onOpen = { detailsCustomer = it },
                         onAddCustomer = {
                             editingCustomer = null
@@ -291,19 +318,27 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
         CustomerDetailsSheet(
             customer = currentCustomer,
             summary = state.summaries[currentCustomer.id],
-            onDismiss = { detailsCustomer = null },
+            history = customerHistory,
+            onLoadHistory = { viewModel.loadCustomerHistory(currentCustomer.id) },
+            onDismiss = {
+                detailsCustomer = null
+                viewModel.clearCustomerHistory()
+            },
             onToggleEnabled = { viewModel.toggleEnabled(currentCustomer) },
             onEdit = {
                 detailsCustomer = null
+                viewModel.clearCustomerHistory()
                 editingCustomer = currentCustomer
                 showForm = true
             },
             onRecharge = {
                 detailsCustomer = null
+                viewModel.clearCustomerHistory()
                 rechargeTarget = currentCustomer
             },
             onDelete = {
                 detailsCustomer = null
+                viewModel.clearCustomerHistory()
                 deleteCandidate = currentCustomer
             }
         )
@@ -347,6 +382,15 @@ fun CustomersScreen(viewModel: CustomersViewModel) {
                     onClick = {
                         viewModel.deleteCustomer(customer)
                         deleteCandidate = null
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Customer deleted",
+                                actionLabel = "Undo"
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreCustomer(customer)
+                            }
+                        }
                     }
                 ) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -389,6 +433,7 @@ private fun FilterGroupDivider() {
 @Composable
 private fun CustomersList(
     state: CustomersViewModel.CustomersState,
+    listState: LazyListState,
     onOpen: (CustomerEntity) -> Unit,
     onAddCustomer: () -> Unit,
     onClearFilters: () -> Unit
@@ -422,6 +467,7 @@ private fun CustomersList(
         }
 
         else -> LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = CasriSpacing.Section,
@@ -492,6 +538,8 @@ private fun IgnoredList(
 private fun CustomerDetailsSheet(
     customer: CustomerEntity,
     summary: com.amtel.autorecharge.data.local.model.CustomerRechargeSummary?,
+    history: List<TransactionEntity>,
+    onLoadHistory: () -> Unit,
     onDismiss: () -> Unit,
     onToggleEnabled: () -> Unit,
     onEdit: () -> Unit,
@@ -500,6 +548,7 @@ private fun CustomerDetailsSheet(
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showHistory by remember(customer.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -657,6 +706,57 @@ private fun CustomerDetailsSheet(
                     )
                 }
                 Switch(checked = customer.isEnabled, onCheckedChange = { onToggleEnabled() })
+            }
+
+            TextButton(
+                onClick = {
+                    if (!showHistory) onLoadHistory()
+                    showHistory = !showHistory
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showHistory) "Hide history" else "Show history")
+            }
+            if (showHistory) {
+                if (history.isEmpty()) {
+                    Text(
+                        "No transactions recorded for this customer.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                        history.forEach { transaction ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        formatDateTime(transaction.timestamp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        transaction.rechargeNumber,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        formatMoney(transaction.amount),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        transaction.status.name
+                                            .replace('_', ' ')
+                                            .lowercase()
+                                            .replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             CasriPrimaryButton(
