@@ -79,6 +79,9 @@ class SettingsViewModel @Inject constructor(
                 )
             }
             .launchIn(viewModelScope)
+        settings.appLockEnabled
+            .onEach { _state.value = _state.value.copy(appLockEnabled = it) }
+            .launchIn(viewModelScope)
         settings.appLockBiometrics
             .onEach { _state.value = _state.value.copy(appLockBiometrics = it) }
             .launchIn(viewModelScope)
@@ -131,6 +134,9 @@ class SettingsViewModel @Inject constructor(
                 _state.value = _state.value.copy(overlayEnabled = it)
                 refreshReadiness()
             }
+            .launchIn(viewModelScope)
+        settings.overlayCountdownSeconds
+            .onEach { _state.value = _state.value.copy(overlayCountdownSeconds = it) }
             .launchIn(viewModelScope)
         settings.masterSwitch
             .onEach {
@@ -250,6 +256,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAppLockEnabled(enabled: Boolean) {
+        _state.value = _state.value.copy(appLockEnabled = enabled)
+        viewModelScope.launch { settings.setAppLockEnabled(enabled) }
+    }
+
     fun setAppLockBiometrics(enabled: Boolean) {
         viewModelScope.launch { settings.setAppLockBiometrics(enabled) }
     }
@@ -311,6 +322,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setOverlayEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setOverlayEnabled(enabled) }
+    }
+
+    fun setOverlayCountdownSeconds(seconds: Int) {
+        _state.value = _state.value.copy(overlayCountdownSeconds = seconds)
+        viewModelScope.launch { settings.setOverlayCountdownSeconds(seconds) }
     }
 
     private fun scheduleWrite(key: String, write: suspend () -> Unit) {
@@ -436,6 +452,7 @@ class SettingsViewModel @Inject constructor(
         val pin: String = "",
         val appLockPin: String = "",
         val appLockPinError: String? = null,
+        val appLockEnabled: Boolean = true,
         val appLockBiometrics: Boolean = false,
         val appLockTimeoutMs: Long = SettingsDataStore.DEFAULT_APP_LOCK_TIMEOUT_MS,
         val subscriptionId: Int = -1,
@@ -458,6 +475,7 @@ class SettingsViewModel @Inject constructor(
         val lastSavedAt: Long? = null,
         val lastBackupAt: Long? = null,
         val overlayEnabled: Boolean = true,
+        val overlayCountdownSeconds: Int = SettingsDataStore.DEFAULT_OVERLAY_COUNTDOWN_SECONDS,
         val masterSwitchOn: Boolean = false,
         val accountSignedIn: Boolean = false,
         val accountUsername: String? = null,

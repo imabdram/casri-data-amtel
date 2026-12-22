@@ -4,6 +4,7 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UnknownPaymentsFilterTest {
@@ -82,10 +83,21 @@ class UnknownPaymentsFilterTest {
     }
 
     @Test
-    fun `reason says when no customer has the number`() {
-        assertEquals(
-            "No customer has this number",
-            unknownPaymentReason(payments[0], listOf(customer(1, "Other", "717000999")))
+    fun `no reason when no customer has the number`() {
+        assertNull(unknownPaymentReason(payments[0], listOf(customer(1, "Other", "717000999"))))
+    }
+
+    @Test
+    fun `owner is only a single enabled customer`() {
+        val owner = customer(1, "Ali Hassan", "717000111")
+        assertEquals(owner, unknownPaymentOwner(payments[0], listOf(owner)))
+        assertNull(unknownPaymentOwner(payments[0], listOf(customer(1, "Ali Hassan", "717000111", isEnabled = false))))
+        assertNull(unknownPaymentOwner(payments[0], listOf(customer(1, "Other", "717000999"))))
+        assertNull(
+            unknownPaymentOwner(
+                payments[0],
+                listOf(customer(1, "First", "717000111"), customer(2, "Second", "717000111"))
+            )
         )
     }
 

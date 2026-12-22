@@ -6,6 +6,8 @@ enum class TransactionStatus {
     SENT,
     CONFIRMED,
     FAILED,
+    /** USSD was issued but the outcome is unknown (call, timeout or interrupted session). */
+    UNCERTAIN,
     INVALID_AMOUNT,
     MANUAL_REVIEW,
     DISMISSED

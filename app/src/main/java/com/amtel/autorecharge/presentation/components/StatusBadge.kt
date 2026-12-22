@@ -29,6 +29,7 @@ fun TransactionStatus.visual(): StatusVisual = when (this) {
     TransactionStatus.SENT -> StatusVisual("Sent", StatusTone.WARNING)
     TransactionStatus.CONFIRMED -> StatusVisual("Confirmed", StatusTone.SUCCESS)
     TransactionStatus.FAILED -> StatusVisual("Failed", StatusTone.ERROR)
+    TransactionStatus.UNCERTAIN -> StatusVisual("Check balance", StatusTone.ERROR)
     TransactionStatus.INVALID_AMOUNT -> StatusVisual("Invalid amount", StatusTone.ERROR)
     TransactionStatus.MANUAL_REVIEW -> StatusVisual("Needs review", StatusTone.WARNING)
     TransactionStatus.DISMISSED -> StatusVisual("Dismissed", StatusTone.NEUTRAL)

@@ -7,6 +7,7 @@ import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
+import com.amtel.autorecharge.testing.FakeCallStateMonitor
 import com.amtel.autorecharge.testing.FakeDispatch
 import com.amtel.autorecharge.testing.FakeRechargeOverlayController
 import com.amtel.autorecharge.testing.FakeSmsNotifier
@@ -60,6 +61,7 @@ class UssdQueueManagerPinChangeTest {
             notificationHelper = notifier,
             dispatcher = dispatcher,
             overlayController = FakeRechargeOverlayController(),
+            callStateMonitor = FakeCallStateMonitor(),
             scope = CoroutineScope(SupervisorJob() + testDispatcher)
         )
 
@@ -122,6 +124,7 @@ class UssdQueueManagerPinChangeTest {
         override val amtelSimNotOnDevice = MutableStateFlow(false)
         override val ussdDelayMs = MutableStateFlow(0)
         override val overlayEnabled = MutableStateFlow(false)
+        override val overlayCountdownSeconds = MutableStateFlow(10)
         override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
         private val pinState = MutableStateFlow(initialPin)

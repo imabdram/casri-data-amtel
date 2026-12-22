@@ -48,7 +48,7 @@ interface TransactionRepository {
     suspend fun updateStatus(id: Long, status: TransactionStatus, errorMessage: String? = null)
     suspend fun markSent(id: Long, sentAt: Long)
     suspend fun updateUssdCode(id: Long, ussdCode: String)
-    suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean
+    suspend fun markUncertainIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean
     suspend fun confirm(id: Long, ref: String)
 
     data class LastSuccessfulRecharge(

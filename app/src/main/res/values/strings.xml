@@ -63,6 +63,7 @@
     <string name="transactions_search_placeholder">Search by phone, name or transaction ID</string>
     <string name="transactions_retry_title">Retry recharge?</string>
     <string name="transactions_retry_message">Queue %1$s for %2$s again?</string>
+    <string name="transactions_retry_uncertain_message">The last recharge may already have been sent. Check the Amtel balance first: retrying %1$s to %2$s can recharge twice. Retry anyway?</string>
     <string name="transactions_approve_title">Approve and send?</string>
     <string name="transactions_approve_message">Send %1$s to %2$s now?</string>
     <string name="transactions_send">Send</string>

@@ -75,7 +75,11 @@ open class FakeTransactionRepository : TransactionRepository {
     ): TransactionEntity? =
         inserted.firstOrNull {
             it.rechargeNumber == rechargeNumber && it.amount == amount &&
-                it.status in setOf(TransactionStatus.SENDING, TransactionStatus.SENT)
+                it.status in setOf(
+                    TransactionStatus.SENDING,
+                    TransactionStatus.SENT,
+                    TransactionStatus.UNCERTAIN
+                )
         }
 
     override suspend fun findRecentManualRecharge(
@@ -128,7 +132,7 @@ open class FakeTransactionRepository : TransactionRepository {
         if (index >= 0) inserted[index] = inserted[index].copy(ussdCode = ussdCode)
     }
 
-    override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean = false
+    override suspend fun markUncertainIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean = false
 
     override suspend fun confirm(id: Long, ref: String) {
         val index = inserted.indexOfFirst { it.id == id }

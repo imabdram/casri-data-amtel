@@ -69,8 +69,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +101,8 @@ import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
+import com.amtel.autorecharge.presentation.components.CasriSegment
+import com.amtel.autorecharge.presentation.components.CasriSegmentedControl
 import com.amtel.autorecharge.presentation.components.SettingsSection
 import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.theme.CasriSizes
@@ -166,12 +170,26 @@ private val permissionItems = buildList {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {}) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onOpenAccount: () -> Unit = {},
+    reselectSignal: Long = 0L
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = remember(context) { context as? Activity }
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollState = rememberScrollState()
+
+    // Tapping the Settings tab again returns the page to its top.
+    var handledReselect by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(reselectSignal) {
+        if (reselectSignal > handledReselect) {
+            handledReselect = reselectSignal
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -277,7 +295,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = CasriSpacing.Section)
                     .padding(bottom = CasriSpacing.Hero),
                 verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
@@ -363,6 +381,29 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                     subtitle = "Require a PIN when opening the app",
                     initiallyExpanded = false
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App lock", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (state.appLockPin.isBlank()) {
+                                    "Set a PIN below to turn on the app lock."
+                                } else {
+                                    "Ask for the PIN when the app opens."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.appLockEnabled && state.appLockPin.isNotBlank(),
+                            onCheckedChange = viewModel::setAppLockEnabled,
+                            enabled = state.appLockPin.isNotBlank()
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     PinSectionContent(
                         pin = state.appLockPin,
                         pinError = state.appLockPinError,
@@ -385,7 +426,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         Switch(
                             checked = state.appLockBiometrics,
                             onCheckedChange = viewModel::setAppLockBiometrics,
-                            enabled = state.appLockPin.isNotBlank()
+                            enabled = state.appLockPin.isNotBlank() && state.appLockEnabled
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -420,7 +461,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                             },
                             valueRange = 0f..(timeoutOptions.size - 1).toFloat(),
                             steps = (timeoutOptions.size - 2).coerceAtLeast(0),
-                            enabled = state.appLockPin.isNotBlank()
+                            enabled = state.appLockPin.isNotBlank() && state.appLockEnabled
                         )
                         Row(modifier = Modifier.fillMaxWidth()) {
                             SliderEdge(formatAppLockTimeout(timeoutOptions.first()))
@@ -448,6 +489,39 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAccount: () -> Unit = {})
                         onOverlayEnabledChange = viewModel::setOverlayEnabled,
                         onOpenOverlaySettings = ::openOverlaySettings,
                         onOpenBatterySettings = ::openBatterySettings
+                    )
+                }
+
+                SettingsSection(
+                    title = "Overlay countdown",
+                    icon = Icons.Outlined.Tune,
+                    subtitle = "Seconds to cancel before a recharge is sent",
+                    initiallyExpanded = false
+                ) {
+                    CasriSegmentedControl(
+                        options = SettingsDataStore.OVERLAY_COUNTDOWN_OPTIONS_SECONDS.map { seconds ->
+                            CasriSegment(
+                                value = seconds,
+                                label = if (seconds == 0) "Off" else "$seconds s"
+                            )
+                        },
+                        selected = state.overlayCountdownSeconds,
+                        onSelect = viewModel::setOverlayCountdownSeconds,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = when (state.overlayCountdownSeconds) {
+                            0 -> "No countdown: the recharge is sent immediately after it is queued."
+                            5 -> "The overlay shows for 5 seconds and can be cancelled in that time."
+                            else -> "The overlay shows for 10 seconds and can be cancelled in that time."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "The overlay itself is turned on or off under Permissions & background.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 

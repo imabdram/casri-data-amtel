@@ -139,6 +139,22 @@ class SmsParserTest {
     }
 
     @Test
+    fun `Amtel airtime top-up updates the EVC balance`() {
+        val body = "You received Airtime from 252710000040 - mfsuser on 22/12/2026 17:36:44, " +
+            "TransactionID is 04373600000030830016; Amount is \$+10.00. " +
+            "And you received commission \$+0.00. Now your balance is \$+10.25."
+
+        val result = registry.parseByProvider("AMTEL_CONFIRM", "913", body)
+            as? ParsedSms.AmtelConfirmation
+
+        assertNotNull(result)
+        assertEquals("04373600000030830016", result?.ref)
+        assertEquals(10.0, result?.amount ?: 0.0, 0.001)
+        assertEquals(10.25, result?.newEvcBalance ?: 0.0, 0.001)
+        assertEquals(true, result?.updatesEvcBalance)
+    }
+
+    @Test
     fun `parse Amtel 913 confirmation`() {
         val body = "04363400000030417874 confirmed. You sell \$+0.50 of airtime to 716736063 on 12-12-2026 at 16:54:55 New EVC balance is \$+11.35."
         val result = registry.parse("913", body) as? ParsedSms.AmtelConfirmation

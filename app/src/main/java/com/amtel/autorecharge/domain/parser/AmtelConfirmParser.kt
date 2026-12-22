@@ -70,7 +70,12 @@ class AmtelConfirmParser : SmsParser {
     }
 
     private fun extractNewBalance(body: String): Double? {
-        val regex = Regex("""(?:New\s+EVC\s+balance|New\s+CPS\s+account\s+balance)\s+is\s+\$\+?([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+        // Airtime top-up notices end with "Now your balance is $+10.25" instead of
+        // "New EVC balance is ...". Both report the current EVC balance.
+        val regex = Regex(
+            """(?:New\s+EVC\s+balance|New\s+CPS\s+account\s+balance|Now\s+your\s+balance)\s+is\s+\$\+?([0-9]+(?:\.[0-9]+)?)""",
+            RegexOption.IGNORE_CASE
+        )
         return regex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 }

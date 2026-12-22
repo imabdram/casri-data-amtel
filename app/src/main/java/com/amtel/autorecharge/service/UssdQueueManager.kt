@@ -4,7 +4,9 @@ import android.util.Log
 import com.amtel.autorecharge.data.local.AmtelSimReadiness
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
+import com.amtel.autorecharge.domain.model.UssdDispatchException
 import com.amtel.autorecharge.domain.repository.TransactionRepository
+import com.amtel.autorecharge.domain.usecase.CallStateMonitor
 import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
@@ -30,6 +32,7 @@ class UssdQueueManager internal constructor(
     private val notificationHelper: SmsNotifier,
     private val dispatcher: UssdDispatcher,
     private val overlayController: RechargeOverlayController,
+    private val callStateMonitor: CallStateMonitor,
     private val scope: CoroutineScope
 ) : RechargeQueue {
 
@@ -39,13 +42,15 @@ class UssdQueueManager internal constructor(
         settings: RechargeSettings,
         notificationHelper: SmsNotifier,
         dispatcher: UssdDispatcher,
-        overlayController: RechargeOverlayController
+        overlayController: RechargeOverlayController,
+        callStateMonitor: CallStateMonitor
     ) : this(
         transactionRepository,
         settings,
         notificationHelper,
         dispatcher,
         overlayController,
+        callStateMonitor,
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
     )
 
@@ -76,7 +81,7 @@ class UssdQueueManager internal constructor(
     /** Recover safe queued work and fail requests whose dispatch outcome is uncertain. */
     private suspend fun recoverQueue() {
         transactionRepository.getSending().forEach { tx ->
-            markFailed(
+            markUncertain(
                 RechargeRequest(
                     transactionId = tx.id,
                     customerName = tx.customerName,
@@ -132,6 +137,10 @@ class UssdQueueManager internal constructor(
             markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
         }
+        if (!callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
+            markFailed(request, CALL_IN_PROGRESS_MESSAGE)
+            return
+        }
         transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENDING)
 
         val pin = settings.amtelPin.first()
@@ -151,7 +160,10 @@ class UssdQueueManager internal constructor(
         )
         transactionRepository.updateUssdCode(request.transactionId, displayUssdCode)
 
-        if (overlayEnabled && overlayController.awaitCancel(request, displayUssdCode, OVERLAY_COUNTDOWN_MS)) {
+        val overlayCountdownMs = settings.overlayCountdownSeconds.first() * 1000L
+        if (overlayEnabled && overlayCountdownMs > 0 &&
+            overlayController.awaitCancel(request, displayUssdCode, overlayCountdownMs)
+        ) {
             transactionRepository.updateStatus(
                 request.transactionId,
                 TransactionStatus.DISMISSED,
@@ -172,6 +184,11 @@ class UssdQueueManager internal constructor(
             markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
         }
+        // A call may have started during the overlay countdown; never send USSD into it.
+        if (!callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
+            markFailed(request, CALL_IN_PROGRESS_MESSAGE)
+            return
+        }
 
         val result = dispatcher.dispatch(
             ussdCode = ussdCode,
@@ -184,7 +201,13 @@ class UssdQueueManager internal constructor(
             transactionRepository.markSent(request.transactionId, sentAt)
             scheduleConfirmationTimeout(request.transactionId, sentAt)
         } else {
-            markFailed(request, result.exceptionOrNull()?.message ?: "Unknown error")
+            val error = result.exceptionOrNull()
+            val message = error?.message ?: "Unknown error"
+            if (error is UssdDispatchException.Uncertain) {
+                markUncertain(request, message)
+            } else {
+                markFailed(request, message)
+            }
         }
 
         delay(delayMs)
@@ -198,17 +221,31 @@ class UssdQueueManager internal constructor(
         )
     }
 
+    /**
+     * USSD may have reached the network, so the money may already have moved. Retrying without
+     * checking would risk a double recharge, so the row waits in a non-retryable state.
+     */
+    private suspend fun markUncertain(request: RechargeRequest, message: String) {
+        transactionRepository.updateStatus(request.transactionId, TransactionStatus.UNCERTAIN, message)
+        notificationHelper.showAlert(
+            "Check the Amtel balance",
+            "${request.customerName}: $message"
+        )
+    }
+
     private fun scheduleConfirmationTimeout(transactionId: Long, sentAt: Long) {
         scope.launch {
             val remainingMs = (sentAt + CONFIRMATION_TIMEOUT_MS - System.currentTimeMillis())
                 .coerceAtLeast(0)
             delay(remainingMs)
-            transactionRepository.failIfAwaitingConfirmationTimedOut(transactionId, sentAt)
+            transactionRepository.markUncertainIfAwaitingConfirmationTimedOut(transactionId, sentAt)
         }
     }
 
     private companion object {
         const val CONFIRMATION_TIMEOUT_MS = 60_000L
-        const val OVERLAY_COUNTDOWN_MS = 10_000L
+        const val CALL_IDLE_TIMEOUT_MS = 60_000L
+        const val CALL_IN_PROGRESS_MESSAGE =
+            "A call is in progress. Recharge not sent; try again after the call."
     }
 }

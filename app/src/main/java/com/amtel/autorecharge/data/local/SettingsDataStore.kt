@@ -56,6 +56,7 @@ class SettingsDataStore @Inject constructor(
         val MASTER_SWITCH = booleanPreferencesKey("cdar_master_switch")
         val AMTEL_PIN = stringPreferencesKey("cdar_amtel_pin")
         val APP_LOCK_PIN = stringPreferencesKey("cdar_app_lock_pin")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("cdar_app_lock_enabled")
         val APP_LOCK_BIOMETRICS = booleanPreferencesKey("cdar_app_lock_biometrics")
         val APP_LOCK_TIMEOUT_MS = longPreferencesKey("cdar_app_lock_timeout_ms")
         val AMTEL_SUBSCRIPTION_ID = intPreferencesKey("cdar_amtel_subscription_id")
@@ -72,6 +73,7 @@ class SettingsDataStore @Inject constructor(
         val THEME_MODE = stringPreferencesKey("cdar_theme_mode")
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
+        val OVERLAY_COUNTDOWN_SECONDS = intPreferencesKey("cdar_overlay_countdown_seconds")
 
         val PENDING_WIPE = booleanPreferencesKey("cdar_pending_wipe")
         val WIPE_REASON = stringPreferencesKey("cdar_wipe_reason")
@@ -85,6 +87,9 @@ class SettingsDataStore @Inject constructor(
 
     val appLockPin: Flow<String> = dataStore.data
         .map { decryptPin(it[Keys.APP_LOCK_PIN].orEmpty()) ?: APP_LOCK_PIN_UNREADABLE }
+
+    val appLockEnabled: Flow<Boolean> = dataStore.data
+        .map { it[Keys.APP_LOCK_ENABLED] ?: true }
 
     val appLockBiometrics: Flow<Boolean> = dataStore.data
         .map { it[Keys.APP_LOCK_BIOMETRICS] ?: false }
@@ -151,6 +156,9 @@ class SettingsDataStore @Inject constructor(
     override val overlayEnabled: Flow<Boolean> = dataStore.data
         .map { it[Keys.OVERLAY_ENABLED] ?: true }
 
+    override val overlayCountdownSeconds: Flow<Int> = dataStore.data
+        .map { it[Keys.OVERLAY_COUNTDOWN_SECONDS] ?: DEFAULT_OVERLAY_COUNTDOWN_SECONDS }
+
     override suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
     }
@@ -161,6 +169,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setAppLockPin(pin: String) {
         dataStore.edit { it[Keys.APP_LOCK_PIN] = encryptPin(pin) }
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.APP_LOCK_ENABLED] = enabled }
     }
 
     suspend fun setAppLockBiometrics(enabled: Boolean) {
@@ -248,6 +260,12 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setOverlayEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.OVERLAY_ENABLED] = enabled }
+    }
+
+    suspend fun setOverlayCountdownSeconds(seconds: Int) {
+        val allowed = seconds.takeIf { it in OVERLAY_COUNTDOWN_OPTIONS_SECONDS }
+            ?: DEFAULT_OVERLAY_COUNTDOWN_SECONDS
+        dataStore.edit { it[Keys.OVERLAY_COUNTDOWN_SECONDS] = allowed }
     }
 
     suspend fun setPendingWipe(pending: Boolean) {
@@ -344,6 +362,8 @@ class SettingsDataStore @Inject constructor(
             10 * 60 * 1000L,
             30 * 60 * 1000L
         )
+        const val DEFAULT_OVERLAY_COUNTDOWN_SECONDS = 10
+        val OVERLAY_COUNTDOWN_OPTIONS_SECONDS = listOf(0, 5, 10)
         val DEFAULT_SAHAL = listOf("898")
         val DEFAULT_MYCASH = listOf("MYCASH")
         val DEFAULT_AMTEL_CONFIRM = listOf("913")

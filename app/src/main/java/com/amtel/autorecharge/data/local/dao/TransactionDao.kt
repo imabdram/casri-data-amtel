@@ -29,7 +29,7 @@ interface TransactionDao {
             :statusFilter = 'ALL'
             OR (:statusFilter = 'CONFIRMED' AND status = 'CONFIRMED')
             OR (:statusFilter = 'PENDING' AND status IN ('SENT', 'SENDING', 'QUEUED'))
-            OR (:statusFilter = 'FAILED' AND status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED'))
+            OR (:statusFilter = 'FAILED' AND status IN ('FAILED', 'UNCERTAIN', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED'))
           )
           AND (
             :search = ''
@@ -54,7 +54,7 @@ interface TransactionDao {
             COUNT(*) AS allCount,
             COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS confirmedCount,
             COALESCE(SUM(CASE WHEN status IN ('SENT', 'SENDING', 'QUEUED') THEN 1 ELSE 0 END), 0) AS pendingCount,
-            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED') THEN 1 ELSE 0 END), 0) AS failedCount
+            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'UNCERTAIN', 'INVALID_AMOUNT', 'MANUAL_REVIEW', 'DISMISSED') THEN 1 ELSE 0 END), 0) AS failedCount
         FROM transactions
         """
     )
@@ -101,7 +101,7 @@ interface TransactionDao {
         SELECT * FROM transactions
         WHERE rechargeNumber = :rechargeNumber
           AND amount = :amount
-          AND status IN ('FAILED', 'MANUAL_REVIEW')
+          AND status IN ('FAILED', 'UNCERTAIN', 'MANUAL_REVIEW')
           AND timestamp >= :since
         ORDER BY timestamp DESC
         LIMIT 1
@@ -116,7 +116,7 @@ interface TransactionDao {
     @Query(
         """
         SELECT * FROM transactions 
-        WHERE status IN ('SENDING', 'SENT') 
+        WHERE status IN ('SENDING', 'SENT', 'UNCERTAIN')
           AND rechargeNumber = :rechargeNumber 
           AND amount = :amount
         ORDER BY timestamp DESC 
@@ -170,7 +170,7 @@ interface TransactionDao {
             COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS todayRecharges,
             COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0.0 END), 0.0) AS todayTotal,
             COALESCE(SUM(CASE WHEN status IN ('SENT', 'SENDING', 'QUEUED') THEN 1 ELSE 0 END), 0) AS pendingCount,
-            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW') THEN 1 ELSE 0 END), 0) AS failedCount
+            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'UNCERTAIN', 'INVALID_AMOUNT', 'MANUAL_REVIEW') THEN 1 ELSE 0 END), 0) AS failedCount
         FROM transactions
         WHERE timestamp >= :startOfDay
         """
@@ -185,7 +185,7 @@ interface TransactionDao {
     )
     suspend fun getTodayStats(startOfDay: Long): TodayStats
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('FAILED', 'INVALID_AMOUNT', 'MANUAL_REVIEW')")
+    @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('FAILED', 'UNCERTAIN', 'INVALID_AMOUNT', 'MANUAL_REVIEW')")
     fun getActionNeededCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING')")
@@ -251,11 +251,12 @@ interface TransactionDao {
     @Query(
         """
         UPDATE transactions
-        SET status = 'FAILED', errorMessage = 'Confirmation timeout'
+        SET status = 'UNCERTAIN',
+            errorMessage = 'Confirmation timeout. Check the Amtel balance before retrying.'
         WHERE id = :id AND status = 'SENT' AND sentAt = :sentAt
         """
     )
-    suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Int
+    suspend fun markUncertainIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Int
 
     @Query(
         """

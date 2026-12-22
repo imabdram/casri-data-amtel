@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +77,7 @@ internal enum class UnknownPaymentFilter {
 }
 
 @Composable
-fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
+fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel, reselectSignal: Long = 0L) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     var selectedPayment by remember { mutableStateOf<UnknownPaymentEntity?>(null) }
@@ -99,13 +101,17 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
             now = System.currentTimeMillis()
         }
     }
-    val todayCount = state.payments.count { it.timestamp >= startOfDay(now) }
-    val selectedPayments = state.payments.filter { it.id in selectedIds }
-    val reasons = remember(state.payments, state.customers) {
-        state.payments.associate { it.id to unknownPaymentReason(it, state.customers) }
+    // A payment whose number already belongs to one enabled customer is no longer unknown.
+    val payments = remember(state.payments, state.customers) {
+        state.payments.filter { unknownPaymentOwner(it, state.customers) == null }
     }
-    val matchableIds = remember(state.payments, state.customers) {
-        matchableCustomerIds(state.payments, state.customers)
+    val todayCount = payments.count { it.timestamp >= startOfDay(now) }
+    val selectedPayments = payments.filter { it.id in selectedIds }
+    val reasons = remember(payments, state.customers) {
+        payments.associate { it.id to unknownPaymentReason(it, state.customers) }
+    }
+    val matchableIds = remember(payments, state.customers) {
+        matchableCustomerIds(payments, state.customers)
     }
 
     fun dismissWithUndo(payments: List<UnknownPaymentEntity>, message: String) {
@@ -155,7 +161,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                     filter = selectedFilter
                 ),
                 trailing = {
-                    if (state.payments.isNotEmpty()) {
+                    if (payments.isNotEmpty()) {
                         TextButton(onClick = { if (selectionMode) leaveSelection() else selectionMode = true }) {
                             Text(if (selectionMode) "Cancel" else "Select")
                         }
@@ -165,7 +171,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
 
             Box(modifier = Modifier.weight(1f)) {
                 UnknownPaymentsList(
-                    payments = state.payments,
+                    payments = payments,
                     selectedFilter = selectedFilter,
                     onFilterChange = { selectedFilter = it },
                     onAddCustomer = { selectedPayment = it },
@@ -183,6 +189,7 @@ fun UnknownPaymentsScreen(viewModel: UnknownPaymentsViewModel) {
                     onGroupByPayerChange = { groupByPayer = it },
                     reasons = reasons,
                     matchableIds = matchableIds,
+                    reselectSignal = reselectSignal,
                     onToggleSelection = { payment ->
                         selectedIds = if (payment.id in selectedIds) {
                             selectedIds - payment.id
@@ -334,21 +341,42 @@ internal fun filterUnknownPayments(
             formatMoney(payment.amount).contains(query, ignoreCase = true))
 }
 
-/** Why a payment is still unknown, using the same numbers the receiver matches. */
+/**
+ * Why a payment is still unknown, using the same numbers the receiver matches. Null when no
+ * customer has the number, because that is the default case for this tab.
+ */
 internal fun unknownPaymentReason(
     payment: UnknownPaymentEntity,
     customers: List<CustomerEntity>
-): String {
-    val number = PhoneNormalizer.normalize(payment.payingNumber)
-    val matches = customers.filter { customer ->
-        listOfNotNull(customer.payingNumber, customer.payingNumber2, customer.rechargeNumber)
-            .any { PhoneNormalizer.normalize(it) == number }
-    }
+): String? {
+    val matches = matchingCustomers(payment, customers)
     return when {
-        matches.isEmpty() -> "No customer has this number"
+        matches.isEmpty() -> null
         matches.size > 1 -> "This number is shared by ${matches.size} customers"
         !matches.single().isEnabled -> "${matches.single().name} has receiving payments off"
         else -> "This number now belongs to ${matches.single().name}"
+    }
+}
+
+/**
+ * The enabled customer that owns the payment number, if exactly one does. Such a payment is no
+ * longer unknown and is hidden from the tab.
+ */
+internal fun unknownPaymentOwner(
+    payment: UnknownPaymentEntity,
+    customers: List<CustomerEntity>
+): CustomerEntity? = matchingCustomers(payment, customers)
+    .singleOrNull()
+    ?.takeIf { it.isEnabled }
+
+private fun matchingCustomers(
+    payment: UnknownPaymentEntity,
+    customers: List<CustomerEntity>
+): List<CustomerEntity> {
+    val number = PhoneNormalizer.normalize(payment.payingNumber)
+    return customers.filter { customer ->
+        listOfNotNull(customer.payingNumber, customer.payingNumber2, customer.rechargeNumber)
+            .any { PhoneNormalizer.normalize(it) == number }
     }
 }
 
@@ -389,8 +417,9 @@ internal fun UnknownPaymentsList(
     onToggleSelection: (UnknownPaymentEntity) -> Unit = {},
     groupByPayer: Boolean = false,
     onGroupByPayerChange: (Boolean) -> Unit = {},
-    reasons: Map<Long, String> = emptyMap(),
-    matchableIds: Set<Long> = emptySet()
+    reasons: Map<Long, String?> = emptyMap(),
+    matchableIds: Set<Long> = emptySet(),
+    reselectSignal: Long = 0L
 ) {
     val startOfToday = startOfDay(now)
     val todayPayments = payments.filter { it.timestamp >= startOfToday }
@@ -405,6 +434,16 @@ internal fun UnknownPaymentsList(
     val query = searchQuery.trim()
     val filteredPayments = filterUnknownPayments(visiblePayments, query, providerFilter)
     val filtersActive = query.isNotEmpty() || providerFilter != null
+    val listState = rememberLazyListState()
+
+    // Tapping the Unknown tab again returns the list to its head.
+    var handledReselect by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(reselectSignal, filteredPayments.size) {
+        if (reselectSignal > handledReselect && filteredPayments.isNotEmpty()) {
+            handledReselect = reselectSignal
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CasriSearchField(
@@ -498,6 +537,7 @@ internal fun UnknownPaymentsList(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(
                     start = CasriSpacing.Section,
                     end = CasriSpacing.Section,

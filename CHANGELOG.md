@@ -2,6 +2,14 @@
 
 # Unreleased
 
+- Settings and customer form polish: the App lock section has an on/off switch (the saved PIN is kept when it is off), a new collapsible **Overlay countdown** setting chooses 0, 5 or 10 seconds for the recharge cancel window (0 skips the overlay), and the Add customer plan cards no longer repeat "Zone 1/Zone 2" after the USSD code because the group heading already shows it. Full unit suite, `assembleDebug` and `assembleDebugAndroidTest` pass; no device visual check.
+
+- Safer recharge when a call interrupts USSD: the queue waits for an active call to end (up to 60 seconds) before showing the overlay or sending, and a call that starts during a silent USSD request aborts it immediately instead of waiting for the timeout. USSD response text is now classified, so a menu, prompt or rejection is never treated as a completed send. Anything issued but unconfirmed (call interruption, timeout, failure code, prompt, or the 60-second confirmation timeout) becomes the new **UNCERTAIN** status: it is not a one-tap retry, shows "Check balance", warns to verify the Amtel balance, and can still be confirmed by a late confirmation SMS. Added classifier and queue-outcome unit tests; the full unit suite and `assembleDebug` pass; no device verification.
+
+- Amtel airtime top-up notices now update the EVC balance: the `913` parser reads `Now your balance is $+10.25` (E-voucher top-ups) as the current balance, in addition to `New EVC balance is` and `New CPS account balance is`. Before, the message was recognized but the Dashboard kept the old balance. Added a parser test; full unit suite passes.
+
+- Tapping the tab you are already on now scrolls it back to the top on every tab: Dashboard and Settings return to the top of the page, and Unknown payments returns to the top of its list (Customers and Transactions already did). Uses the existing tab-reselect signal (`TAB_RESELECT_KEY`); `assembleDebug` passes.
+
 - Unknown payments: "Match to existing customer" now appears only when a customer with the same name exists (case- and whitespace-insensitive). Cards with no name match skip the action and are shorter. Added `matchableCustomerIds` with a unit test; unit suite (322 tests), `assembleDebug` and `assembleDebugAndroidTest` pass.
 
 - Compact search and filter strip on Customers, Unknown payments and Transactions: the shared search field is 48dp (was 56dp), filter chips are 32dp (was 36dp), and the segmented control is 44dp tall (was ~52dp), giving roughly 40dp more list space. Unit suite (321 tests), `assembleDebug` and `assembleDebugAndroidTest` pass; no device visual check.

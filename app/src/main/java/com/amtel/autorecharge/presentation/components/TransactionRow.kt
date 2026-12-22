@@ -43,12 +43,15 @@ data class TransactionRowAttention(
 /** Short, user-facing reason for statuses that need attention. Never exposes raw SMS or stack traces. */
 fun TransactionListItem.attention(): TransactionRowAttention {
     val needsAttention = status == TransactionStatus.FAILED ||
+        status == TransactionStatus.UNCERTAIN ||
         status == TransactionStatus.MANUAL_REVIEW ||
         status == TransactionStatus.INVALID_AMOUNT
     if (!needsAttention) return TransactionRowAttention(reason = null, canRetry = false)
     val fallback = when (status) {
         TransactionStatus.FAILED ->
             "Recharge not completed. Open details to check it before retrying."
+        TransactionStatus.UNCERTAIN ->
+            "Recharge outcome is unclear. Check the Amtel balance before retrying."
         TransactionStatus.MANUAL_REVIEW ->
             "Payment needs review before another recharge is sent."
         TransactionStatus.INVALID_AMOUNT ->

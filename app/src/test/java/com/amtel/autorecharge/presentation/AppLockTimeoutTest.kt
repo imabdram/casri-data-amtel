@@ -63,4 +63,11 @@ class AppLockTimeoutTest {
         assertTrue(AppLockTimeout.shouldShowLock("1234", unlocked = false))
         assertFalse(AppLockTimeout.shouldShowLock("1234", unlocked = true))
     }
+
+    @Test
+    fun `turned off app lock never covers the ui`() {
+        assertFalse(
+            AppLockTimeout.shouldShowLock("1234", unlocked = false, enabled = false)
+        )
+    }
 }

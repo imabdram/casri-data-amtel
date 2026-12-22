@@ -143,6 +143,7 @@ class MainActivity : FragmentActivity() {
                 // Null until the stored PIN has actually been read, so a cold start can never
                 // briefly treat the app as unlocked before DataStore emits.
                 val appLockPin = appLockPinValue.takeIf { it != APP_LOCK_PIN_NOT_LOADED }
+                val appLockEnabled by settings.appLockEnabled.collectAsStateWithLifecycle(initialValue = true)
                 val appLockBiometrics by settings.appLockBiometrics.collectAsStateWithLifecycle(initialValue = false)
                 val appLockTimeoutMs by settings.appLockTimeoutMs.collectAsStateWithLifecycle(
                     initialValue = SettingsDataStore.DEFAULT_APP_LOCK_TIMEOUT_MS
@@ -228,7 +229,8 @@ class MainActivity : FragmentActivity() {
                 )
                 Box {
                     val pin = appLockPin
-                    val locked = pin != null && AppLockTimeout.shouldShowLock(pin, appUnlocked)
+                    val locked = pin != null &&
+                        AppLockTimeout.shouldShowLock(pin, appUnlocked, enabled = appLockEnabled)
                     if (locked) {
                         AppLockScreen(
                             expectedPin = pin,

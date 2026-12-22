@@ -2,6 +2,7 @@ package com.amtel.autorecharge.di
 
 import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.SettingsDataStore
+import com.amtel.autorecharge.domain.usecase.CallStateMonitor
 import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
@@ -9,6 +10,7 @@ import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.notification.NotificationHelper
+import com.amtel.autorecharge.service.AndroidCallStateMonitor
 import com.amtel.autorecharge.service.AndroidRechargeOverlayController
 import com.amtel.autorecharge.service.AndroidUssdDispatcher
 import com.amtel.autorecharge.service.UssdQueueManager
@@ -45,4 +47,8 @@ object PinPrivacySeamsModule {
     @Provides
     @Singleton
     fun provideRechargeOverlayController(controller: AndroidRechargeOverlayController): RechargeOverlayController = controller
+
+    @Provides
+    @Singleton
+    fun provideCallStateMonitor(monitor: AndroidCallStateMonitor): CallStateMonitor = monitor
 }

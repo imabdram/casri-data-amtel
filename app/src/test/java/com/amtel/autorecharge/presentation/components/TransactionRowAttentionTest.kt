@@ -44,6 +44,14 @@ class TransactionRowAttentionTest {
     }
 
     @Test
+    fun `uncertain row warns to check the balance and has no one-tap retry`() {
+        val attention = item(TransactionStatus.UNCERTAIN).attention()
+
+        assertTrue(attention.reason!!.contains("balance"))
+        assertFalse(attention.canRetry)
+    }
+
+    @Test
     fun `manual review row shows reason without a one-tap retry`() {
         val attention = item(TransactionStatus.MANUAL_REVIEW, "Possible duplicate recharge").attention()
 

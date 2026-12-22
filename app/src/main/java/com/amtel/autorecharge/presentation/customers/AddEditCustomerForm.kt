@@ -453,11 +453,6 @@ private fun PlanOption(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PlanCodeKeycap(plan.ussdCode())
-                Text(
-                    text = planZone(plan),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
@@ -891,8 +886,4 @@ private fun requiredNumberError(
     validate: (String) -> String?
 ): String? = if (raw.isBlank()) "Enter $fieldName." else validate(raw)
 
-private fun planZone(plan: PlanType): String = when (plan) {
-    PlanType.BULAAL, PlanType.TANAAD_ZONE_1 -> "Zone 1"
-    PlanType.BULAAL_LITE, PlanType.TANAAD_ZONE_2 -> "Zone 2"
-}
 

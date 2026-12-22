@@ -18,6 +18,9 @@ object AppLockTimeout {
     fun initialUnlocked(storedPin: String?): Boolean? = storedPin?.let { it.isBlank() }
 
     /** Whether the full-screen lock must cover the UI right now. */
-    fun shouldShowLock(storedPin: String?, unlocked: Boolean): Boolean =
-        storedPin != null && storedPin.isNotBlank() && !unlocked
+    fun shouldShowLock(
+        storedPin: String?,
+        unlocked: Boolean,
+        enabled: Boolean = true
+    ): Boolean = enabled && storedPin != null && storedPin.isNotBlank() && !unlocked
 }

@@ -4,6 +4,7 @@ import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.domain.model.RechargeRequest
+import com.amtel.autorecharge.domain.usecase.CallStateMonitor
 import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
@@ -21,6 +22,7 @@ open class FakeRechargeSettings(pin: String = SYNTHETIC_PIN) : RechargeSettings 
     override val amtelSimNotOnDevice = MutableStateFlow(false)
     override val ussdDelayMs = MutableStateFlow(0)
     override val overlayEnabled = MutableStateFlow(false)
+    override val overlayCountdownSeconds = MutableStateFlow(10)
     override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
     override suspend fun setLatestEvcBalance(balance: Double) = Unit
@@ -67,6 +69,17 @@ class FakeUssdDispatcher : UssdDispatcher {
     ): Result<Unit> {
         calls += FakeDispatch(ussdCode, subscriptionId, silent)
         return Result.success(Unit)
+    }
+}
+
+class FakeCallStateMonitor(var callActive: Boolean = false) : CallStateMonitor {
+    var idleChecks = 0
+
+    override fun isCallActive(): Boolean = callActive
+
+    override suspend fun awaitIdle(timeoutMs: Long): Boolean {
+        idleChecks++
+        return !callActive
     }
 }
 

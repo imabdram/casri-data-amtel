@@ -28,8 +28,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,11 +70,22 @@ fun DashboardScreen(
     onOpenCustomers: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenAccount: () -> Unit
+    onOpenAccount: () -> Unit,
+    reselectSignal: Long = 0L
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val scrollState = rememberScrollState()
+
+    // Tapping the Dashboard tab again returns the page to its top.
+    var handledReselect by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(reselectSignal) {
+        if (reselectSignal > handledReselect) {
+            handledReselect = reselectSignal
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -101,7 +116,7 @@ fun DashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(horizontal = CasriSpacing.Section)
                         .padding(bottom = CasriSpacing.Hero),
                     verticalArrangement = Arrangement.spacedBy(CasriSpacing.Large)

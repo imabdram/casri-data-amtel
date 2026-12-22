@@ -5,27 +5,36 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.online.OnlineSessionStore
+import com.amtel.autorecharge.domain.model.UssdDispatchException
+import com.amtel.autorecharge.domain.usecase.CallStateMonitor
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
+import com.amtel.autorecharge.domain.ussd.UssdResponseClassifier
+import com.amtel.autorecharge.domain.ussd.UssdResponseKind
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.Dispatchers
-import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.resume
 
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 class AndroidUssdDispatcher @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val sessionStore: OnlineSessionStore
+    private val sessionStore: OnlineSessionStore,
+    private val callStateMonitor: CallStateMonitor
 ) : UssdDispatcher {
 
     override suspend fun dispatch(
@@ -35,7 +44,9 @@ class AndroidUssdDispatcher @Inject constructor(
     ): Result<Unit> {
         // Last line before USSD: never send for a signed-out or erased account.
         if (sessionStore.get() == null) {
-            return Result.failure(IllegalStateException("Sign in to send a recharge."))
+            return Result.failure(
+                UssdDispatchException.NotSent("Sign in to send a recharge.")
+            )
         }
         // Never dial through a stale stored ID after a SIM is removed or moved. If phone-state
         // access is unavailable, keep the existing dispatcher behavior and let telephony fail.
@@ -48,8 +59,15 @@ class AndroidUssdDispatcher @Inject constructor(
         }.getOrNull()
         if (activeSubscriptionIds != null && subscriptionId !in activeSubscriptionIds) {
             return Result.failure(
-                IllegalStateException(
+                UssdDispatchException.NotSent(
                     "The selected Amtel SIM is no longer available. Select it again in Settings."
+                )
+            )
+        }
+        if (callStateMonitor.isCallActive()) {
+            return Result.failure(
+                UssdDispatchException.NotSent(
+                    "A call is in progress. Recharge not sent; try again after the call."
                 )
             )
         }
@@ -67,45 +85,97 @@ class AndroidUssdDispatcher @Inject constructor(
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            return@withContext Result.failure(SecurityException("CALL_PHONE permission missing"))
+            return@withContext Result.failure(
+                UssdDispatchException.NotSent("CALL_PHONE permission missing")
+            )
         }
 
         val telephony = context.getSystemService(TelephonyManager::class.java)
-            .createForSubscriptionId(subId)
+            ?.createForSubscriptionId(subId)
+            ?: return@withContext Result.failure(
+                UssdDispatchException.NotSent(
+                    "The selected Amtel SIM is unavailable for USSD. Select it again in Settings."
+                )
+            )
 
-        withTimeoutOrNull(USSD_CALLBACK_TIMEOUT_MS) {
-            suspendCancellableCoroutine<Result<Unit>> { continuation ->
-                telephony.sendUssdRequest(
-                    ussdCode,
-                    object : TelephonyManager.UssdResponseCallback() {
-                        override fun onReceiveUssdResponse(
-                            telephony: TelephonyManager,
-                            request: String,
-                            response: CharSequence
-                        ) {
-                            if (continuation.isActive) {
-                                continuation.resume(Result.success(Unit), onCancellation = null)
-                            }
-                        }
-
-                        override fun onReceiveUssdResponseFailed(
-                            telephony: TelephonyManager,
-                            request: String,
-                            failureCode: Int
-                        ) {
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    Result.failure(Exception("USSD failed with code $failureCode")),
-                                    onCancellation = null
+        val response = CompletableDeferred<Result<Unit>>()
+        try {
+            telephony.sendUssdRequest(
+                ussdCode,
+                object : TelephonyManager.UssdResponseCallback() {
+                    override fun onReceiveUssdResponse(
+                        telephony: TelephonyManager,
+                        request: String,
+                        responseText: CharSequence
+                    ) {
+                        val text = responseText.toString()
+                        response.complete(
+                            when (UssdResponseClassifier.classify(text)) {
+                                UssdResponseKind.COMPLETED -> Result.success(Unit)
+                                UssdResponseKind.INTERACTIVE_PROMPT -> Result.failure(
+                                    UssdDispatchException.Uncertain(
+                                        "USSD asked for another step. Check the Amtel balance before retrying."
+                                    )
+                                )
+                                UssdResponseKind.ERROR -> Result.failure(
+                                    UssdDispatchException.NotSent(
+                                        "USSD was rejected: ${text.take(MAX_RESPONSE_CHARS)}"
+                                    )
                                 )
                             }
-                        }
-                    },
-                    android.os.Handler(android.os.Looper.getMainLooper())
+                        )
+                    }
+
+                    override fun onReceiveUssdResponseFailed(
+                        telephony: TelephonyManager,
+                        request: String,
+                        failureCode: Int
+                    ) {
+                        // The request reached the network but failed; money may still have moved.
+                        response.complete(
+                            Result.failure(
+                                UssdDispatchException.Uncertain(
+                                    "USSD failed with code $failureCode. Check the Amtel balance before retrying."
+                                )
+                            )
+                        )
+                    }
+                },
+                Handler(Looper.getMainLooper())
+            )
+        } catch (error: Exception) {
+            return@withContext Result.failure(
+                UssdDispatchException.NotSent(
+                    error.message ?: "USSD could not be started. Try again."
                 )
+            )
+        }
+
+        withTimeoutOrNull(USSD_CALLBACK_TIMEOUT_MS) {
+            coroutineScope {
+                // A call interrupts the USSD session. Fail fast with an uncertain outcome
+                // instead of waiting for the full timeout.
+                val callWatcher = launch {
+                    while (isActive) {
+                        if (callStateMonitor.isCallActive()) {
+                            response.complete(
+                                Result.failure(
+                                    UssdDispatchException.Uncertain(
+                                        "A call interrupted this USSD session. Check the Amtel balance before retrying."
+                                    )
+                                )
+                            )
+                            return@launch
+                        }
+                        delay(CALL_POLL_INTERVAL_MS)
+                    }
+                }
+                response.await().also { callWatcher.cancel() }
             }
         } ?: Result.failure(
-            TimeoutException("USSD request timed out. Check the Amtel account before retrying.")
+            UssdDispatchException.Uncertain(
+                "USSD request timed out. Check the Amtel account before retrying."
+            )
         )
     }
 
@@ -117,21 +187,27 @@ class AndroidUssdDispatcher @Inject constructor(
             val handle = telecomManager.callCapablePhoneAccounts.firstOrNull { account ->
                 account.id == subId.toString() || account.id.substringAfterLast(':') == subId.toString()
             } ?: return Result.failure(
-                IllegalStateException("The selected Amtel SIM is unavailable for USSD. Select it again in Settings.")
+                UssdDispatchException.NotSent(
+                    "The selected Amtel SIM is unavailable for USSD. Select it again in Settings."
+                )
             )
             intent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
             context.startActivity(intent)
             Result.success(Unit)
         } catch (e: SecurityException) {
-            Result.failure(e)
+            Result.failure(UssdDispatchException.NotSent(e.message ?: "Calling permission missing"))
         } catch (e: android.content.ActivityNotFoundException) {
-            Result.failure(e)
+            Result.failure(
+                UssdDispatchException.NotSent("No phone app can open USSD. Try again.")
+            )
         } catch (e: IllegalArgumentException) {
-            Result.failure(e)
+            Result.failure(UssdDispatchException.NotSent(e.message ?: "Invalid USSD code"))
         }
     }
 
     private companion object {
         const val USSD_CALLBACK_TIMEOUT_MS = 30_000L
+        const val CALL_POLL_INTERVAL_MS = 500L
+        const val MAX_RESPONSE_CHARS = 120
     }
 }

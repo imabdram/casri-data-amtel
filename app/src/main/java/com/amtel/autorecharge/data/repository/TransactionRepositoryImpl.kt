@@ -190,10 +190,10 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.updateUssdCode(id, ussdCode)
     }
 
-    override suspend fun failIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean =
+    override suspend fun markUncertainIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean =
         withContext(Dispatchers.IO) {
             database.withTransaction {
-                val changed = transactionDao.failIfAwaitingConfirmationTimedOut(id, sentAt) > 0
+                val changed = transactionDao.markUncertainIfAwaitingConfirmationTimedOut(id, sentAt) > 0
                 if (changed) touchAndEnqueue(id)
                 changed
             }

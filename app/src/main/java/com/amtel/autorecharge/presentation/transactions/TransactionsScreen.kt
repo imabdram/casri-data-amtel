@@ -290,11 +290,19 @@ fun TransactionsScreen(viewModel: TransactionsViewModel, reselectSignal: Long = 
 
     state.selectedTransaction?.let { transaction ->
         val retryTitle = stringResource(R.string.transactions_retry_title)
-        val retryMessage = stringResource(
-            R.string.transactions_retry_message,
-            formatMoney(transaction.amount),
-            transaction.rechargeNumber
-        )
+        val retryMessage = if (transaction.status == TransactionStatus.UNCERTAIN) {
+            stringResource(
+                R.string.transactions_retry_uncertain_message,
+                formatMoney(transaction.amount),
+                transaction.rechargeNumber
+            )
+        } else {
+            stringResource(
+                R.string.transactions_retry_message,
+                formatMoney(transaction.amount),
+                transaction.rechargeNumber
+            )
+        }
         val retryLabel = stringResource(R.string.common_retry)
         val approveTitle = stringResource(R.string.transactions_approve_title)
         val approveMessage = stringResource(
@@ -471,6 +479,14 @@ private fun TransactionDetailsSheet(
                         ?: "This payment may duplicate a recent recharge. Approving queues a new recharge."
                 )
             }
+            if (transaction.status == TransactionStatus.UNCERTAIN) {
+                CasriBanner(
+                    tone = CasriBannerTone.ERROR,
+                    title = "Check the Amtel balance",
+                    message = transaction.errorMessage
+                        ?: "The last recharge may already have been sent. Retrying can recharge twice."
+                )
+            }
             if (transaction.status == TransactionStatus.FAILED ||
                 transaction.status == TransactionStatus.INVALID_AMOUNT
             ) {
@@ -533,6 +549,11 @@ private fun TransactionDetailsSheet(
             when (transaction.status) {
                 TransactionStatus.FAILED -> {
                     CasriPrimaryButton(text = "Retry recharge", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                    CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
+                }
+
+                TransactionStatus.UNCERTAIN -> {
+                    CasriSecondaryButton(text = "Retry anyway", onClick = onRetry, modifier = Modifier.fillMaxWidth())
                     CasriTextAction(text = "Dismiss transaction", onClick = onDismissTransaction)
                 }
 

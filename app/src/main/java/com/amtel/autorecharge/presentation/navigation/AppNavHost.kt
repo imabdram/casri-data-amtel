@@ -77,13 +77,17 @@ fun AppNavHost(
             popEnterTransition = { fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) },
             popExitTransition = { fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) }
         ) {
-            composable(Screen.Dashboard.route) {
+            composable(Screen.Dashboard.route) { entry ->
+                val reselectSignal by entry.savedStateHandle
+                    .getStateFlow(TAB_RESELECT_KEY, 0L)
+                    .collectAsStateWithLifecycle()
                 DashboardScreen(
                     viewModel = hiltViewModel(),
                     onOpenCustomers = { navController.navigateToTopLevel(Screen.Customers.route) },
                     onOpenTransactions = { navController.navigateToTopLevel(Screen.Transactions.route) },
                     onOpenSettings = { navController.navigateToTopLevel(Screen.Settings.route) },
-                    onOpenAccount = { navController.navigate(Screen.Account.route) }
+                    onOpenAccount = { navController.navigate(Screen.Account.route) },
+                    reselectSignal = reselectSignal
                 )
             }
             composable(Screen.Transactions.route) { entry ->
@@ -95,8 +99,15 @@ fun AppNavHost(
                     reselectSignal = reselectSignal
                 )
             }
-            composable(Screen.Settings.route) {
-                SettingsScreen(viewModel = hiltViewModel(), onOpenAccount = { navController.navigate(Screen.Account.route) })
+            composable(Screen.Settings.route) { entry ->
+                val reselectSignal by entry.savedStateHandle
+                    .getStateFlow(TAB_RESELECT_KEY, 0L)
+                    .collectAsStateWithLifecycle()
+                SettingsScreen(
+                    viewModel = hiltViewModel(),
+                    onOpenAccount = { navController.navigate(Screen.Account.route) },
+                    reselectSignal = reselectSignal
+                )
             }
             composable(Screen.Customers.route) { entry ->
                 val reselectSignal by entry.savedStateHandle
@@ -107,8 +118,14 @@ fun AppNavHost(
                     reselectSignal = reselectSignal
                 )
             }
-            composable(Screen.UnknownPayments.route) {
-                UnknownPaymentsScreen(viewModel = hiltViewModel())
+            composable(Screen.UnknownPayments.route) { entry ->
+                val reselectSignal by entry.savedStateHandle
+                    .getStateFlow(TAB_RESELECT_KEY, 0L)
+                    .collectAsStateWithLifecycle()
+                UnknownPaymentsScreen(
+                    viewModel = hiltViewModel(),
+                    reselectSignal = reselectSignal
+                )
             }
             composable(
                 route = Screen.Account.route,

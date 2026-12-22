@@ -18,6 +18,7 @@ interface RechargeSettings {
     val amtelSimNotOnDevice: Flow<Boolean>
     val ussdDelayMs: Flow<Int>
     val overlayEnabled: Flow<Boolean>
+    val overlayCountdownSeconds: Flow<Int>
     val externalReviewWindowMs: Flow<Int>
     suspend fun setLatestEvcBalance(balance: Double)
 }
@@ -46,6 +47,14 @@ interface UssdDispatcher {
         subscriptionId: Int,
         silent: Boolean
     ): Result<Unit>
+}
+
+/** Tells whether a phone call may interrupt (or already blocks) a USSD session. */
+interface CallStateMonitor {
+    fun isCallActive(): Boolean
+
+    /** Waits until no call is active. Returns false when [timeoutMs] passes first. */
+    suspend fun awaitIdle(timeoutMs: Long): Boolean
 }
 
 interface RechargeOverlayController {
