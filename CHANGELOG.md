@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Fixed double recharge when retrying after a call interrupts USSD: retries now use an atomic DB gate (`claimForRetry`) so only `FAILED`, `UNCERTAIN` or `MANUAL_REVIEW` rows can be re-queued (blocking double-taps, stale UI retries, and retrying already-confirmed/in-flight rows); `UssdQueueManager` deduplicates in-flight transaction IDs, claims `QUEUED -> SENDING` atomically, re-checks status right before dispatch (so a confirmation SMS arriving during the overlay countdown or call wait cancels the send), and guards `markSent`, `markFailed`, `markUncertain` and overlay `DISMISSED` updates so late callbacks never overwrite `CONFIRMED`; `AndroidUssdDispatcher` treats an error response text returned while a call is active as `UNCERTAIN` instead of `FAILED`; and Transaction details now observes the row live (`observeById`) so the Retry button disappears as soon as a late confirmation arrives. Added regression tests in `UssdQueueManagerOutcomeTest`; targeted tests, the full unit suite and `assembleDebug` pass. Device verification is pending.
+
 - Admin website: the neutral teal branding is now the app's red palette (brand gradient, sign-in art, navigation, buttons and accents), with green kept only for success/online states. `next build` passes.
 
 - Admin website operator table: each operator now shows more detail under its name - full email, join date, active device count, password state, and shortened account/user ids. `tsc --noEmit`, `eslint` and `next build` pass.

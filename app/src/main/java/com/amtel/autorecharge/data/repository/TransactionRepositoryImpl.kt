@@ -78,6 +78,36 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.getById(id)
     }
 
+    override fun observeById(id: Long): Flow<TransactionEntity?> = transactionDao.observeById(id)
+
+    override suspend fun claimForRetry(id: Long): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val changed = transactionDao.claimForRetry(id) > 0
+            if (changed) touchAndEnqueue(id)
+            changed
+        }
+    }
+
+    override suspend fun markSendingIfQueued(id: Long): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val changed = transactionDao.markSendingIfQueued(id) > 0
+            if (changed) touchAndEnqueue(id)
+            changed
+        }
+    }
+
+    override suspend fun updateStatusIfInFlight(
+        id: Long,
+        status: TransactionStatus,
+        errorMessage: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val changed = transactionDao.updateStatusIfInFlight(id, status, errorMessage) > 0
+            if (changed) touchAndEnqueue(id)
+            changed
+        }
+    }
+
     override suspend fun getBySyncId(syncId: String): TransactionEntity? = withContext(Dispatchers.IO) {
         transactionDao.getBySyncId(syncId)
     }
@@ -180,8 +210,7 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun markSent(id: Long, sentAt: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            transactionDao.markSent(id, sentAt)
-            touchAndEnqueue(id)
+            if (transactionDao.markSent(id, sentAt) > 0) touchAndEnqueue(id)
         }
     }
 

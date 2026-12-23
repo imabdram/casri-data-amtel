@@ -9,6 +9,7 @@ import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 
 open class FakeTransactionRepository : TransactionRepository {
 
@@ -49,6 +50,49 @@ open class FakeTransactionRepository : TransactionRepository {
         MutableStateFlow(TransactionRepository.DashboardStats(0, 0.0, 0, 0))
 
     override suspend fun getById(id: Long): TransactionEntity? = inserted.firstOrNull { it.id == id }
+
+    override fun observeById(id: Long): Flow<TransactionEntity?> = flowOf(inserted.firstOrNull { it.id == id })
+
+    override suspend fun claimForRetry(id: Long): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val current = inserted[index]
+        if (current.status !in setOf(
+                TransactionStatus.FAILED,
+                TransactionStatus.UNCERTAIN,
+                TransactionStatus.MANUAL_REVIEW
+            )
+        ) return false
+        statusUpdates += Triple(id, TransactionStatus.QUEUED, null)
+        inserted[index] = current.copy(
+            status = TransactionStatus.QUEUED,
+            errorMessage = null,
+            sentAt = null,
+            remoteApplied = false
+        )
+        return true
+    }
+
+    override suspend fun markSendingIfQueued(id: Long): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0 || inserted[index].status != TransactionStatus.QUEUED) return false
+        statusUpdates += Triple(id, TransactionStatus.SENDING, inserted[index].errorMessage)
+        inserted[index] = inserted[index].copy(status = TransactionStatus.SENDING)
+        return true
+    }
+
+    override suspend fun updateStatusIfInFlight(
+        id: Long,
+        status: TransactionStatus,
+        errorMessage: String?
+    ): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        if (inserted[index].status !in setOf(TransactionStatus.QUEUED, TransactionStatus.SENDING)) return false
+        statusUpdates += Triple(id, status, errorMessage)
+        inserted[index] = inserted[index].copy(status = status, errorMessage = errorMessage)
+        return true
+    }
 
     override suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity> =
         inserted.filter { it.customerId == customerId }.take(limit)
@@ -121,9 +165,11 @@ open class FakeTransactionRepository : TransactionRepository {
     }
 
     override suspend fun markSent(id: Long, sentAt: Long) {
-        markedSent += id to sentAt
         val index = inserted.indexOfFirst { it.id == id }
-        if (index >= 0) inserted[index] = inserted[index].copy(status = TransactionStatus.SENT, sentAt = sentAt)
+        if (index >= 0 && inserted[index].status == TransactionStatus.SENDING) {
+            markedSent += id to sentAt
+            inserted[index] = inserted[index].copy(status = TransactionStatus.SENT, sentAt = sentAt)
+        }
     }
 
     override suspend fun updateUssdCode(id: Long, ussdCode: String) {
@@ -136,6 +182,11 @@ open class FakeTransactionRepository : TransactionRepository {
 
     override suspend fun confirm(id: Long, ref: String) {
         val index = inserted.indexOfFirst { it.id == id }
-        if (index >= 0) inserted[index] = inserted[index].copy(amtelConfirmationRef = ref)
+        if (index >= 0) {
+            inserted[index] = inserted[index].copy(
+                status = TransactionStatus.CONFIRMED,
+                amtelConfirmationRef = ref
+            )
+        }
     }
 }

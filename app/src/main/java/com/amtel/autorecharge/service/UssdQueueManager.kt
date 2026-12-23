@@ -22,6 +22,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,6 +56,7 @@ class UssdQueueManager internal constructor(
     )
 
     private val queue = Channel<RechargeRequest>(Channel.UNLIMITED)
+    private val inFlightIds = ConcurrentHashMap.newKeySet<Long>()
 
     init {
         scope.launch {
@@ -73,6 +75,8 @@ class UssdQueueManager internal constructor(
                 } catch (error: Throwable) {
                     // A failed overlay or telephony call must not kill the FIFO consumer.
                     markFailed(request, error.message ?: "Recharge processing failed")
+                } finally {
+                    inFlightIds.remove(request.transactionId)
                 }
             }
         }
@@ -100,23 +104,35 @@ class UssdQueueManager internal constructor(
             scheduleConfirmationTimeout(tx.id, sentAt)
         }
         transactionRepository.getQueued().forEach { tx ->
-            queue.send(
-                RechargeRequest(
-                    transactionId = tx.id,
-                    customerName = tx.customerName,
-                    payingNumber = tx.payingNumber,
-                    rechargeNumber = tx.rechargeNumber,
-                    amount = tx.amount,
-                    plan = tx.plan,
-                    ussdCode = tx.ussdCode
+            if (!inFlightIds.add(tx.id)) return@forEach
+            try {
+                queue.send(
+                    RechargeRequest(
+                        transactionId = tx.id,
+                        customerName = tx.customerName,
+                        payingNumber = tx.payingNumber,
+                        rechargeNumber = tx.rechargeNumber,
+                        amount = tx.amount,
+                        plan = tx.plan,
+                        ussdCode = tx.ussdCode
+                    )
                 )
-            )
+            } catch (error: Throwable) {
+                inFlightIds.remove(tx.id)
+                throw error
+            }
         }
     }
 
     override fun enqueue(request: RechargeRequest) {
+        if (!inFlightIds.add(request.transactionId)) return
         scope.launch {
-            queue.send(request)
+            try {
+                queue.send(request)
+            } catch (error: Throwable) {
+                inFlightIds.remove(request.transactionId)
+                throw error
+            }
         }
     }
 
@@ -125,6 +141,8 @@ class UssdQueueManager internal constructor(
     }
 
     private suspend fun process(request: RechargeRequest) {
+        val current = transactionRepository.getById(request.transactionId) ?: return
+        if (current.status != TransactionStatus.QUEUED) return
         if (!settings.masterSwitch.first()) {
             markFailed(request, "Automatic recharge is off. Review this payment before retrying.")
             return
@@ -141,7 +159,7 @@ class UssdQueueManager internal constructor(
             markFailed(request, CALL_IN_PROGRESS_MESSAGE)
             return
         }
-        transactionRepository.updateStatus(request.transactionId, TransactionStatus.SENDING)
+        if (!transactionRepository.markSendingIfQueued(request.transactionId)) return
 
         val pin = settings.amtelPin.first()
         val delayMs = settings.ussdDelayMs.first().toLong()
@@ -164,7 +182,7 @@ class UssdQueueManager internal constructor(
         if (overlayEnabled && overlayCountdownMs > 0 &&
             overlayController.awaitCancel(request, displayUssdCode, overlayCountdownMs)
         ) {
-            transactionRepository.updateStatus(
+            transactionRepository.updateStatusIfInFlight(
                 request.transactionId,
                 TransactionStatus.DISMISSED,
                 "Cancelled via overlay"
@@ -187,6 +205,10 @@ class UssdQueueManager internal constructor(
         // A call may have started during the overlay countdown; never send USSD into it.
         if (!callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
             markFailed(request, CALL_IN_PROGRESS_MESSAGE)
+            return
+        }
+        // A confirmation SMS (or dismiss) may have arrived during the overlay countdown or call wait.
+        if (transactionRepository.getById(request.transactionId)?.status != TransactionStatus.SENDING) {
             return
         }
 
@@ -214,7 +236,12 @@ class UssdQueueManager internal constructor(
     }
 
     private suspend fun markFailed(request: RechargeRequest, message: String) {
-        transactionRepository.updateStatus(request.transactionId, TransactionStatus.FAILED, message)
+        if (!transactionRepository.updateStatusIfInFlight(
+                request.transactionId,
+                TransactionStatus.FAILED,
+                message
+            )
+        ) return
         notificationHelper.showAlert(
             "Recharge failed",
             "${request.customerName}: $message"
@@ -226,7 +253,12 @@ class UssdQueueManager internal constructor(
      * checking would risk a double recharge, so the row waits in a non-retryable state.
      */
     private suspend fun markUncertain(request: RechargeRequest, message: String) {
-        transactionRepository.updateStatus(request.transactionId, TransactionStatus.UNCERTAIN, message)
+        if (!transactionRepository.updateStatusIfInFlight(
+                request.transactionId,
+                TransactionStatus.UNCERTAIN,
+                message
+            )
+        ) return
         notificationHelper.showAlert(
             "Check the Amtel balance",
             "${request.customerName}: $message"

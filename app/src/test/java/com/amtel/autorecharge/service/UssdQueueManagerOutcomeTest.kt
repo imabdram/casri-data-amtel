@@ -5,6 +5,7 @@ import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.model.UssdDispatchException
+import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.testing.FakeCallStateMonitor
 import com.amtel.autorecharge.testing.FakeRechargeOverlayController
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,7 +81,154 @@ class UssdQueueManagerOutcomeTest {
         manager.close()
     }
 
-    private fun repositoryWith(id: Long) = FakeTransactionRepository().apply {
+    @Test
+    fun `already confirmed transaction is skipped before dispatch`() = runTest {
+        val repository = repositoryWith(4L, status = TransactionStatus.CONFIRMED)
+        val notifier = FakeSmsNotifier()
+        val dispatcher = ResultDispatcher(Result.success(Unit))
+        val manager = manager(repository, notifier, dispatcher, FakeCallStateMonitor())
+
+        manager.enqueue(request(4L))
+        advanceUntilIdle()
+
+        assertEquals(0, dispatcher.calls)
+        assertEquals(TransactionStatus.CONFIRMED, repository.inserted.single().status)
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `confirmation during overlay countdown aborts dispatch and preserves confirmed status`() = runTest {
+        val repository = repositoryWith(5L)
+        val notifier = FakeSmsNotifier()
+        val dispatcher = ResultDispatcher(Result.success(Unit))
+        val settings = FakeRechargeSettings().apply { overlayEnabled.value = true }
+        val overlay = object : RechargeOverlayController {
+            override suspend fun awaitCancel(
+                request: RechargeRequest,
+                displayUssdCode: String,
+                timeoutMs: Long
+            ): Boolean {
+                repository.confirm(request.transactionId, "REF-1")
+                return false
+            }
+        }
+        val manager = manager(
+            repository = repository,
+            notifier = notifier,
+            dispatcher = dispatcher,
+            callStateMonitor = FakeCallStateMonitor(),
+            settings = settings,
+            overlayController = overlay
+        )
+
+        manager.enqueue(request(5L))
+        advanceUntilIdle()
+
+        assertEquals(0, dispatcher.calls)
+        assertEquals(TransactionStatus.CONFIRMED, repository.inserted.single().status)
+        assertTrue(repository.markedSent.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `late uncertain callback does not overwrite confirmed status or alert`() = runTest {
+        val repository = repositoryWith(6L)
+        val notifier = FakeSmsNotifier()
+        val dispatcher = object : UssdDispatcher {
+            var calls = 0
+
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                repository.confirm(6L, "REF-6")
+                return Result.failure(
+                    UssdDispatchException.Uncertain("A call interrupted this USSD session.")
+                )
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, FakeCallStateMonitor())
+
+        manager.enqueue(request(6L))
+        advanceUntilIdle()
+
+        assertEquals(1, dispatcher.calls)
+        assertEquals(TransactionStatus.CONFIRMED, repository.inserted.single().status)
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `duplicate enqueue of the same transaction only dispatches once`() = runTest {
+        val repository = repositoryWith(7L)
+        val notifier = FakeSmsNotifier()
+        val dispatcher = ResultDispatcher(Result.success(Unit))
+        val manager = manager(repository, notifier, dispatcher, FakeCallStateMonitor())
+
+        manager.enqueue(request(7L))
+        manager.enqueue(request(7L))
+        advanceUntilIdle()
+
+        assertEquals(1, dispatcher.calls)
+        assertEquals(TransactionStatus.SENT, repository.inserted.single().status)
+        manager.close()
+    }
+
+    @Test
+    fun `claimForRetry rejects confirmed and in-flight rows but accepts retryable statuses`() = runTest {
+        val repository = repositoryWith(8L, status = TransactionStatus.CONFIRMED)
+        assertFalse(repository.claimForRetry(8L))
+        assertEquals(TransactionStatus.CONFIRMED, repository.getById(8L)?.status)
+
+        repository.inserted[0] = repository.inserted[0].copy(status = TransactionStatus.QUEUED)
+        assertFalse(repository.claimForRetry(8L))
+
+        repository.inserted[0] = repository.inserted[0].copy(status = TransactionStatus.SENDING)
+        assertFalse(repository.claimForRetry(8L))
+
+        repository.inserted[0] = repository.inserted[0].copy(status = TransactionStatus.SENT)
+        assertFalse(repository.claimForRetry(8L))
+
+        repository.inserted[0] = repository.inserted[0].copy(status = TransactionStatus.UNCERTAIN)
+        assertTrue(repository.claimForRetry(8L))
+        assertEquals(TransactionStatus.QUEUED, repository.getById(8L)?.status)
+    }
+
+    @Test
+    fun `late success callback does not overwrite confirmed status`() = runTest {
+        val repository = repositoryWith(9L)
+        val notifier = FakeSmsNotifier()
+        val dispatcher = object : UssdDispatcher {
+            var calls = 0
+
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                repository.confirm(9L, "REF-9")
+                return Result.success(Unit)
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, FakeCallStateMonitor())
+
+        manager.enqueue(request(9L))
+        advanceUntilIdle()
+
+        assertEquals(1, dispatcher.calls)
+        assertEquals(TransactionStatus.CONFIRMED, repository.inserted.single().status)
+        assertTrue(repository.markedSent.isEmpty())
+        manager.close()
+    }
+
+    private fun repositoryWith(
+        id: Long,
+        status: TransactionStatus = TransactionStatus.QUEUED
+    ) = FakeTransactionRepository().apply {
         inserted += TransactionEntity(
             id = id,
             uniqueKey = "MANUAL-$id",
@@ -90,7 +239,7 @@ class UssdQueueManagerOutcomeTest {
             amount = 2.5,
             plan = PlanType.BULAAL,
             ussdCode = "*918*717277574*2*5*PIN#",
-            status = TransactionStatus.QUEUED,
+            status = status,
             rawSms = ""
         )
     }
@@ -109,13 +258,15 @@ class UssdQueueManagerOutcomeTest {
         repository: FakeTransactionRepository,
         notifier: FakeSmsNotifier,
         dispatcher: UssdDispatcher,
-        callStateMonitor: FakeCallStateMonitor
+        callStateMonitor: FakeCallStateMonitor,
+        settings: FakeRechargeSettings = FakeRechargeSettings(),
+        overlayController: RechargeOverlayController = FakeRechargeOverlayController()
     ) = UssdQueueManager(
         transactionRepository = repository,
-        settings = FakeRechargeSettings(),
+        settings = settings,
         notificationHelper = notifier,
         dispatcher = dispatcher,
-        overlayController = FakeRechargeOverlayController(),
+        overlayController = overlayController,
         callStateMonitor = callStateMonitor,
         scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
     )

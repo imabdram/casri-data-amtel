@@ -118,9 +118,17 @@ class AndroidUssdDispatcher @Inject constructor(
                                     )
                                 )
                                 UssdResponseKind.ERROR -> Result.failure(
-                                    UssdDispatchException.NotSent(
-                                        "USSD was rejected: ${text.take(MAX_RESPONSE_CHARS)}"
-                                    )
+                                    // If a call arrived before the watcher polled, the error text
+                                    // may come from the interrupted session rather than a rejection.
+                                    if (callStateMonitor.isCallActive()) {
+                                        UssdDispatchException.Uncertain(
+                                            "A call interrupted this USSD session. Check the Amtel balance before retrying."
+                                        )
+                                    } else {
+                                        UssdDispatchException.NotSent(
+                                            "USSD was rejected: ${text.take(MAX_RESPONSE_CHARS)}"
+                                        )
+                                    }
                                 )
                             }
                         )

@@ -80,6 +80,37 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    fun observeById(id: Long): Flow<TransactionEntity?>
+
+    /** Atomic retry gate: only eligible statuses can return to the queue. */
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'QUEUED', errorMessage = NULL, sentAt = NULL, remoteApplied = 0
+        WHERE id = :id AND status IN ('FAILED', 'UNCERTAIN', 'MANUAL_REVIEW')
+        """
+    )
+    suspend fun claimForRetry(id: Long): Int
+
+    /** Atomic consumer claim so duplicate queue entries or confirmed rows never send again. */
+    @Query("UPDATE transactions SET status = 'SENDING' WHERE id = :id AND status = 'QUEUED'")
+    suspend fun markSendingIfQueued(id: Long): Int
+
+    /** Only transition active in-flight rows so late errors never overwrite CONFIRMED or DISMISSED. */
+    @Query(
+        """
+        UPDATE transactions
+        SET status = :status, errorMessage = :errorMessage
+        WHERE id = :id AND status IN ('QUEUED', 'SENDING')
+        """
+    )
+    suspend fun updateStatusIfInFlight(
+        id: Long,
+        status: TransactionStatus,
+        errorMessage: String? = null
+    ): Int
+
     /** An explicit user retry makes a synced row local in-flight work again. */
     @Query("UPDATE transactions SET remoteApplied = 0 WHERE id = :id")
     suspend fun clearRemoteApplied(id: Long)
@@ -240,10 +271,10 @@ interface TransactionDao {
         """
         UPDATE transactions
         SET status = 'SENT', errorMessage = NULL, sentAt = :sentAt
-        WHERE id = :id
+        WHERE id = :id AND status = 'SENDING'
         """
     )
-    suspend fun markSent(id: Long, sentAt: Long)
+    suspend fun markSent(id: Long, sentAt: Long): Int
 
     @Query("UPDATE transactions SET ussdCode = :ussdCode WHERE id = :id")
     suspend fun updateUssdCode(id: Long, ussdCode: String)

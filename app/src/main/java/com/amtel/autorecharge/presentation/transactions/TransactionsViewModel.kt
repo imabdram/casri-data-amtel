@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ class TransactionsViewModel @Inject constructor(
     private val filter = MutableStateFlow(TransactionHistoryFilter.ALL)
     private val searchQuery = MutableStateFlow("")
     private val dateRange = MutableStateFlow(TransactionDateRange.ALL)
+    private val selectedTransactionId = MutableStateFlow<Long?>(null)
 
     val history: Flow<PagingData<TransactionListItem>> = combine(
         filter,
@@ -99,6 +101,13 @@ class TransactionsViewModel @Inject constructor(
                 )
             }
             .launchIn(viewModelScope)
+
+        selectedTransactionId
+            .flatMapLatest { id ->
+                if (id == null) flowOf(null) else transactionRepository.observeById(id)
+            }
+            .onEach { entity -> _state.value = _state.value.copy(selectedTransaction = entity) }
+            .launchIn(viewModelScope)
     }
 
     fun setFilter(next: TransactionFilter) {
@@ -128,13 +137,11 @@ class TransactionsViewModel @Inject constructor(
     }
 
     fun selectTransaction(id: Long) {
-        viewModelScope.launch {
-            val entity = transactionRepository.getById(id) ?: return@launch
-            _state.value = _state.value.copy(selectedTransaction = entity)
-        }
+        selectedTransactionId.value = id
     }
 
     fun clearSelection() {
+        selectedTransactionId.value = null
         _state.value = _state.value.copy(selectedTransaction = null)
     }
 
@@ -151,8 +158,8 @@ class TransactionsViewModel @Inject constructor(
     /** Retry and "Approve & Send" both re-queue the same stored transaction. */
     fun retry(transactionId: Long) {
         viewModelScope.launch {
+            if (!transactionRepository.claimForRetry(transactionId)) return@launch
             val transaction = transactionRepository.getById(transactionId) ?: return@launch
-            transactionRepository.updateStatus(transactionId, TransactionStatus.QUEUED)
             ussdQueueManager.enqueue(
                 RechargeRequest(
                     transactionId = transactionId,
