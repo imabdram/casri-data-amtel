@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOperator } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
 import { validateDeviceRemovalRequest } from "@/lib/mobile-devices-contract.mjs";
+import { isUuid } from "@/lib/uuid.mjs";
 
 export const runtime = "nodejs";
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
   const installationId = typeof body?.installationId === "string" ? body.installationId : "";
   const displayName = typeof body?.displayName === "string" ? body.displayName.trim().slice(0, 100) : "Android device";
   const appVersion = typeof body?.appVersion === "string" ? body.appVersion.slice(0, 40) : "unknown";
-  if (!/^[0-9a-f-]{36}$/i.test(installationId)) return NextResponse.json({ code: "invalid_request", error: "Invalid device identifier." }, { status: 400, headers: noStore });
+  if (!isUuid(installationId)) return NextResponse.json({ code: "invalid_request", error: "Invalid device identifier." }, { status: 400, headers: noStore });
   const sql = requireDatabase();
   try {
     const [device] = await sql<{ id: string }[]>`

@@ -4,7 +4,7 @@ import {
   resetOperatorPassword,
   validateOperatorPasswordReset,
 } from "../src/lib/operator-password-reset.mjs";
-import { operatorAccessAllowed } from "../src/lib/operator-access.mjs";
+import { operatorAccessAllowed, operatorAccessFailure } from "../src/lib/operator-access.mjs";
 
 const PASSWORD = "initial-pass-1";
 const OPERATOR_ID = "operator-1";
@@ -174,4 +174,22 @@ test("forced-change flag blocks privileged APIs until the password change succee
   const afterChange = { passwordChangeRequired: false };
   assert.equal(operatorAccessAllowed(afterChange), true);
   assert.equal(operatorAccessAllowed(null), false);
+});
+
+test("access failures name the reason a phone cannot use its account", () => {
+  assert.equal(operatorAccessFailure(null), "account_access_denied");
+  assert.equal(operatorAccessFailure({ status: "suspended" }), "account_suspended");
+  assert.equal(operatorAccessFailure({ status: "closed" }), "account_inactive");
+  assert.equal(
+    operatorAccessFailure({ status: "active", passwordChangeRequired: true }),
+    "password_change_required",
+  );
+  assert.equal(
+    operatorAccessFailure(
+      { status: "active", passwordChangeRequired: true },
+      { allowPasswordChange: true },
+    ),
+    null,
+  );
+  assert.equal(operatorAccessFailure({ status: "active", passwordChangeRequired: false }), null);
 });

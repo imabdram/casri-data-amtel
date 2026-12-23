@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   attachAuthCookies,
@@ -8,14 +7,13 @@ import {
   neonAuthRequest,
 } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import {
+  LOGIN_ATTEMPT_WINDOW_MINUTES,
+  loginAttemptBlocked,
+  loginAttemptKeys,
+} from "@/lib/login-attempts.mjs";
 
 export const runtime = "nodejs";
-
-function fingerprint(value: string) {
-  const secret = process.env.AUTH_RATE_LIMIT_SECRET;
-  if (!secret) throw new Error("AUTH_RATE_LIMIT_SECRET is not configured.");
-  return createHmac("sha256", secret).update(value.trim().toLowerCase()).digest("hex");
-}
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Request rejected." }, { status: 403 });
@@ -27,14 +25,29 @@ export async function POST(request: NextRequest) {
   }
 
   const sql = requireDatabase();
-  const identifierKey = fingerprint(identifier);
-  const ipKey = fingerprint(request.headers.get("x-real-ip") ?? "unknown");
+  const { identifierKey, ipKey } = loginAttemptKeys(
+    identifier,
+    request.headers.get("x-real-ip") ?? "unknown",
+    process.env.AUTH_RATE_LIMIT_SECRET,
+  );
+
+  // Reserve the attempt before counting: parallel guesses then see each other and cannot
+  // all slip under the limit between a check and an insert.
+  const [attempt] = await sql<{ id: string }[]>`
+    insert into app.auth_login_attempts (identifier_fingerprint, ip_fingerprint, succeeded)
+    values (${identifierKey}, ${ipKey}, false)
+    returning id
+  `;
   const [recent] = await sql<{ count: number }[]>`
     select count(*)::int as count from app.auth_login_attempts
     where identifier_fingerprint = ${identifierKey} and ip_fingerprint = ${ipKey}
-      and succeeded = false and attempted_at > now() - interval '15 minutes'
+      and succeeded = false and attempted_at > now() - (${LOGIN_ATTEMPT_WINDOW_MINUTES}::text || ' minutes')::interval
   `;
-  if (recent.count >= 8) return NextResponse.json({ error: "Sign-in is temporarily unavailable. Try again later." }, { status: 429 });
+  if (loginAttemptBlocked(recent.count)) {
+    // A blocked request must not extend the lockout window.
+    await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
+    return NextResponse.json({ error: "Sign-in is temporarily unavailable. Try again later." }, { status: 429 });
+  }
 
   const [admin] = await sql<{ auth_user_id: string; email: string; password_change_required: boolean }[]>`
     select auth_user_id, email::text as email, password_change_required from app.admin_users
@@ -58,10 +71,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  await sql`
-    insert into app.auth_login_attempts (identifier_fingerprint, ip_fingerprint, succeeded)
-    values (${identifierKey}, ${ipKey}, ${signedIn})
-  `;
+  await sql`update app.auth_login_attempts set succeeded = ${signedIn} where id = ${attempt.id}`;
   await sql`delete from app.auth_login_attempts where attempted_at < now() - interval '1 day'`;
 
   if (!signedIn) return NextResponse.json({ error: "The username/email or password is incorrect." }, { status: 401 });

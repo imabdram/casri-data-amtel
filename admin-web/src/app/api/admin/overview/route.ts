@@ -8,7 +8,9 @@ export async function GET(request: NextRequest) {
   if (!(await requireAdmin(request))) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   const sql = requireDatabase();
   const [accounts] = await sql<{ total: number; active: number }[]>`
-    select count(*)::int as total,
+    select
+      -- The card is labelled "Total operators", so count members, not accounts.
+      (select count(*)::int from app.account_members) as total,
       count(*) filter (
         where exists (
           select 1 from app.account_members m

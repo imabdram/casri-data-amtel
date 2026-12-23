@@ -37,7 +37,7 @@ const sharedPayloadFields = new Set([
   "eventRef", "isReversal", "reversedRef"
 ]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isUuid } from "./uuid.mjs";
 
 export class MobileSyncDeviceError extends Error {
   constructor() {
@@ -83,8 +83,8 @@ function isCustomerPayload(value) {
 function isSyncEvent(event) {
   if (!isRecord(event) || Object.keys(event).some((key) => !eventFields.has(key))) return false;
   if (event.entityType === "customer") {
-    return typeof event.eventId === "string" && uuidPattern.test(event.eventId)
-    && typeof event.entityId === "string" && uuidPattern.test(event.entityId)
+    return isUuid(event.eventId)
+    && isUuid(event.entityId)
     && event.entityType === "customer"
     && (event.operation === "upsert" || event.operation === "delete")
     && Number.isSafeInteger(event.entityVersion) && event.entityVersion >= 1
@@ -97,8 +97,8 @@ function isSyncEvent(event) {
     return event.payload === null && (event.entityType === "ignored_number");
   }
   if (event.operation !== "upsert") return false;
-  if (typeof event.eventId !== "string" || !uuidPattern.test(event.eventId)
-    || typeof event.entityId !== "string" || !uuidPattern.test(event.entityId)
+  if (!isUuid(event.eventId)
+    || !isUuid(event.entityId)
     || !Number.isSafeInteger(event.entityVersion) || event.entityVersion < 1
     || !isRecord(event.payload) || Object.keys(event.payload).some((key) => !sharedPayloadFields.has(key))
     || payloadByteLength(event.payload) > MAX_SYNC_EVENT_PAYLOAD_BYTES) return false;
@@ -109,7 +109,7 @@ function isSyncEvent(event) {
     && (payload.amount === undefined || (typeof payload.amount === "number" && Number.isFinite(payload.amount) && payload.amount >= 0))
     && (payload.status === undefined || (typeof payload.status === "string" && payload.status.length <= 32))
     && (payload.plan === undefined || plans.has(payload.plan))
-    && (payload.customerRef === undefined || payload.customerRef === null || (typeof payload.customerRef === "string" && uuidPattern.test(payload.customerRef)))
+    && (payload.customerRef === undefined || payload.customerRef === null || (isUuid(payload.customerRef)))
     && isOptionalTimestamp(payload.observedAt)
     && isOptionalTimestamp(payload.recordedAt)
     && isOptionalTimestamp(payload.updatedAt)
@@ -129,7 +129,7 @@ export function validateSyncRequest(value) {
   if (!isRecord(value) || Object.keys(value).some((key) => !requestFields.has(key))) {
     return { ok: false, code: "invalid_request", error: "Invalid sync request." };
   }
-  if (typeof value.deviceId !== "string" || !uuidPattern.test(value.deviceId)
+  if (!isUuid(value.deviceId)
     || !Number.isSafeInteger(value.cursor) || value.cursor < 0
     || !Array.isArray(value.events) || value.events.length > MAX_SYNC_UPLOAD_EVENTS) {
     return { ok: false, code: "invalid_request", error: "Invalid sync request." };

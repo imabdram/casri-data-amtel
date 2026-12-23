@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest, requireAdmin } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import { isUuid } from "@/lib/uuid.mjs";
 
 export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ operatorId: string }> };
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const operatorIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 export async function GET(request: NextRequest, context: RouteContext) {
@@ -37,7 +37,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   const body = await request.json().catch(() => null) as { deviceId?: unknown } | null;
   const deviceId = typeof body?.deviceId === "string" ? body.deviceId : "";
-  if (!uuidPattern.test(deviceId)) return NextResponse.json({ error: "Invalid device." }, { status: 400 });
+  if (!isUuid(deviceId)) return NextResponse.json({ error: "Invalid device." }, { status: 400 });
 
   const sql = requireDatabase();
   const [device] = await sql<{ id: string }[]>`
@@ -62,7 +62,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const body = await request.json().catch(() => null) as { deviceId?: unknown } | null;
   const deviceId = typeof body?.deviceId === "string" ? body.deviceId : "";
-  if (!uuidPattern.test(deviceId)) return NextResponse.json({ error: "Invalid device." }, { status: 400 });
+  if (!isUuid(deviceId)) return NextResponse.json({ error: "Invalid device." }, { status: 400 });
 
   const sql = requireDatabase();
   const [device] = await sql<{ id: string }[]>`

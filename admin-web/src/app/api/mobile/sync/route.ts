@@ -20,6 +20,7 @@ const noStore = { "Cache-Control": "no-store" };
 
 const accessErrors: Record<OperatorAccessFailure, { status: number; error: string }> = {
   authentication_required: { status: 401, error: "Your sign-in expired. Sign in again." },
+  auth_unavailable: { status: 503, error: "Sign-in is temporarily unavailable. Try again." },
   account_access_denied: { status: 403, error: "This account is not available for this operator." },
   account_suspended: { status: 403, error: "This account is suspended. Contact an administrator." },
   account_inactive: { status: 403, error: "This account is not active yet." },

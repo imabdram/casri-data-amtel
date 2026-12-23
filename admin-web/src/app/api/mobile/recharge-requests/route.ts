@@ -65,6 +65,14 @@ export async function POST(request: NextRequest) {
   if (!(await activeDevice(sql, operator.accountId, targetDeviceId))) return deviceUnavailable();
 
   try {
+    // An expired request that nobody polled still holds the one-open-request index.
+    await sql`
+      update app.recharge_requests
+      set status = 'EXPIRED', updated_at = now()
+      where account_id = ${operator.accountId}
+        and status in ('PENDING', 'CLAIMED')
+        and expires_at < now()
+    `;
     const [created] = await sql<{ id: string }[]>`
       insert into app.recharge_requests (
         account_id, requested_by_device_id, target_device_id,
@@ -186,7 +194,8 @@ export async function PUT(request: NextRequest) {
   if (action === "claim") {
     const [claimed] = await sql`
       update app.recharge_requests
-      set status = 'CLAIMED', claimed_at = now(), updated_at = now()
+      set status = 'CLAIMED', claimed_at = now(), updated_at = now(),
+        expires_at = now() + (${requestTtlMinutes}::text || ' minutes')::interval
       where id = ${requestId}
         and account_id = ${operator.accountId}
         and target_device_id = ${deviceId}

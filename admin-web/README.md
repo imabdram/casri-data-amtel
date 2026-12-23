@@ -20,7 +20,7 @@ SQL migrations live in `../database/migrations/` and are applied in order:
 npm run db:migrate
 ```
 
-The schema includes isolated operator accounts, case-insensitive username/email mappings, unlimited active device registration with device revocation, device role readiness, an idempotent sync event feed, device cursors, and login throttling. The initial sync endpoint accepts customer records only and enforces a strict field allowlist; it rejects raw SMS, PINs, and physical SIM subscription IDs.
+The schema includes isolated operator accounts, case-insensitive username/email mappings, unlimited active device registration with device revocation, device role readiness, an idempotent sync event feed, and login throttling. The initial sync endpoint accepts customer records only and enforces a strict field allowlist; it rejects raw SMS, PINs, and physical SIM subscription IDs.
 
 ## First administrator
 

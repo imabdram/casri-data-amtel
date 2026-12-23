@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDatabase } from "@/lib/database";
-import { operatorAccessAllowed } from "@/lib/operator-access.mjs";
+import {
+  authCookieHeader,
+  decodeAuthCookies,
+  encodeAuthCookies,
+} from "@/lib/auth-cookies.mjs";
+import { operatorAccessFailure } from "@/lib/operator-access.mjs";
+import { isSameOrigin } from "@/lib/request-guards.mjs";
+
+export { authCookieHeader, decodeAuthCookies, encodeAuthCookies };
 
 export type AuthCookieMap = Record<string, string>;
 export type AuthUser = { id: string; email: string; name?: string; emailVerified: boolean };
@@ -41,29 +49,6 @@ export function cookieMapFromAuthResponse(response: Response): AuthCookieMap {
     if (separator > 0) cookies[pair.slice(0, separator)] = pair.slice(separator + 1);
   }
   return cookies;
-}
-
-export function encodeAuthCookies(cookies: AuthCookieMap) {
-  return Buffer.from(JSON.stringify(cookies), "utf8").toString("base64url");
-}
-
-export function decodeAuthCookies(encoded?: string | null): AuthCookieMap {
-  if (!encoded || encoded.length > 6000) return {};
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([name, value]) =>
-        /^[A-Za-z0-9_.\-]+$/.test(name) && typeof value === "string" && value.length < 4096,
-      ),
-    ) as AuthCookieMap;
-  } catch {
-    return {};
-  }
-}
-
-export function authCookieHeader(cookies: AuthCookieMap) {
-  return Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; ");
 }
 
 export function attachAuthCookies(response: NextResponse, cookies: AuthCookieMap) {
@@ -125,23 +110,46 @@ export async function neonAuthRequest(
   }
 }
 
-export async function getAuthUserFromCookies(cookies: AuthCookieMap, origin?: string): Promise<AuthUser | null> {
-  if (!Object.keys(cookies).length) return null;
+export type AuthLookup = { user: AuthUser | null; unavailable: boolean };
+
+/**
+ * Like getAuthUserFromCookies, but tells an expired session apart from an auth-service
+ * outage: a 401/403 means sign in again, while a timeout or 5xx means retry later.
+ */
+export async function lookupAuthUserFromCookies(
+  cookies: AuthCookieMap,
+  origin?: string,
+): Promise<AuthLookup> {
+  if (!Object.keys(cookies).length) return { user: null, unavailable: false };
   try {
     const response = await neonAuthRequest("get-session", { cookies, headers: origin ? { Origin: origin } : undefined });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return {
+        user: null,
+        unavailable: response.status !== 401 && response.status !== 403,
+      };
+    }
     const json = await response.json();
     const user = json?.user;
-    if (typeof user?.id !== "string" || typeof user?.email !== "string") return null;
+    if (typeof user?.id !== "string" || typeof user?.email !== "string") {
+      return { user: null, unavailable: false };
+    }
     return {
-      id: user.id,
-      email: user.email,
-      name: typeof user.name === "string" ? user.name : undefined,
-      emailVerified: user.emailVerified === true,
+      unavailable: false,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: typeof user.name === "string" ? user.name : undefined,
+        emailVerified: user.emailVerified === true,
+      },
     };
   } catch {
-    return null;
+    return { user: null, unavailable: true };
   }
+}
+
+export async function getAuthUserFromCookies(cookies: AuthCookieMap, origin?: string): Promise<AuthUser | null> {
+  return (await lookupAuthUserFromCookies(cookies, origin)).user;
 }
 
 export async function getAuthUser(request: NextRequest): Promise<AuthUser | null> {
@@ -164,6 +172,7 @@ export async function requireAdmin(request: NextRequest, allowPasswordChange = f
 
 export type OperatorAccessFailure =
   | "authentication_required"
+  | "auth_unavailable"
   | "account_access_denied"
   | "account_suspended"
   | "account_inactive"
@@ -184,7 +193,9 @@ export async function resolveOperatorAccess(
 ): Promise<OperatorAccess> {
   const authorization = request.headers.get("authorization") ?? "";
   const encoded = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
-  const user = await getAuthUserFromCookies(decodeAuthCookies(encoded), request.nextUrl.origin);
+  const lookup = await lookupAuthUserFromCookies(decodeAuthCookies(encoded), request.nextUrl.origin);
+  if (lookup.unavailable) return { ok: false, reason: "auth_unavailable" };
+  const user = lookup.user;
   if (!user) return { ok: false, reason: "authentication_required" };
   const sql = requireDatabase();
   const [operator] = await sql<OperatorPrincipal[]>`
@@ -194,14 +205,8 @@ export async function resolveOperatorAccess(
     where auth_user_id = ${user.id}
     limit 1
   `;
-  if (!operator) return { ok: false, reason: "account_access_denied" };
-  if (operator.status === "suspended") return { ok: false, reason: "account_suspended" };
-  if (operator.status !== "active" && operator.status !== "invited") {
-    return { ok: false, reason: "account_inactive" };
-  }
-  if (!operatorAccessAllowed(operator, { allowPasswordChange })) {
-    return { ok: false, reason: "password_change_required" };
-  }
+  const failure = operatorAccessFailure(operator, { allowPasswordChange });
+  if (failure) return { ok: false, reason: failure as OperatorAccessFailure };
   return { ok: true, operator };
 }
 
@@ -211,8 +216,7 @@ export async function requireOperator(request: NextRequest, allowPasswordChange 
 }
 
 export function isSameOriginRequest(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === request.nextUrl.origin;
+  return isSameOrigin(request.headers.get("origin"), request.nextUrl.origin);
 }
 
 export function currentAuthCookies(request: NextRequest) {

@@ -1,8 +1,9 @@
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isUuid } from "./uuid.mjs";
+
 const removalFields = new Set(["currentDeviceId", "deviceId"]);
 
 export function isDeviceId(value) {
-  return typeof value === "string" && uuidPattern.test(value);
+  return isUuid(value);
 }
 export function validateDeviceRemovalRequest(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {

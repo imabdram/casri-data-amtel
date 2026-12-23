@@ -99,7 +99,8 @@ test("rejects secrets and unknown fields in event and customer payloads", () => 
 });
 
 test("requires updatedAt in customer sync payloads", () => {
-  const { updatedAt, ...legacyPayload } = event().payload;
+  const legacyPayload = { ...event().payload };
+  delete legacyPayload.updatedAt;
   assert.equal(validateSyncRequest(request(deviceA, [event({ payload: legacyPayload })])).ok, false);
   assert.equal(validateSyncRequest(request(deviceA, [event()])).ok, true);
 });
