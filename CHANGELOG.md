@@ -2,6 +2,8 @@
 
 # Unreleased
 
+- Admin website: the neutral teal branding is now the app's red palette (brand gradient, sign-in art, navigation, buttons and accents), with green kept only for success/online states. `next build` passes.
+
 - Admin website operator table: each operator now shows more detail under its name - full email, join date, active device count, password state, and shortened account/user ids. `tsc --noEmit`, `eslint` and `next build` pass.
 
 - Admin website fixes from the repository audit: mobile sign-in now uses the same insert-first failed-attempt throttle as admin sign-in (it previously allowed unlimited password guesses), auth-service timeouts return a retryable 503 instead of a false "sign in again" 401, expired recharge requests no longer block new ones, a failed dashboard load no longer looks like being signed out, the migration runner takes an advisory lock and records versions itself, installation ids are validated as real UUIDs, the UUID and login-throttle helpers are shared and unit-tested, the login page's hardcoded "MONDAY" is computed, and the 387-line page is split into small components. `node --test` (47 tests), `tsc --noEmit`, `eslint` and `next build` pass.
