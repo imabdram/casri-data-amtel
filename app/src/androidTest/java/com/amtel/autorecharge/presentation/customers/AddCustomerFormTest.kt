@@ -79,6 +79,9 @@ class AddCustomerFormTest {
         composeRule.onNodeWithTag(CustomerFormTags.RECHARGE_NUMBER)
             .performScrollTo()
             .performTextInput("717654321")
+        composeRule.onNodeWithTag(CustomerFormTags.plan(PlanType.BULAAL))
+            .performScrollTo()
+            .performClick()
     }
 
     @Test
@@ -132,6 +135,12 @@ class AddCustomerFormTest {
         composeRule.onNodeWithTag(CustomerFormTags.RECHARGE_NUMBER)
             .performScrollTo()
             .performTextInput("717654321")
+        // Explicit plan selection is required before saving.
+        composeRule.onNodeWithTag(CustomerFormTags.SAVE).assertIsNotEnabled()
+
+        composeRule.onNodeWithTag(CustomerFormTags.plan(PlanType.BULAAL))
+            .performScrollTo()
+            .performClick()
         composeRule.onNodeWithTag(CustomerFormTags.SAVE).assertIsEnabled()
     }
 
@@ -146,7 +155,20 @@ class AddCustomerFormTest {
             .performScrollTo()
             .performTextInput("abc")
 
-        composeRule.onNodeWithText("Use digits only, for example 71 234 5678.")
+        composeRule.onNodeWithText("Payment number must contain digits only.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(CustomerFormTags.SAVE).assertIsNotEnabled()
+    }
+
+    @Test
+    fun invalidAmtelPrefixShowsHelperError() {
+        showForm()
+
+        composeRule.onNodeWithTag(CustomerFormTags.RECHARGE_NUMBER)
+            .performScrollTo()
+            .performTextInput("612345678")
+
+        composeRule.onNodeWithText("Amtel recharge number must be 071xxxxxxx or 71xxxxxxx.")
             .assertIsDisplayed()
         composeRule.onNodeWithTag(CustomerFormTags.SAVE).assertIsNotEnabled()
     }

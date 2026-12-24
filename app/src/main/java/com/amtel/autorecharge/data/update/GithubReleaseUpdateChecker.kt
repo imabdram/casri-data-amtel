@@ -8,10 +8,14 @@ import com.amtel.autorecharge.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import javax.inject.Inject
+import javax.net.ssl.SSLException
 
 data class AppUpdate(val versionName: String, val releaseUrl: String, val apkUrl: String)
 
@@ -56,8 +60,20 @@ class GithubReleaseUpdateChecker @Inject constructor(
             UpdateCheckResult.Available(
                 AppUpdate(tag, release.optString("html_url", RELEASES_URL), apkUrl)
             )
-        } catch (_: Exception) {
-            UpdateCheckResult.Failed("Could not connect to GitHub")
+        } catch (_: UnknownHostException) {
+            UpdateCheckResult.Failed("No internet connection. Check your network and try again.")
+        } catch (_: SocketTimeoutException) {
+            UpdateCheckResult.Failed("GitHub took too long to respond. Try again.")
+        } catch (_: SSLException) {
+            UpdateCheckResult.Failed("Secure connection to GitHub failed. Check the phone date/time.")
+        } catch (_: JSONException) {
+            UpdateCheckResult.Failed("GitHub returned an unreadable release response.")
+        } catch (error: Exception) {
+            val detail = error.message?.take(80)?.takeIf { it.isNotBlank() }
+            UpdateCheckResult.Failed(
+                if (detail != null) "Could not connect to GitHub: $detail"
+                else "Could not connect to GitHub"
+            )
         } finally {
             connection.disconnect()
         }
