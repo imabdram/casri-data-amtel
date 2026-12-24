@@ -19,8 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -155,8 +157,18 @@ class UssdQueueManager internal constructor(
             markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
         }
-        if (!callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
-            markFailed(request, CALL_IN_PROGRESS_MESSAGE)
+        val waitedBeforeOverlay = callStateMonitor.isCallActive()
+        if (!awaitCallEnded(request, TransactionStatus.QUEUED)) return
+        if (waitedBeforeOverlay) delay(POST_CALL_SETTLE_DELAY_MS)
+        if (!settings.masterSwitch.first()) {
+            markFailed(request, "Automatic recharge is off. Review this payment before retrying.")
+            return
+        }
+        val readySubscriptionId = settings.amtelSubscriptionId.first()
+        val readySimNotOnDevice = settings.amtelSimNotOnDevice.first()
+        if (!AmtelSimReadiness.isReady(readySubscriptionId, readySimNotOnDevice)) {
+            val reason = AmtelSimReadiness.status(readySubscriptionId, readySimNotOnDevice)
+            markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
             return
         }
         if (!transactionRepository.markSendingIfQueued(request.transactionId)) return
@@ -191,32 +203,58 @@ class UssdQueueManager internal constructor(
             return
         }
 
-        if (!settings.masterSwitch.first()) {
-            markFailed(request, "Automatic recharge was turned off before dispatch.")
-            return
-        }
-        val currentSubscriptionId = settings.amtelSubscriptionId.first()
-        val currentSimNotOnDevice = settings.amtelSimNotOnDevice.first()
-        if (!AmtelSimReadiness.isReady(currentSubscriptionId, currentSimNotOnDevice)) {
-            val reason = AmtelSimReadiness.status(currentSubscriptionId, currentSimNotOnDevice)
-            markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
-            return
-        }
-        // A call may have started during the overlay countdown; never send USSD into it.
-        if (!callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
-            markFailed(request, CALL_IN_PROGRESS_MESSAGE)
-            return
-        }
-        // A confirmation SMS (or dismiss) may have arrived during the overlay countdown or call wait.
-        if (transactionRepository.getById(request.transactionId)?.status != TransactionStatus.SENDING) {
-            return
-        }
+        // Pause while a call is active and retry automatically once it ends instead of failing.
+        var postCallRetryUsed = false
+        val result: Result<Unit> = run {
+            while (true) {
+                val waitedBeforeDispatch = callStateMonitor.isCallActive()
+                if (!awaitCallEnded(request, TransactionStatus.SENDING)) return
+                if (waitedBeforeDispatch) delay(POST_CALL_SETTLE_DELAY_MS)
 
-        val result = dispatcher.dispatch(
-            ussdCode = ussdCode,
-            subscriptionId = currentSubscriptionId,
-            silent = pin.isNotBlank()
-        )
+                if (!settings.masterSwitch.first()) {
+                    markFailed(request, "Automatic recharge was turned off before dispatch.")
+                    return
+                }
+                val currentSubscriptionId = settings.amtelSubscriptionId.first()
+                val currentSimNotOnDevice = settings.amtelSimNotOnDevice.first()
+                if (!AmtelSimReadiness.isReady(currentSubscriptionId, currentSimNotOnDevice)) {
+                    val reason = AmtelSimReadiness.status(currentSubscriptionId, currentSimNotOnDevice)
+                    markFailed(request, "$reason. Select the correct Amtel SIM in Settings before recharging.")
+                    return
+                }
+                // A confirmation SMS (or dismiss) may have arrived during the overlay countdown,
+                // call wait, or settle delay.
+                if (transactionRepository.getById(request.transactionId)?.status != TransactionStatus.SENDING) {
+                    return
+                }
+
+                val attempt = dispatcher.dispatch(
+                    ussdCode = ussdCode,
+                    subscriptionId = currentSubscriptionId,
+                    silent = pin.isNotBlank()
+                )
+                val error = attempt.exceptionOrNull()
+                if (error is UssdDispatchException.CallInterrupted) {
+                    if (!error.maybeSent) {
+                        continue
+                    }
+                    // Wait for the call to end and settle before deciding so a confirmation SMS
+                    // arriving during the call cancels either retry or the Check balance alert.
+                    if (!awaitCallEnded(request, TransactionStatus.SENDING)) return
+                    delay(POST_CALL_SETTLE_DELAY_MS)
+                    if (transactionRepository.getById(request.transactionId)?.status != TransactionStatus.SENDING) {
+                        return
+                    }
+                    if (!postCallRetryUsed && settings.autoRetryAfterCallInterrupt.first()) {
+                        postCallRetryUsed = true
+                        continue
+                    }
+                }
+                return@run attempt
+            }
+            @Suppress("UNREACHABLE_CODE")
+            error("Unreachable")
+        }
 
         if (result.isSuccess) {
             val sentAt = System.currentTimeMillis()
@@ -225,7 +263,7 @@ class UssdQueueManager internal constructor(
         } else {
             val error = result.exceptionOrNull()
             val message = error?.message ?: "Unknown error"
-            if (error is UssdDispatchException.Uncertain) {
+            if (error is UssdDispatchException.Uncertain || error is UssdDispatchException.CallInterrupted) {
                 markUncertain(request, message)
             } else {
                 markFailed(request, message)
@@ -233,6 +271,25 @@ class UssdQueueManager internal constructor(
         }
 
         delay(delayMs)
+    }
+
+    /**
+     * Waits without failing until no call is active, or returns false if the transaction left
+     * [expectedStatus] (for example confirmed by SMS or cancelled) while waiting.
+     */
+    private suspend fun awaitCallEnded(
+        request: RechargeRequest,
+        expectedStatus: TransactionStatus
+    ): Boolean {
+        while (currentCoroutineContext().isActive) {
+            if (transactionRepository.getById(request.transactionId)?.status != expectedStatus) {
+                return false
+            }
+            if (callStateMonitor.awaitIdle(CALL_IDLE_TIMEOUT_MS)) {
+                return transactionRepository.getById(request.transactionId)?.status == expectedStatus
+            }
+        }
+        return false
     }
 
     private suspend fun markFailed(request: RechargeRequest, message: String) {
@@ -277,7 +334,6 @@ class UssdQueueManager internal constructor(
     private companion object {
         const val CONFIRMATION_TIMEOUT_MS = 60_000L
         const val CALL_IDLE_TIMEOUT_MS = 60_000L
-        const val CALL_IN_PROGRESS_MESSAGE =
-            "A call is in progress. Recharge not sent; try again after the call."
+        const val POST_CALL_SETTLE_DELAY_MS = 2_000L
     }
 }

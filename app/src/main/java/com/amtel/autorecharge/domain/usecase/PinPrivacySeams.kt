@@ -19,6 +19,7 @@ interface RechargeSettings {
     val ussdDelayMs: Flow<Int>
     val overlayEnabled: Flow<Boolean>
     val overlayCountdownSeconds: Flow<Int>
+    val autoRetryAfterCallInterrupt: Flow<Boolean>
     val externalReviewWindowMs: Flow<Int>
     suspend fun setLatestEvcBalance(balance: Double)
 }

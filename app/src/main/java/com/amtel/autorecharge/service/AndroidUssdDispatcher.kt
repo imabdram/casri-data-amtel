@@ -66,8 +66,9 @@ class AndroidUssdDispatcher @Inject constructor(
         }
         if (callStateMonitor.isCallActive()) {
             return Result.failure(
-                UssdDispatchException.NotSent(
-                    "A call is in progress. Recharge not sent; try again after the call."
+                UssdDispatchException.CallInterrupted(
+                    "A call is in progress. Waiting for the call to end before recharging.",
+                    maybeSent = false
                 )
             )
         }
@@ -121,8 +122,9 @@ class AndroidUssdDispatcher @Inject constructor(
                                     // If a call arrived before the watcher polled, the error text
                                     // may come from the interrupted session rather than a rejection.
                                     if (callStateMonitor.isCallActive()) {
-                                        UssdDispatchException.Uncertain(
-                                            "A call interrupted this USSD session. Check the Amtel balance before retrying."
+                                        UssdDispatchException.CallInterrupted(
+                                            "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                                            maybeSent = true
                                         )
                                     } else {
                                         UssdDispatchException.NotSent(
@@ -142,9 +144,16 @@ class AndroidUssdDispatcher @Inject constructor(
                         // The request reached the network but failed; money may still have moved.
                         response.complete(
                             Result.failure(
-                                UssdDispatchException.Uncertain(
-                                    "USSD failed with code $failureCode. Check the Amtel balance before retrying."
-                                )
+                                if (callStateMonitor.isCallActive()) {
+                                    UssdDispatchException.CallInterrupted(
+                                        "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                                        maybeSent = true
+                                    )
+                                } else {
+                                    UssdDispatchException.Uncertain(
+                                        "USSD failed with code $failureCode. Check the Amtel balance before retrying."
+                                    )
+                                }
                             )
                         )
                     }
@@ -161,15 +170,17 @@ class AndroidUssdDispatcher @Inject constructor(
 
         withTimeoutOrNull(USSD_CALLBACK_TIMEOUT_MS) {
             coroutineScope {
-                // A call interrupts the USSD session. Fail fast with an uncertain outcome
-                // instead of waiting for the full timeout.
+                // Keep listening briefly when a call starts: on many phones an already-sent silent
+                // USSD still returns its real reply while ringing.
                 val callWatcher = launch {
                     while (isActive) {
                         if (callStateMonitor.isCallActive()) {
+                            delay(CALL_INTERRUPT_CALLBACK_GRACE_MS)
                             response.complete(
                                 Result.failure(
-                                    UssdDispatchException.Uncertain(
-                                        "A call interrupted this USSD session. Check the Amtel balance before retrying."
+                                    UssdDispatchException.CallInterrupted(
+                                        "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                                        maybeSent = true
                                     )
                                 )
                             )
@@ -215,6 +226,7 @@ class AndroidUssdDispatcher @Inject constructor(
 
     private companion object {
         const val USSD_CALLBACK_TIMEOUT_MS = 30_000L
+        const val CALL_INTERRUPT_CALLBACK_GRACE_MS = 10_000L
         const val CALL_POLL_INTERVAL_MS = 500L
         const val MAX_RESPONSE_CHARS = 120
     }

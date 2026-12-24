@@ -138,6 +138,9 @@ class SettingsViewModel @Inject constructor(
         settings.overlayCountdownSeconds
             .onEach { _state.value = _state.value.copy(overlayCountdownSeconds = it) }
             .launchIn(viewModelScope)
+        settings.autoRetryAfterCallInterrupt
+            .onEach { _state.value = _state.value.copy(autoRetryAfterCallInterrupt = it) }
+            .launchIn(viewModelScope)
         settings.masterSwitch
             .onEach {
                 _state.value = _state.value.copy(masterSwitchOn = it)
@@ -329,6 +332,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setOverlayCountdownSeconds(seconds) }
     }
 
+    fun setAutoRetryAfterCallInterrupt(enabled: Boolean) {
+        _state.value = _state.value.copy(autoRetryAfterCallInterrupt = enabled)
+        viewModelScope.launch { settings.setAutoRetryAfterCallInterrupt(enabled) }
+    }
+
     private fun scheduleWrite(key: String, write: suspend () -> Unit) {
         pendingWrites[key]?.cancel()
         pendingWrites[key] = viewModelScope.launch {
@@ -476,6 +484,7 @@ class SettingsViewModel @Inject constructor(
         val lastBackupAt: Long? = null,
         val overlayEnabled: Boolean = true,
         val overlayCountdownSeconds: Int = SettingsDataStore.DEFAULT_OVERLAY_COUNTDOWN_SECONDS,
+        val autoRetryAfterCallInterrupt: Boolean = false,
         val masterSwitchOn: Boolean = false,
         val accountSignedIn: Boolean = false,
         val accountUsername: String? = null,

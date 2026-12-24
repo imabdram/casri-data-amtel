@@ -23,6 +23,7 @@ open class FakeRechargeSettings(pin: String = SYNTHETIC_PIN) : RechargeSettings 
     override val ussdDelayMs = MutableStateFlow(0)
     override val overlayEnabled = MutableStateFlow(false)
     override val overlayCountdownSeconds = MutableStateFlow(10)
+    override val autoRetryAfterCallInterrupt = MutableStateFlow(false)
     override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
     override suspend fun setLatestEvcBalance(balance: Double) = Unit
@@ -72,14 +73,19 @@ class FakeUssdDispatcher : UssdDispatcher {
     }
 }
 
-class FakeCallStateMonitor(var callActive: Boolean = false) : CallStateMonitor {
+class FakeCallStateMonitor(
+    var callActive: Boolean = false,
+    private val onAwaitIdle: (suspend () -> Unit)? = null
+) : CallStateMonitor {
     var idleChecks = 0
 
     override fun isCallActive(): Boolean = callActive
 
     override suspend fun awaitIdle(timeoutMs: Long): Boolean {
         idleChecks++
-        return !callActive
+        val wasActive = callActive
+        onAwaitIdle?.invoke()
+        return !wasActive
     }
 }
 

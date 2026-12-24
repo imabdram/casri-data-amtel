@@ -125,6 +125,7 @@ class UssdQueueManagerPinChangeTest {
         override val ussdDelayMs = MutableStateFlow(0)
         override val overlayEnabled = MutableStateFlow(false)
         override val overlayCountdownSeconds = MutableStateFlow(10)
+        override val autoRetryAfterCallInterrupt = MutableStateFlow(false)
         override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
         private val pinState = MutableStateFlow(initialPin)

@@ -74,6 +74,7 @@ class SettingsDataStore @Inject constructor(
         val LAST_BACKUP_AT = longPreferencesKey("cdar_last_backup_at")
         val OVERLAY_ENABLED = booleanPreferencesKey("cdar_overlay_enabled")
         val OVERLAY_COUNTDOWN_SECONDS = intPreferencesKey("cdar_overlay_countdown_seconds")
+        val AUTO_RETRY_AFTER_CALL_INTERRUPT = booleanPreferencesKey("cdar_auto_retry_after_call_interrupt")
 
         val PENDING_WIPE = booleanPreferencesKey("cdar_pending_wipe")
         val WIPE_REASON = stringPreferencesKey("cdar_wipe_reason")
@@ -159,6 +160,9 @@ class SettingsDataStore @Inject constructor(
     override val overlayCountdownSeconds: Flow<Int> = dataStore.data
         .map { it[Keys.OVERLAY_COUNTDOWN_SECONDS] ?: DEFAULT_OVERLAY_COUNTDOWN_SECONDS }
 
+    override val autoRetryAfterCallInterrupt: Flow<Boolean> = dataStore.data
+        .map { it[Keys.AUTO_RETRY_AFTER_CALL_INTERRUPT] ?: false }
+
     override suspend fun setMasterSwitch(enabled: Boolean) {
         dataStore.edit { it[Keys.MASTER_SWITCH] = enabled }
     }
@@ -232,6 +236,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setExternalReviewWindowMs(windowMs: Int) {
         dataStore.edit { it[Keys.EXTERNAL_REVIEW_WINDOW_MS] = windowMs.coerceIn(MIN_EXTERNAL_REVIEW_WINDOW_MS, MAX_EXTERNAL_REVIEW_WINDOW_MS) }
+    }
+
+    suspend fun setAutoRetryAfterCallInterrupt(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_RETRY_AFTER_CALL_INTERRUPT] = enabled }
     }
 
     suspend fun setSahalSenders(senders: List<String>) {

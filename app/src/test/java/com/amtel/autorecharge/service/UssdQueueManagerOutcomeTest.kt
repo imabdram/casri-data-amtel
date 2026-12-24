@@ -66,18 +66,233 @@ class UssdQueueManagerOutcomeTest {
     }
 
     @Test
-    fun `an active call blocks dispatch`() = runTest {
+    fun `active call before dispatch pauses until call ends then sends without failing`() = runTest {
         val repository = repositoryWith(3L)
         val notifier = FakeSmsNotifier()
         val dispatcher = ResultDispatcher(Result.success(Unit))
-        val manager = manager(repository, notifier, dispatcher, FakeCallStateMonitor(callActive = true))
+        lateinit var callMonitor: FakeCallStateMonitor
+        callMonitor = FakeCallStateMonitor(callActive = true) {
+            if (callMonitor.idleChecks >= 2) callMonitor.callActive = false
+        }
+        val manager = manager(repository, notifier, dispatcher, callMonitor)
 
         manager.enqueue(request(3L))
         advanceUntilIdle()
 
-        assertEquals(0, dispatcher.calls)
+        assertTrue(callMonitor.idleChecks >= 3)
+        assertEquals(1, dispatcher.calls)
+        assertEquals(TransactionStatus.SENT, repository.inserted.single().status)
+        assertTrue(repository.statusUpdates.none { it.second == TransactionStatus.FAILED })
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `call interrupting mid-dispatch marks check balance without retrying when auto-retry is off`() = runTest {
+        val repository = repositoryWith(100L)
+        val notifier = FakeSmsNotifier()
+        val callMonitor = FakeCallStateMonitor(callActive = false)
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = false }
+        val dispatcher = ResultDispatcher(
+            Result.failure(
+                UssdDispatchException.CallInterrupted(
+                    "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                    maybeSent = true
+                )
+            )
+        )
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(100L))
+        advanceUntilIdle()
+
+        assertEquals(1, dispatcher.calls)
+        assertEquals(TransactionStatus.UNCERTAIN, repository.statusUpdates.last().second)
+        assertEquals("Check the Amtel balance", notifier.alerts.single().first)
+        manager.close()
+    }
+
+    @Test
+    fun `call interrupting mid-dispatch pauses and retries once after call ends`() = runTest {
+        val repository = repositoryWith(10L)
+        val notifier = FakeSmsNotifier()
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = true }
+        lateinit var callMonitor: FakeCallStateMonitor
+        callMonitor = FakeCallStateMonitor(callActive = false) {
+            if (callMonitor.idleChecks >= 3) callMonitor.callActive = false
+        }
+        var calls = 0
+        val dispatcher = object : UssdDispatcher {
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                return if (calls == 1) {
+                    callMonitor.callActive = true
+                    Result.failure(
+                        UssdDispatchException.CallInterrupted(
+                            "A call interrupted this USSD session.",
+                            maybeSent = true
+                        )
+                    )
+                } else {
+                    Result.success(Unit)
+                }
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(10L))
+        advanceUntilIdle()
+
+        assertEquals(2, calls)
+        assertEquals(TransactionStatus.SENT, repository.inserted.single().status)
+        assertTrue(
+            repository.statusUpdates.none {
+                it.second == TransactionStatus.FAILED || it.second == TransactionStatus.UNCERTAIN
+            }
+        )
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `call interrupting mid-dispatch only fails when retry after call ends fails`() = runTest {
+        val repository = repositoryWith(11L)
+        val notifier = FakeSmsNotifier()
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = true }
+        val callMonitor = FakeCallStateMonitor(callActive = false)
+        var calls = 0
+        val dispatcher = object : UssdDispatcher {
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                return if (calls == 1) {
+                    Result.failure(
+                        UssdDispatchException.CallInterrupted(
+                            "A call interrupted this USSD session.",
+                            maybeSent = true
+                        )
+                    )
+                } else {
+                    Result.failure(UssdDispatchException.NotSent("USSD was rejected"))
+                }
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(11L))
+        advanceUntilIdle()
+
+        assertEquals(2, calls)
         assertEquals(TransactionStatus.FAILED, repository.statusUpdates.last().second)
-        assertTrue(repository.statusUpdates.last().third!!.contains("call"))
+        assertEquals("Recharge failed", notifier.alerts.single().first)
+        manager.close()
+    }
+
+    @Test
+    fun `confirmation SMS during post-call pause skips retry and keeps confirmed status`() = runTest {
+        val repository = repositoryWith(12L)
+        val notifier = FakeSmsNotifier()
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = true }
+        lateinit var callMonitor: FakeCallStateMonitor
+        callMonitor = FakeCallStateMonitor(callActive = false) {
+            if (callMonitor.callActive) {
+                repository.confirm(12L, "REF-12")
+                callMonitor.callActive = false
+            }
+        }
+        var calls = 0
+        val dispatcher = object : UssdDispatcher {
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                callMonitor.callActive = true
+                return Result.failure(
+                    UssdDispatchException.CallInterrupted(
+                        "A call interrupted this USSD session.",
+                        maybeSent = true
+                    )
+                )
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(12L))
+        advanceUntilIdle()
+
+        assertEquals(1, calls)
+        assertEquals(TransactionStatus.CONFIRMED, repository.inserted.single().status)
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `pre-send call interruption does not consume post-call retry`() = runTest {
+        val repository = repositoryWith(13L)
+        val notifier = FakeSmsNotifier()
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = true }
+        val callMonitor = FakeCallStateMonitor(callActive = false)
+        var calls = 0
+        val dispatcher = object : UssdDispatcher {
+            override suspend fun dispatch(
+                ussdCode: String,
+                subscriptionId: Int,
+                silent: Boolean
+            ): Result<Unit> {
+                calls++
+                return when (calls) {
+                    1 -> Result.failure(
+                        UssdDispatchException.CallInterrupted("Call started before send", maybeSent = false)
+                    )
+                    2 -> Result.failure(
+                        UssdDispatchException.CallInterrupted("Call interrupted send", maybeSent = true)
+                    )
+                    else -> Result.success(Unit)
+                }
+            }
+        }
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(13L))
+        advanceUntilIdle()
+
+        assertEquals(3, calls)
+        assertEquals(TransactionStatus.SENT, repository.inserted.single().status)
+        assertTrue(notifier.alerts.isEmpty())
+        manager.close()
+    }
+
+    @Test
+    fun `second mid-dispatch call interruption becomes uncertain instead of looping`() = runTest {
+        val repository = repositoryWith(14L)
+        val notifier = FakeSmsNotifier()
+        val settings = FakeRechargeSettings().apply { autoRetryAfterCallInterrupt.value = true }
+        val callMonitor = FakeCallStateMonitor(callActive = false)
+        val dispatcher = ResultDispatcher(
+            Result.failure(
+                UssdDispatchException.CallInterrupted(
+                    "A call interrupted this USSD session.",
+                    maybeSent = true
+                )
+            )
+        )
+        val manager = manager(repository, notifier, dispatcher, callMonitor, settings = settings)
+
+        manager.enqueue(request(14L))
+        advanceUntilIdle()
+
+        assertEquals(2, dispatcher.calls)
+        assertEquals(TransactionStatus.UNCERTAIN, repository.statusUpdates.last().second)
+        assertEquals("Check the Amtel balance", notifier.alerts.single().first)
         manager.close()
     }
 

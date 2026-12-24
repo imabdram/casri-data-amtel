@@ -1039,6 +1039,30 @@ private fun RechargeAutomationSection(
                 SliderEdge("60 min")
             }
         }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f).padding(end = CasriSpacing.Tight)) {
+                Text(
+                    text = "Auto-retry after interrupted call",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = if (state.autoRetryAfterCallInterrupt) {
+                        "After a call drops an active USSD, wait for the call to end and retry once. May recharge twice if the confirmation SMS is late."
+                    } else {
+                        "Safe default: mark dropped USSD as Check balance and move on. Calls before sending always wait and auto-send."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = state.autoRetryAfterCallInterrupt,
+                onCheckedChange = viewModel::setAutoRetryAfterCallInterrupt
+            )
+        }
     }
 }
 
