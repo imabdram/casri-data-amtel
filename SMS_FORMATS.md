@@ -137,6 +137,7 @@ You received Airtime from 252710000040 - mfsuser on 15/12/2026 09:59:52, Transac
 - This is an Amtel sale notification, not a mobile-money payment.
 - When received from a trusted Amtel confirmation sender, it is parsed as a sale event and uses the existing confirmation/sales reconciliation path; it does not enter Unknown Payments.
 - When the message ends with `Now your balance is $+10.25` (for example after an E-voucher top-up), that value updates the stored EVC balance. A message without a balance line must not overwrite it.
+- Top-up notices with `Now your balance is` are marked `isTopUp`: they update the EVC balance only and are never added to dashboard **Sales today**, recorded as a sales event, or reconciled against pending recharges. Balance-less sale notifications still count as sales.
 - `amount` is the airtime amount (`Amount is $`), never the commission or the balance.
 - Payment parsers explicitly reject this notification wording.
 

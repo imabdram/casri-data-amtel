@@ -48,6 +48,7 @@ interface TransactionRepository {
     suspend fun findPendingByRechargeAndAmount(rechargeNumber: String, amount: Double): TransactionEntity?
     suspend fun findRecentManualRecharge(customerId: Long, payingNumber: String, since: Long): TransactionEntity?
     suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double>
+    suspend fun getTodayAutomaticStats(startOfDay: Long): Pair<Int, Double>
     fun getActionNeededCount(): Flow<Int>
     fun observeQueueLength(): Flow<Int>
     fun observeLastSuccessfulRecharge(): Flow<LastSuccessfulRecharge?>

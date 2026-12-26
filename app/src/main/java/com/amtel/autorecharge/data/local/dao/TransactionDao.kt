@@ -222,6 +222,17 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING')")
     fun observeQueueLength(): Flow<Int>
 
+    @Query(
+        """
+        SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0.0) AS total
+        FROM transactions
+        WHERE timestamp >= :startOfDay
+          AND status = 'CONFIRMED'
+          AND provider != 'MANUAL'
+        """
+    )
+    suspend fun getTodayAutomaticStats(startOfDay: Long): TodayStats
+
     @Query("SELECT COUNT(*) FROM transactions WHERE status IN ('QUEUED', 'SENDING', 'SENT')")
     suspend fun countPendingRechargeWork(): Int
 

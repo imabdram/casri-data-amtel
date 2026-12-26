@@ -133,6 +133,8 @@ open class FakeTransactionRepository : TransactionRepository {
     ): TransactionEntity? = recentManualRecharge
 
     override suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double> = 0 to 0.0
+    var todayAutomaticStats: Pair<Int, Double> = 0 to 0.0
+    override suspend fun getTodayAutomaticStats(startOfDay: Long): Pair<Int, Double> = todayAutomaticStats
     override fun getActionNeededCount(): Flow<Int> = MutableStateFlow(0)
     override fun observeQueueLength(): Flow<Int> = MutableStateFlow(0)
     override fun observeLastSuccessfulRecharge(): Flow<TransactionRepository.LastSuccessfulRecharge?> =

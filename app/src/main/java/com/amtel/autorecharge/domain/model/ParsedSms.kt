@@ -31,6 +31,8 @@ sealed class ParsedSms {
         val isReversal: Boolean = false,
         val reversedRef: String? = null,
         val updatesEvcBalance: Boolean = true,
+        /** E-voucher/airtime top-up of our own balance: updates EVC balance but is not a sale. */
+        val isTopUp: Boolean = false,
         val rawSms: String,
         val timestamp: Long = System.currentTimeMillis(),
         val providerEventTimestamp: Long? = null

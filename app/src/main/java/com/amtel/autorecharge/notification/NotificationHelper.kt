@@ -109,9 +109,11 @@ class NotificationHelper @Inject constructor(
         )
         val unknown = action == "unknown"
         val markerColor = if (unknown) R.color.casri_warning else R.color.casri_success
+        val body = marked(message, if (unknown) "?" else "✓", markerColor)
         val notification = NotificationCompat.Builder(context, CHANNEL_PAYMENT)
             .setContentTitle(title)
-            .setContentText(marked(message, if (unknown) "?" else "✓", markerColor))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setSmallIcon(
                 if (unknown) R.drawable.ic_notification_unknown
                 else R.drawable.ic_notification_success

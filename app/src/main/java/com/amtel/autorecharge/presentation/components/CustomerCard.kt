@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,14 +43,27 @@ fun CustomerCard(
     customer: CustomerEntity,
     summary: CustomerRechargeSummary?,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onToggleSelection: () -> Unit = {}
 ) {
     CasriCard(
         modifier = modifier,
-        onClick = onClick,
+        onClick = if (selectionMode) null else onClick,
         contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(CasriSpacing.Screen)) {
+            if (selectionMode) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+                    Text(
+                        text = if (selected) "Selected" else "Select customer",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                Spacer(Modifier.height(CasriSpacing.Compact))
+            }
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

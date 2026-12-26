@@ -19,6 +19,8 @@ import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
 import com.amtel.autorecharge.domain.repository.WalletBalanceRepository
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import kotlinx.coroutines.flow.first
+import java.util.Calendar
+import java.util.Locale
 import javax.inject.Inject
 
 class ProcessIncomingSmsUseCase @Inject constructor(
@@ -213,7 +215,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             )
             notificationHelper.showPaymentNotification(
                 "Payment received",
-                "${customer.name}: \$${"%.2f".format(java.util.Locale.US, payment.amount)} recharge queued",
+                "${customer.name}: \$${"%.2f".format(Locale.US, payment.amount)} recharge queued · ${automaticCompletedTodaySummary()}",
                 "transactions"
             )
         } else if (requiresManualReview) {
@@ -337,6 +339,10 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             }
         }
 
+        // A top-up of our own EVC balance is not a sale: never add it to Sales today or
+        // reconcile it against pending customer recharges.
+        if (confirmation.isTopUp) return
+
         amtelSalesEventRepository.record(
             AmtelSalesEventEntity(
                 eventRef = confirmation.ref,
@@ -382,6 +388,18 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                 )
             }
         }
+    }
+
+    /** Running total of today's confirmed automatic recharges for the payment notification. */
+    private suspend fun automaticCompletedTodaySummary(): String {
+        val startOfDay = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val (count, total) = transactionRepository.getTodayAutomaticStats(startOfDay)
+        return "$count automatic recharges completed today (\$${"%.2f".format(Locale.US, total)})"
     }
 
     companion object {

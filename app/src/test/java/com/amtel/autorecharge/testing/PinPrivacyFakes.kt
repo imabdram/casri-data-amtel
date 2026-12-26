@@ -26,7 +26,12 @@ open class FakeRechargeSettings(pin: String = SYNTHETIC_PIN) : RechargeSettings 
     override val autoRetryAfterCallInterrupt = MutableStateFlow(false)
     override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
-    override suspend fun setLatestEvcBalance(balance: Double) = Unit
+    var latestEvcBalance: Double? = null
+        private set
+
+    override suspend fun setLatestEvcBalance(balance: Double) {
+        latestEvcBalance = balance
+    }
 
     fun setPin(value: String) {
         amtelPin.value = value

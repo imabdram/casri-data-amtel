@@ -4,6 +4,12 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +45,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -63,6 +71,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,11 +85,12 @@ import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
-import com.amtel.autorecharge.presentation.components.CasriAvatar
 import com.amtel.autorecharge.presentation.components.CasriCard
+import com.amtel.autorecharge.presentation.components.CasriDangerButton
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriLoadingState
 import com.amtel.autorecharge.presentation.components.CasriPrimaryButton
+import com.amtel.autorecharge.presentation.components.CasriSecondaryButton
 import com.amtel.autorecharge.presentation.components.CasriScreenHeader
 import com.amtel.autorecharge.presentation.components.CasriSearchField
 import com.amtel.autorecharge.presentation.components.CasriSegment
@@ -93,7 +104,9 @@ import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.ussdCode
+import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
+import com.amtel.autorecharge.presentation.theme.CasriTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.YearMonth
@@ -136,12 +149,61 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     var detailsCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
+    var bulkDeleteCandidates by remember { mutableStateOf<List<CustomerEntity>>(emptyList()) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var sortMenuOpen by remember { mutableStateOf(false) }
+
+    // Selection is derived from the visible list so filtering cannot delete hidden customers.
+    val visibleCustomers = state.customers
+    val selectedCustomers = visibleCustomers.filter { it.id in selectedIds }
+    val allSelected = visibleCustomers.isNotEmpty() && selectedCustomers.size == visibleCustomers.size
+
+    fun leaveSelection() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
 
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            // Floating above the bottom navbar, on the Customers tab only. Hides while the
+            // list is scrolling and comes back as soon as scrolling stops; hidden in Select mode
+            // so it cannot cover the bulk actions bar.
+            AnimatedVisibility(
+                visible = state.selectedTab == 0 &&
+                    !selectionMode &&
+                    !customersListState.isScrollInProgress,
+                enter = fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
+                    slideInVertically(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) { it / 2 },
+                exit = fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
+                    slideOutVertically(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) { it / 2 },
+                modifier = Modifier.padding(
+                    end = CasriSpacing.Section,
+                    bottom = CasriSpacing.Section
+                )
+            ) {
+                FloatingActionButton(
+                    onClick = {
+                        editingCustomer = null
+                        showForm = true
+                    },
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.background(
+                        Brush.linearGradient(CasriTheme.colors.brandGradient),
+                        FloatingActionButtonDefaults.shape
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add customer"
+                    )
+                }
+            }
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
@@ -158,18 +220,20 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                     "Payment numbers and Amtel lines"
                 },
                 trailing = {
-                    // Only on the Customers tab: adding a customer is meaningless while
-                    // the Ignored-numbers tab is showing.
-                    if (state.selectedTab == 0) {
-                        CasriPrimaryButton(
-                            text = "Add",
+                    // Selecting is meaningless while the Ignored-numbers tab is showing.
+                    if (state.selectedTab == 0 && visibleCustomers.isNotEmpty()) {
+                        TextButton(
                             onClick = {
-                                editingCustomer = null
-                                showForm = true
-                            },
-                            icon = Icons.Default.Add,
-                            compact = true
-                        )
+                                if (selectionMode) {
+                                    leaveSelection()
+                                } else {
+                                    selectedIds = emptySet()
+                                    selectionMode = true
+                                }
+                            }
+                        ) {
+                            Text(if (selectionMode) "Cancel" else "Select")
+                        }
                     }
                 }
             )
@@ -181,7 +245,10 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                         CasriSegment(1, "Ignored", state.ignoredNumbers.size)
                     ),
                     selected = state.selectedTab,
-                    onSelect = viewModel::setTab
+                    onSelect = { index ->
+                        if (index != 0) leaveSelection()
+                        viewModel.setTab(index)
+                    }
                 )
                 if (state.selectedTab == 0) {
                     Spacer(Modifier.height(CasriSpacing.Compact))
@@ -269,6 +336,15 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                     state.selectedTab == 0 -> CustomersList(
                         state = state,
                         listState = customersListState,
+                        selectionMode = selectionMode,
+                        selectedIds = selectedIds,
+                        onToggleSelection = { customer ->
+                            selectedIds = if (customer.id in selectedIds) {
+                                selectedIds - customer.id
+                            } else {
+                                selectedIds + customer.id
+                            }
+                        },
                         onOpen = { detailsCustomer = it },
                         onAddCustomer = {
                             editingCustomer = null
@@ -285,6 +361,18 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                         onUnignore = viewModel::unignore
                     )
                 }
+            }
+
+            if (selectionMode && state.selectedTab == 0) {
+                CustomerBulkActionsBar(
+                    visibleCount = visibleCustomers.size,
+                    selectedCount = selectedCustomers.size,
+                    allSelected = allSelected,
+                    onToggleSelectAll = {
+                        selectedIds = if (allSelected) emptySet() else visibleCustomers.map { it.id }.toSet()
+                    },
+                    onDelete = { bulkDeleteCandidates = selectedCustomers }
+                )
             }
         }
     }
@@ -400,6 +488,87 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
             }
         )
     }
+
+    if (bulkDeleteCandidates.isNotEmpty()) {
+        val count = bulkDeleteCandidates.size
+        AlertDialog(
+            onDismissRequest = { bulkDeleteCandidates = emptyList() },
+            title = { Text(if (count == 1) "Delete customer?" else "Delete $count customers?") },
+            text = {
+                Text(
+                    if (count == 1) {
+                        "\"${bulkDeleteCandidates.first().name}\" will be removed and future payments from this number will no longer match a customer. Existing transaction history is kept."
+                    } else {
+                        "These $count customers will be removed and future payments from their numbers will no longer match a customer. Existing transaction history is kept."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val deleted = bulkDeleteCandidates
+                        bulkDeleteCandidates = emptyList()
+                        leaveSelection()
+                        viewModel.deleteCustomers(deleted)
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = if (deleted.size == 1) "Customer deleted" else "${deleted.size} customers deleted",
+                                actionLabel = "Undo"
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreCustomers(deleted)
+                            }
+                        }
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bulkDeleteCandidates = emptyList() }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+internal fun CustomerBulkActionsBar(
+    visibleCount: Int,
+    selectedCount: Int,
+    allSelected: Boolean,
+    onToggleSelectAll: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
+            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onToggleSelectAll,
+                enabled = visibleCount > 0,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    if (allSelected) {
+                        "Deselect all"
+                    } else {
+                        "Select all ($visibleCount)"
+                    }
+                )
+            }
+            CasriDangerButton(
+                text = if (selectedCount > 0) "Delete ($selectedCount)" else "Delete",
+                onClick = onDelete,
+                enabled = selectedCount > 0,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 }
 
 @Composable
@@ -430,9 +599,12 @@ private fun FilterGroupDivider() {
 }
 
 @Composable
-private fun CustomersList(
+internal fun CustomersList(
     state: CustomersViewModel.CustomersState,
     listState: LazyListState,
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
+    onToggleSelection: (CustomerEntity) -> Unit = {},
     onOpen: (CustomerEntity) -> Unit,
     onAddCustomer: () -> Unit,
     onClearFilters: () -> Unit
@@ -480,7 +652,10 @@ private fun CustomersList(
                 CustomerCard(
                     customer = customer,
                     summary = state.summaries[customer.id],
-                    onClick = { onOpen(customer) }
+                    selectionMode = selectionMode,
+                    selected = customer.id in selectedIds,
+                    onClick = { onOpen(customer) },
+                    onToggleSelection = { onToggleSelection(customer) }
                 )
             }
         }
@@ -561,8 +736,6 @@ private fun CustomerDetailsSheet(
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Screen)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CasriAvatar(name = customer.name, size = 52.dp)
-                Spacer(Modifier.width(CasriSpacing.Compact))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         customer.name,
@@ -577,16 +750,6 @@ private fun CustomerDetailsSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-                // A labelled action instead of a bare pencil icon, so editing is easy to find.
-                TextButton(onClick = onEdit) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Edit")
                 }
                 IconButton(
                     onClick = {
@@ -707,14 +870,35 @@ private fun CustomerDetailsSheet(
                 Switch(checked = customer.isEnabled, onCheckedChange = { onToggleEnabled() })
             }
 
-            TextButton(
-                onClick = {
-                    if (!showHistory) onLoadHistory()
-                    showHistory = !showHistory
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (showHistory) "Hide history" else "Show history")
+            Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    CasriPrimaryButton(
+                        text = "Recharge now",
+                        onClick = onRecharge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CasriSecondaryButton(
+                        text = "Edit",
+                        onClick = onEdit,
+                        icon = Icons.Default.Edit,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                    CasriDangerButton(
+                        text = "Delete",
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CasriSecondaryButton(
+                        text = if (showHistory) "Hide history" else "History",
+                        onClick = {
+                            if (!showHistory) onLoadHistory()
+                            showHistory = !showHistory
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
             if (showHistory) {
                 if (history.isEmpty()) {
@@ -756,18 +940,6 @@ private fun CustomerDetailsSheet(
                         }
                     }
                 }
-            }
-
-            CasriPrimaryButton(
-                text = "Recharge now",
-                onClick = onRecharge,
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                onClick = onDelete,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Delete customer", color = MaterialTheme.colorScheme.error)
             }
         }
     }

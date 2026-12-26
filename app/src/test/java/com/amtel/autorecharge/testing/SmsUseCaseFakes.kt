@@ -74,8 +74,15 @@ class FakeExternalRechargeRepository : ExternalRechargeRepository {
 }
 
 class FakeAmtelSalesEventRepository : AmtelSalesEventRepository {
-    override suspend fun record(event: AmtelSalesEventEntity): Long = 1L
-    override fun observeTodaySales(startOfDay: Long): Flow<Double> = MutableStateFlow(0.0)
+    val recorded = mutableListOf<AmtelSalesEventEntity>()
+    override suspend fun record(event: AmtelSalesEventEntity): Long {
+        recorded += event
+        return (recorded.maxOfOrNull { it.id } ?: 0L) + 1L
+    }
+    override fun observeTodaySales(startOfDay: Long): Flow<Double> = MutableStateFlow(
+        recorded.filter { it.timestamp >= startOfDay }
+            .sumOf { if (it.isReversal) -it.amount else it.amount }
+    )
 }
 
 class FakeUnknownPaymentRepository : UnknownPaymentRepository {

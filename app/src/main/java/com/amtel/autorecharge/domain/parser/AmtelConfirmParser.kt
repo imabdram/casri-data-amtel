@@ -31,6 +31,9 @@ class AmtelConfirmParser : SmsParser {
             isReversal = isReversal,
             reversedRef = if (isReversal) extractReversedRef(body) else null,
             updatesEvcBalance = !isReversal && newEvcBalance != null,
+            // "You received Airtime ... Now your balance is ..." tops up our own EVC balance;
+            // it is not a customer sale even though it carries an amount and transaction ID.
+            isTopUp = isReceivedAirtime && newEvcBalance != null,
             rawSms = body,
             timestamp = System.currentTimeMillis(),
             providerEventTimestamp = eventTimestamp

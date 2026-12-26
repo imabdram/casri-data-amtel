@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -59,6 +61,8 @@ class CustomersViewModel @Inject constructor(
     private val planFilter = MutableStateFlow<PlanType?>(null)
     private val statusFilter = MutableStateFlow<CustomerStatusFilter?>(null)
     private val sortOrder = MutableStateFlow(CustomerSort.NAME)
+    /** Serializes deletes and undos so an immediate Undo cannot race a pending bulk delete. */
+    private val deleteMutex = Mutex()
 
     init {
         val searchedCustomers = combine(
@@ -240,15 +244,29 @@ class CustomersViewModel @Inject constructor(
     }
 
     fun deleteCustomer(customer: CustomerEntity) {
+        deleteCustomers(listOf(customer))
+    }
+
+    fun deleteCustomers(customers: List<CustomerEntity>) {
+        if (customers.isEmpty()) return
         viewModelScope.launch {
-            customerRepository.delete(customer)
+            deleteMutex.withLock {
+                customers.forEach { customerRepository.delete(it) }
+            }
         }
     }
 
-    /** Undo for delete: re-saves the customer, which clears the tombstone with a newer version. */
+    /** Undo for delete: re-saves the customers, which clears the tombstones with newer versions. */
     fun restoreCustomer(customer: CustomerEntity) {
+        restoreCustomers(listOf(customer))
+    }
+
+    fun restoreCustomers(customers: List<CustomerEntity>) {
+        if (customers.isEmpty()) return
         viewModelScope.launch {
-            customerRepository.save(customer.copy(deletedAt = null))
+            deleteMutex.withLock {
+                customers.forEach { customerRepository.save(it.copy(deletedAt = null)) }
+            }
         }
     }
 

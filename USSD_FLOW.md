@@ -28,16 +28,17 @@ The exact string is assembled at dispatch using the current Amtel PIN. Stored tr
 
 ## Execution Workflow
 
-Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled “Amtel SIM is not on this device” flag. A missing selection and an explicitly unavailable SIM are separate Settings states, but both prevent any USSD/phone call and mark the transaction failed with a reason instead of falling through to Android's default SIM. It also waits up to 60 seconds for any active phone call to end, because a call interrupts the USSD session, and never sends USSD while a call is active. Recharges never leave this phone; there is no forwarding to another device.
+Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled “Amtel SIM is not on this device” flag. A missing selection and an explicitly unavailable SIM are separate Settings states, but both prevent any USSD/phone call and mark the transaction failed with a reason instead of falling through to Android's default SIM. It also pauses via `awaitCallEnded` while any phone call is active (re-checking status, master switch, and SIM readiness without failing after 60 seconds), waits a 2-second settle delay once the call ends, and never sends USSD while a call is active. Recharges never leave this phone; there is no forwarding to another device.
 
 1. `ProcessIncomingSmsUseCase` inserts a `QUEUED` transaction and enqueues `RechargeRequest`.
-2. `UssdQueueManager` consumes from a FIFO `Channel`, reads the current PIN, rebuilds the exact USSD code, and updates the transaction's stored code to its PIN-masked form.
+2. `UssdQueueManager` consumes from a FIFO `Channel`, deduplicates in-flight transaction IDs, atomically claims `QUEUED -> SENDING` (`markSendingIfQueued`), reads the current PIN, rebuilds the exact USSD code, and updates the transaction's stored code to its PIN-masked form. Right before dispatch, it re-checks that the row is still `SENDING` so a confirmation SMS arriving during the overlay countdown or call wait cancels the send.
 3. If enabled (default), before dialing `RechargeOverlayService` shows customer name, Amtel recharge number, amount, and PIN-masked USSD code with a countdown (10 seconds by default; Settings → Overlay countdown offers 0, 5 or 10 seconds, and 0 skips the overlay). Cancel changes the transaction to `DISMISSED`. If the overlay is enabled but permission is missing, the request fails; disabling the overlay avoids that permission requirement.
 4. If PIN is set:
    - `TelephonyManager.createForSubscriptionId(amtelSubId).sendUssdRequest(ussdCode, callback, handler)`
-   - `onReceiveUssdResponse` is classified: a completed response → `SENT`; a menu or prompt → `UNCERTAIN`; rejection text → `FAILED`.
-   - `onReceiveUssdResponseFailed` → `UNCERTAIN` with the failure code, because the request reached the network and money may have moved.
-   - If a call starts during the request, dispatch stops at once → `UNCERTAIN` with "A call interrupted this USSD session…".
+   - `onReceiveUssdResponse` is classified: a completed response → `SENT`; a menu or prompt → `UNCERTAIN`; rejection text → `FAILED` (or `UNCERTAIN` if a call is active).
+   - `onReceiveUssdResponseFailed` → `UNCERTAIN` with the failure code (or `CallInterrupted` if a call is active), because the request reached the network and money may have moved.
+   - If a call starts during a silent USSD request, `AndroidUssdDispatcher` waits up to 10 seconds for a late carrier reply before mapping it to `UssdDispatchException.CallInterrupted`. `UssdQueueManager` then waits for the call to end plus a 2-second settle delay; if a confirmation SMS already arrived it stays `CONFIRMED`. Otherwise, with **Auto-retry after interrupted call** in **Settings → Recharge timing** **off** (default), it marks `UNCERTAIN` ("Check balance") and releases the queue. When **on**, it retries once automatically after the call ends.
+   - Late callbacks and overlay dismissals are guarded (`markSent`, `updateStatusIfInFlight`) so they never overwrite `CONFIRMED` or `DISMISSED`.
    - No callback within 30 seconds → `UNCERTAIN` with a timeout message.
 5. If PIN is empty:
    - `Intent.ACTION_CALL` with `tel:` URI and `TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE` targeting the Amtel SIM.
@@ -45,7 +46,7 @@ Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled
 7. If no `913` confirmation SMS arrives within 60 seconds, the transaction becomes `UNCERTAIN` with "Confirmation timeout…".
 8. A normal `913` SMS updates `latestEvcBalance`, records a unique sale event, and marks the most recent matching `SENT`/`SENDING`/`UNCERTAIN` transaction `CONFIRMED`. If none matches, a recent failed or uncertain transaction can still be reconciled; otherwise the confirmation is stored as an external recharge. A reversal is recorded as a negative sales event, does not update EVC balance, and does not confirm a transaction.
 
-`UNCERTAIN` is intentionally not a one-tap retry: the USSD may already have recharged, so the user must check the Amtel balance first. Details offers an explicit "Retry anyway" after that warning.
+`UNCERTAIN` is intentionally not a one-tap retry: the USSD may already have recharged, so the user must check the Amtel balance first. Details offers an explicit "Retry anyway" after that warning. All manual retries go through atomic `claimForRetry` (allowing only `FAILED`, `UNCERTAIN`, or `MANUAL_REVIEW` rows), and Transaction details observes the selected row live (`observeById`) so the Retry button disappears as soon as a late confirmation arrives.
 
 ## Locked screen and background operation
 

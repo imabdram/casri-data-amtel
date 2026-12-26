@@ -136,6 +136,7 @@ class SmsParserTest {
         assertEquals("710000040", sale?.rechargeNumber)
         assertEquals(5.0, sale?.amount ?: 0.0, 0.001)
         assertEquals(false, sale?.updatesEvcBalance)
+        assertEquals(false, sale?.isTopUp)
     }
 
     @Test
@@ -152,6 +153,7 @@ class SmsParserTest {
         assertEquals(10.0, result?.amount ?: 0.0, 0.001)
         assertEquals(10.25, result?.newEvcBalance ?: 0.0, 0.001)
         assertEquals(true, result?.updatesEvcBalance)
+        assertEquals(true, result?.isTopUp)
     }
 
     @Test

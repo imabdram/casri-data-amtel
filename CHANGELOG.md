@@ -2,6 +2,16 @@
 
 # Unreleased
 
+- The automatic-recharge payment notification now appends today's running total of completed automatic recharges (count and amount, excluding manual sends), using a new `TransactionDao.getTodayAutomaticStats` projection; payment notifications also use big-text style so the full line is readable when expanded. Added `ProcessIncomingSmsNotificationTest`; full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass, device verification pending.
+
+- Sales today no longer adds Amtel airtime top-up messages (`You received Airtime from ... Now your balance is ...`): they still update the saved EVC balance, but are flagged `isTopUp` in `ParsedSms.AmtelConfirmation` and skipped before recording a sales event or reconciling a recharge. Balance-less airtime sale notifications and normal 913 sale confirmations still count as sales, and reversals still subtract. Added parser and use-case tests and updated `SMS_FORMATS.md`/`IMPLEMENTED_LOGIC.md`; full unit suite and `assembleDebug` pass, device verification pending.
+
+- Customers page Add action moved from the header to a brand-gradient floating action button above the bottom navbar. It animates away while the customer list is scrolling and returns as soon as scrolling stops, and stays hidden in Select mode so it cannot cover the bulk actions bar or appear on the Ignored tab. `assembleDebug` and `assembleDebugAndroidTest` pass; device visual/motion verification is pending.
+
+- Customer details sheet layout: removed the initials avatar beside the name (the save-to-contacts action stays in the header) and moved Edit out of the header into a bottom 2×2 button grid: **Recharge now / Edit** on the first row, **Delete / History** on the second. Tapping History still loads and toggles the recent transactions list beneath the buttons. `assembleDebug` and `assembleDebugAndroidTest` pass; device visual verification is pending.
+
+- Customers page selection mode: tap **Select** to choose individual customers, **Select all (N)** / **Deselect all** to select or clear the visible list, and **Delete (N)** to remove several customers at once (with a confirmation dialog). Deleting shows a snackbar with **Undo**, which restores all of them over their tombstones with newer sync versions. Selection is derived from the visible (searched/filtered) list so hidden customers are never deleted by Select all, and switching to the Ignored tab exits selection. Added `CustomersViewModel.deleteCustomers`/`restoreCustomers` serialized by a mutex, bulk-delete unit tests, and compiled Compose selection tests. Full unit suite, `assembleDebug` and `assembleDebugAndroidTest` pass; device verification is pending.
+
 - Clearer update-check errors in Settings: distinguishes no internet, timeout, TLS/date-time errors, unreadable GitHub responses, and other connection failures instead of always showing "Could not connect to GitHub".
 - Updated `AddCustomerFormTest` instrumentation tests for explicit plan selection and strict `CustomerNumberRules` messages.
 

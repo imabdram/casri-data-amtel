@@ -17,7 +17,7 @@ This document describes behavior that is present in `app/src/main`. It is the im
 4. If the master switch is off, a new payment is saved as an unknown payment and no recharge is queued. With the switch on, the payer number is looked up against customer payment numbers and the customer recharge number. Unmatched payments are saved as unknown and trigger a notification. Disabled customers are skipped.
 5. The payment amount must match an enabled bundle option for the customer's plan. An invalid amount is saved as `INVALID_AMOUNT`; it is never automatically sent.
 6. Before automatic sending, recent manual transactions for the customer or payer number and recent external Amtel confirmations are checked. A recent manual recharge, an exact same-number/same-amount external recharge inside the configured review period, an event-time match inside 24 hours, or a recent recharge to that number for a different amount results in `MANUAL_REVIEW`, with a reason and notification. It is not enqueued.
-7. Otherwise the transaction is inserted as `QUEUED`. Database unique keys and `IGNORE` inserts prevent duplicate rows if SMS processing races. The queue receives the request only after a successful insert.
+7. Otherwise the transaction is inserted as `QUEUED`. Database unique keys and `IGNORE` inserts prevent duplicate rows if SMS processing races. The queue receives the request only after a successful insert. The `"Payment received"` notification appends the running total of today's `CONFIRMED` automatic recharges (count and amount, excluding `MANUAL` rows).
 
 ## USSD execution and transaction states
 
@@ -34,7 +34,8 @@ This document describes behavior that is present in `app/src/main`. It is the im
 - Normal 913 confirmations update the saved EVC balance, record a unique sales event, and confirm the newest `SENDING`/`SENT` transaction matching the normalized recharge number and amount.
 - A matching recent failed transaction may be confirmed if the regular pending match is absent. If no local transaction matches, the confirmation is saved as an external recharge unless its reference is already associated with a transaction.
 - Reversal messages use their reversal transaction ID as the unique event reference and store the original ID as `reversedRef`. They are recorded once, do not update EVC balance, and do not confirm a recharge.
-- Dashboard **Sales today** sums normal 913 sale events and subtracts reversal events by provider event date when available, otherwise SMS receive time. Transaction totals are based on confirmed local transactions and are a separate measure.
+- Airtime top-up notices (`You received Airtime from ... Now your balance is ...`) update the saved EVC balance only. They are not sales: they do not create a sales event, an external recharge, or a pending-transaction match. Balance-less `You received Airtime from ...` sale notifications still take the normal sales path.
+- Dashboard **Sales today** sums normal 913 sale events (including balance-less airtime sale notifications) and subtracts reversal events by provider event date when available, otherwise SMS receive time. Top-up notices never add to it. Transaction totals are based on confirmed local transactions and are a separate measure.
 
 ## Customer, unknown-payment, and history behavior
 

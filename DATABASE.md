@@ -70,7 +70,7 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | amount | Double | Payment amount |
 | plan | PlanType | Plan used |
 | ussdCode | String | PIN-masked USSD template; the exact code is rebuilt at dispatch from the current PIN |
-| status | TransactionStatus | QUEUED, SENDING, SENT, CONFIRMED, FAILED, INVALID_AMOUNT, MANUAL_REVIEW, DISMISSED |
+| status | TransactionStatus | QUEUED, SENDING, SENT, UNCERTAIN, CONFIRMED, FAILED, INVALID_AMOUNT, MANUAL_REVIEW, DISMISSED |
 | amtelConfirmationRef | String? | From 913 SMS |
 | errorMessage | String? | Failure reason |
 | rawSms | String | Full SMS text |

@@ -153,6 +153,12 @@ class TransactionRepositoryImpl @Inject constructor(
             stats.count to stats.total
         }
 
+    override suspend fun getTodayAutomaticStats(startOfDay: Long): Pair<Int, Double> =
+        withContext(Dispatchers.IO) {
+            val stats = transactionDao.getTodayAutomaticStats(startOfDay)
+            stats.count to stats.total
+        }
+
     override fun getActionNeededCount(): Flow<Int> = transactionDao.getActionNeededCount()
 
     override fun observeQueueLength(): Flow<Int> = transactionDao.observeQueueLength()
