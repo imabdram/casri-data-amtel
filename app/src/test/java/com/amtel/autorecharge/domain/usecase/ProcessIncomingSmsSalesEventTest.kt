@@ -41,7 +41,8 @@ class ProcessIncomingSmsSalesEventTest {
         settings = settings,
         ussdQueueManager = FakeRechargeQueue(),
         notificationHelper = FakeSmsNotifier(),
-        walletBalanceRepository = FakeWalletBalanceRepository()
+        walletBalanceRepository = FakeWalletBalanceRepository(),
+        debtRepository = com.amtel.autorecharge.testing.FakeDebtRepository()
     )
 
     private fun parse(body: String): ParsedSms.AmtelConfirmation =

@@ -63,7 +63,8 @@ class ProcessIncomingSmsUseCasePinPrivacyTest {
             settings = settings,
             ussdQueueManager = queue,
             notificationHelper = notifier,
-            walletBalanceRepository = FakeWalletBalanceRepository()
+            walletBalanceRepository = FakeWalletBalanceRepository(),
+            debtRepository = com.amtel.autorecharge.testing.FakeDebtRepository()
         )(payment)
 
         val stored = database.transactions.single()

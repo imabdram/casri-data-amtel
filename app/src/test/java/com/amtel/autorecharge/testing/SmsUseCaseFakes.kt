@@ -117,6 +117,20 @@ class FakeIgnoredNumberRepository : IgnoredNumberRepository {
     override suspend fun delete(entity: IgnoredNumberEntity) = Unit
 }
 
+class FakeDebtRepository : com.amtel.autorecharge.domain.repository.DebtRepository {
+    val applications = mutableListOf<Triple<Long, Double, Long>>() // customerId, amount, txId
+    var result: com.amtel.autorecharge.domain.repository.DebtApplicationResult? = null
+    override fun observeEvents(customerId: Long) = MutableStateFlow(emptyList<com.amtel.autorecharge.data.local.entity.DebtEventEntity>())
+    override suspend fun getEvents(customerId: Long) = emptyList<com.amtel.autorecharge.data.local.entity.DebtEventEntity>()
+    override suspend fun applyPayment(customerId: Long, amount: Double, transactionId: Long, note: String?): com.amtel.autorecharge.domain.repository.DebtApplicationResult? {
+        if (applications.any { it.third == transactionId }) return null
+        applications += Triple(customerId, amount, transactionId)
+        return result ?: com.amtel.autorecharge.domain.repository.DebtApplicationResult(amount, amount, 0.0, true, 0.0)
+    }
+    override suspend fun setDebt(customerId: Long, newDebtAmount: Double, note: String?) {}
+    override suspend fun reverseEvent(eventId: Long) = false
+}
+
 class FakeWalletBalanceRepository : WalletBalanceRepository {
     val recorded = mutableListOf<ParsedSms.Payment>()
 

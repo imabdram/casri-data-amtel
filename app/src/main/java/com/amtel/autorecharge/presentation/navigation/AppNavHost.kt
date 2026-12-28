@@ -25,13 +25,14 @@ import androidx.navigation.compose.rememberNavController
 import com.amtel.autorecharge.presentation.account.AccountScreen
 import com.amtel.autorecharge.presentation.customers.CustomersScreen
 import com.amtel.autorecharge.presentation.dashboard.DashboardScreen
+import com.amtel.autorecharge.presentation.debt.DebtOverviewScreen
 import com.amtel.autorecharge.presentation.settings.SettingsScreen
 import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.transactions.TransactionsScreen
 import com.amtel.autorecharge.presentation.unknown.UnknownPaymentsScreen
 
 /** Routes that are pushed on top of a tab and own the whole window. */
-private val detailRoutes = setOf(Screen.Account.route)
+private val detailRoutes = setOf(Screen.Account.route, Screen.Debt.route)
 
 /** Routes the bottom bar can select, also the only ones worth remembering. */
 private val topLevelRoutes = bottomNavItems.map { it.first.route }.toSet()
@@ -106,7 +107,14 @@ fun AppNavHost(
                 SettingsScreen(
                     viewModel = hiltViewModel(),
                     onOpenAccount = { navController.navigate(Screen.Account.route) },
+                    onOpenDebt = { navController.navigate(Screen.Debt.route) },
                     reselectSignal = reselectSignal
+                )
+            }
+            composable(Screen.Debt.route) {
+                DebtOverviewScreen(
+                    viewModel = hiltViewModel(),
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.Customers.route) { entry ->

@@ -342,4 +342,5 @@ private fun issueText(issue: CsvRowIssue): String = when (issue.reason) {
         R.string.csv_import_reason_invalid_enabled,
         issue.detail.orEmpty()
     )
+    CsvIssueReason.INVALID_DEBT_AMOUNT -> "Invalid debt amount: ${issue.detail.orEmpty()}"
 }

@@ -34,5 +34,8 @@ data class CustomerEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
     @ColumnInfo(defaultValue = "0")
-    val serverSequence: Long = 0
+    val serverSequence: Long = 0,
+    /** Outstanding amount the customer owes (USD). When > 0, payments reduce debt instead of recharging. */
+    @ColumnInfo(defaultValue = "0.0")
+    val debtAmount: Double = 0.0
 )

@@ -54,7 +54,8 @@ class ProcessIncomingSmsUseCaseDecisionTest {
         bundleRepository: FakeBundleRepository = FakeBundleRepository(),
         settings: FakeRechargeSettings = FakeRechargeSettings(),
         queue: FakeRechargeQueue = FakeRechargeQueue(),
-        notifier: FakeSmsNotifier = FakeSmsNotifier()
+        notifier: FakeSmsNotifier = FakeSmsNotifier(),
+        debtRepository: com.amtel.autorecharge.testing.FakeDebtRepository = com.amtel.autorecharge.testing.FakeDebtRepository()
     ) = ProcessIncomingSmsUseCase(
         database = database,
         customerRepository = FakeCustomerRepository(forCustomer),
@@ -67,7 +68,8 @@ class ProcessIncomingSmsUseCaseDecisionTest {
         settings = settings,
         ussdQueueManager = queue,
         notificationHelper = notifier,
-        walletBalanceRepository = FakeWalletBalanceRepository()
+        walletBalanceRepository = FakeWalletBalanceRepository(),
+        debtRepository = debtRepository
     )
 
     @Test

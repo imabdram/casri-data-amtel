@@ -56,4 +56,7 @@ object DatabaseModule {
     @Provides
     fun provideWalletBalanceDao(database: AppDatabase) = database.walletBalanceDao()
 
+    @Provides
+    fun provideDebtEventDao(database: AppDatabase) = database.debtEventDao()
+
 }

@@ -10,7 +10,8 @@ data class CsvCustomerCandidate(
     val payingNumber2: String?,
     val rechargeNumber: String,
     val plan: PlanType,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val debtAmount: Double = 0.0
 )
 
 enum class CsvIssueReason {
@@ -24,7 +25,8 @@ enum class CsvIssueReason {
     INVALID_RECHARGE_NUMBER,
     DUPLICATE_NUMBERS_IN_ROW,
     INVALID_PLAN,
-    INVALID_ENABLED
+    INVALID_ENABLED,
+    INVALID_DEBT_AMOUNT
 }
 
 /** A row that was skipped or rejected, with enough context to explain why. */

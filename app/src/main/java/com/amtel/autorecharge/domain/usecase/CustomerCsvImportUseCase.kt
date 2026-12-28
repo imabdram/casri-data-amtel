@@ -41,7 +41,8 @@ class CustomerCsvImportUseCase @Inject constructor(
                     payingNumber2 = row.payingNumber2,
                     rechargeNumber = row.rechargeNumber,
                     plan = row.plan,
-                    isEnabled = row.enabled
+                    isEnabled = row.enabled,
+                    debtAmount = row.debtAmount
                 )
             )
             imported++

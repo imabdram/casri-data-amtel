@@ -33,6 +33,7 @@ fun TransactionStatus.visual(): StatusVisual = when (this) {
     TransactionStatus.INVALID_AMOUNT -> StatusVisual("Invalid amount", StatusTone.ERROR)
     TransactionStatus.MANUAL_REVIEW -> StatusVisual("Needs review", StatusTone.WARNING)
     TransactionStatus.DISMISSED -> StatusVisual("Dismissed", StatusTone.NEUTRAL)
+    TransactionStatus.DEBT_APPLIED -> StatusVisual("Debt applied", StatusTone.SUCCESS)
 }
 
 @Composable

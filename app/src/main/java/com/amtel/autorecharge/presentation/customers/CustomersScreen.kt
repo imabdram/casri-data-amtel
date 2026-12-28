@@ -52,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -81,6 +82,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.model.PlanType
@@ -119,6 +121,7 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     val saveError by viewModel.saveError.collectAsStateWithLifecycle()
     val pendingRecharge by viewModel.pendingRecharge.collectAsStateWithLifecycle()
     val customerHistory by viewModel.customerHistory.collectAsStateWithLifecycle()
+    val debtEvents by viewModel.debtEvents.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val customersListState = rememberLazyListState()
@@ -147,6 +150,7 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     var showForm by remember { mutableStateOf(false) }
     var editingCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var detailsCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var debtCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
     var bulkDeleteCandidates by remember { mutableStateOf<List<CustomerEntity>>(emptyList()) }
@@ -220,19 +224,10 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                     "Payment numbers and Amtel lines"
                 },
                 trailing = {
-                    // Selecting is meaningless while the Ignored-numbers tab is showing.
-                    if (state.selectedTab == 0 && visibleCustomers.isNotEmpty()) {
-                        TextButton(
-                            onClick = {
-                                if (selectionMode) {
-                                    leaveSelection()
-                                } else {
-                                    selectedIds = emptySet()
-                                    selectionMode = true
-                                }
-                            }
-                        ) {
-                            Text(if (selectionMode) "Cancel" else "Select")
+                    // Enter selection by holding a customer card for 5 seconds; only show Cancel while active.
+                    if (selectionMode && state.selectedTab == 0) {
+                        TextButton(onClick = { leaveSelection() }) {
+                            Text("Cancel")
                         }
                     }
                 }
@@ -330,7 +325,7 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                 Spacer(Modifier.height(CasriSpacing.Large))
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.isLoading -> CasriLoadingState(message = "Loading customers…")
                     state.selectedTab == 0 -> CustomersList(
@@ -344,6 +339,10 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                             } else {
                                 selectedIds + customer.id
                             }
+                        },
+                        onEnterSelection = { customer ->
+                            selectionMode = true
+                            selectedIds = setOf(customer.id)
                         },
                         onOpen = { detailsCustomer = it },
                         onAddCustomer = {
@@ -364,12 +363,18 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
             }
 
             if (selectionMode && state.selectedTab == 0) {
+                val allSelectedPaused = selectedCustomers.isNotEmpty() && selectedCustomers.all { !it.isEnabled }
                 CustomerBulkActionsBar(
                     visibleCount = visibleCustomers.size,
                     selectedCount = selectedCustomers.size,
                     allSelected = allSelected,
+                    allSelectedPaused = allSelectedPaused,
                     onToggleSelectAll = {
                         selectedIds = if (allSelected) emptySet() else visibleCustomers.map { it.id }.toSet()
+                    },
+                    onToggleEnabled = {
+                        viewModel.setEnabled(selectedCustomers, enabled = allSelectedPaused)
+                        leaveSelection()
                     },
                     onDelete = { bulkDeleteCandidates = selectedCustomers }
                 )
@@ -423,10 +428,34 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                 viewModel.clearCustomerHistory()
                 rechargeTarget = currentCustomer
             },
+            onOpenDebt = {
+                detailsCustomer = null
+                viewModel.clearCustomerHistory()
+                viewModel.openDebt(currentCustomer.id)
+                debtCustomer = currentCustomer
+            },
             onDelete = {
                 detailsCustomer = null
                 viewModel.clearCustomerHistory()
                 deleteCandidate = currentCustomer
+            }
+        )
+    }
+
+    debtCustomer?.let { customer ->
+        val currentCustomer = state.customers.firstOrNull { it.id == customer.id } ?: customer
+        CustomerDebtSheet(
+            customer = currentCustomer,
+            events = debtEvents,
+            onDismiss = {
+                debtCustomer = null
+                viewModel.closeDebt()
+            },
+            onSaveDebt = { newAmount, note ->
+                viewModel.setDebt(currentCustomer.id, newAmount, note)
+            },
+            onReverseEvent = { eventId ->
+                viewModel.reverseDebtEvent(eventId)
             }
         )
     }
@@ -536,22 +565,23 @@ internal fun CustomerBulkActionsBar(
     visibleCount: Int,
     selectedCount: Int,
     allSelected: Boolean,
+    allSelectedPaused: Boolean = false,
     onToggleSelectAll: () -> Unit,
+    onToggleEnabled: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CasriSpacing.Section, vertical = CasriSpacing.Compact),
-            horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
         ) {
             TextButton(
                 onClick = onToggleSelectAll,
                 enabled = visibleCount > 0,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     if (allSelected) {
@@ -561,12 +591,24 @@ internal fun CustomerBulkActionsBar(
                     }
                 )
             }
-            CasriDangerButton(
-                text = if (selectedCount > 0) "Delete ($selectedCount)" else "Delete",
-                onClick = onDelete,
-                enabled = selectedCount > 0,
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CasriSecondaryButton(
+                    text = if (allSelectedPaused) "Activate" else "Pause",
+                    onClick = onToggleEnabled,
+                    enabled = selectedCount > 0,
+                    modifier = Modifier.weight(1f)
+                )
+                CasriDangerButton(
+                    text = if (selectedCount > 0) "Delete ($selectedCount)" else "Delete",
+                    onClick = onDelete,
+                    enabled = selectedCount > 0,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -605,6 +647,7 @@ internal fun CustomersList(
     selectionMode: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
     onToggleSelection: (CustomerEntity) -> Unit = {},
+    onEnterSelection: (CustomerEntity) -> Unit = {},
     onOpen: (CustomerEntity) -> Unit,
     onAddCustomer: () -> Unit,
     onClearFilters: () -> Unit
@@ -655,7 +698,8 @@ internal fun CustomersList(
                     selectionMode = selectionMode,
                     selected = customer.id in selectedIds,
                     onClick = { onOpen(customer) },
-                    onToggleSelection = { onToggleSelection(customer) }
+                    onToggleSelection = { onToggleSelection(customer) },
+                    onLongPress = { onEnterSelection(customer) }
                 )
             }
         }
@@ -718,6 +762,7 @@ private fun CustomerDetailsSheet(
     onToggleEnabled: () -> Unit,
     onEdit: () -> Unit,
     onRecharge: () -> Unit,
+    onOpenDebt: () -> Unit,
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
@@ -899,6 +944,18 @@ private fun CustomerDetailsSheet(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                CasriSecondaryButton(
+                    text = if (customer.debtAmount > 0.0) {
+                        stringResource(
+                            R.string.debt_button_amount,
+                            formatMoneyExact(customer.debtAmount)
+                        )
+                    } else {
+                        stringResource(R.string.debt_button)
+                    },
+                    onClick = onOpenDebt,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             if (showHistory) {
                 if (history.isEmpty()) {
@@ -1041,5 +1098,197 @@ private fun BundlePickerSheet(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomerDebtSheet(
+    customer: CustomerEntity,
+    events: List<DebtEventEntity>,
+    onDismiss: () -> Unit,
+    onSaveDebt: (Double, String?) -> Unit,
+    onReverseEvent: (Long) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var amountText by remember(customer.id, customer.debtAmount) {
+        mutableStateOf(if (customer.debtAmount > 0.0) customer.debtAmount.toString() else "0")
+    }
+    var noteText by remember(customer.id) { mutableStateOf("") }
+    var amountError by remember(customer.id) { mutableStateOf<String?>(null) }
+    var reverseCandidate by remember { mutableStateOf<DebtEventEntity?>(null) }
+    val invalidAmountMessage = stringResource(R.string.debt_invalid_amount)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CasriSpacing.Section)
+                .padding(bottom = CasriSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
+        ) {
+            Text(
+                text = stringResource(R.string.debt_sheet_title),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = customer.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.debt_current_balance),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = formatMoneyExact(customer.debtAmount),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (customer.debtAmount > 0.0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = {
+                    amountText = it
+                    amountError = null
+                },
+                label = { Text(stringResource(R.string.debt_set_label)) },
+                isError = amountError != null,
+                supportingText = amountError?.let { msg -> { Text(msg) } },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = { noteText = it },
+                label = { Text(stringResource(R.string.debt_note_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CasriPrimaryButton(
+                text = stringResource(R.string.debt_save_action),
+                onClick = {
+                    val parsed = amountText.trim().toDoubleOrNull()
+                    if (parsed == null || !parsed.isFinite() || parsed < 0.0) {
+                        amountError = invalidAmountMessage
+                    } else {
+                        onSaveDebt(parsed, noteText.trim().takeIf { it.isNotEmpty() })
+                        noteText = ""
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            Text(
+                text = stringResource(R.string.debt_history_title),
+                style = MaterialTheme.typography.titleSmall
+            )
+            if (events.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.debt_history_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
+                ) {
+                    items(events, key = { it.id }) { event ->
+                        val typeLabel = when (event.type) {
+                            "PAYMENT_APPLIED" -> stringResource(R.string.debt_type_payment_applied)
+                            "DEBT_CLEARED" -> stringResource(R.string.debt_type_debt_cleared)
+                            "OVERPAYMENT_TO_REVIEW" -> stringResource(R.string.debt_type_overpayment)
+                            "MANUAL_SET" -> stringResource(R.string.debt_type_manual_set)
+                            "REVERSAL" -> stringResource(R.string.debt_type_reversal)
+                            else -> event.type
+                        }
+                        val reversible = event.type == "PAYMENT_APPLIED" ||
+                            event.type == "DEBT_CLEARED" ||
+                            event.type == "OVERPAYMENT_TO_REVIEW"
+
+                        CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "$typeLabel · ${formatMoneyExact(event.amount)}",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    Text(
+                                        text = "${formatMoneyExact(event.balanceBefore)} -> ${formatMoneyExact(event.balanceAfter)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    event.note?.takeIf { it.isNotBlank() }?.let { note ->
+                                        Text(
+                                            text = note,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = formatDateTime(event.timestamp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (reversible) {
+                                    TextButton(onClick = { reverseCandidate = event }) {
+                                        Text(stringResource(R.string.debt_reverse_action))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    reverseCandidate?.let { event ->
+        AlertDialog(
+            onDismissRequest = { reverseCandidate = null },
+            title = { Text(stringResource(R.string.debt_reverse_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.debt_reverse_message,
+                        formatMoneyExact(event.balanceBefore)
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onReverseEvent(event.id)
+                        reverseCandidate = null
+                    }
+                ) {
+                    Text(stringResource(R.string.debt_reverse_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { reverseCandidate = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
     }
 }

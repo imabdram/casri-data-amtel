@@ -10,6 +10,7 @@ import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.DebtRepository
 import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
@@ -35,7 +36,8 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     private val settings: RechargeSettings,
     private val ussdQueueManager: RechargeQueue,
     private val notificationHelper: SmsNotifier,
-    private val walletBalanceRepository: WalletBalanceRepository
+    private val walletBalanceRepository: WalletBalanceRepository,
+    private val debtRepository: DebtRepository
 ) {
 
     suspend operator fun invoke(parsed: ParsedSms) {
@@ -82,6 +84,8 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                         fingerprint = payment.fingerprint
                     )
                 )
+            } else if (customer.debtAmount > 0.0001) {
+                applyDebtPayment(payment, customer)
             } else {
                 recordForReview(
                     payment = payment,
@@ -125,6 +129,11 @@ class ProcessIncomingSmsUseCase @Inject constructor(
                 reason = "Receiving payments is off for this customer",
                 notificationTitle = "Payment from a paused customer"
             )
+            return
+        }
+
+        if (customer.debtAmount > 0.0001) {
+            applyDebtPayment(payment, customer)
             return
         }
 
@@ -277,6 +286,61 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             )
         }
     }
+
+    private suspend fun applyDebtPayment(payment: ParsedSms.Payment, customer: CustomerEntity) {
+        val debt = customer.debtAmount.coerceAtLeast(0.0)
+        val excess = (payment.amount - debt).coerceAtLeast(0.0)
+        val isOverpayment = excess > 0.0001
+        val remainingAfterFull = (debt - payment.amount).coerceAtLeast(0.0)
+        val status = if (isOverpayment) TransactionStatus.MANUAL_REVIEW else TransactionStatus.DEBT_APPLIED
+        val reason = when {
+            isOverpayment ->
+                "Payment applied to debt (\$${fmt(debt)}). Debt cleared, but excess \$${fmt(excess)} needs manual review (no recharge sent)."
+            remainingAfterFull <= 0.0001 ->
+                "Payment applied to debt (\$${fmt(payment.amount)}). Debt cleared. No recharge sent."
+            else ->
+                "Payment applied to debt (\$${fmt(payment.amount)}). Remaining debt \$${fmt(remainingAfterFull)}. No recharge sent."
+        }
+        val hasPin = settings.amtelPin.first().isNotBlank()
+        val tx = TransactionEntity(
+            uniqueKey = payment.uniqueKey,
+            provider = payment.provider,
+            customerId = customer.id,
+            customerName = customer.name,
+            payingNumber = payment.payingNumber,
+            rechargeNumber = customer.rechargeNumber,
+            amount = payment.amount,
+            plan = customer.plan,
+            ussdCode = UssdFormatter.buildMaskedForStorage(
+                customer.plan,
+                customer.rechargeNumber,
+                payment.amount,
+                hasPin
+            ),
+            status = status,
+            errorMessage = reason,
+            rawSms = payment.rawSms,
+            timestamp = payment.timestamp,
+            providerEventTimestamp = payment.providerEventTimestamp,
+            receivedAt = payment.timestamp,
+            fingerprint = payment.fingerprint
+        )
+        val id = insertTransactionIfNew(tx)
+        if (id == -1L) return
+        val result = debtRepository.applyPayment(
+            customerId = customer.id,
+            amount = payment.amount,
+            transactionId = id,
+            note = reason
+        ) ?: return
+        notificationHelper.showPaymentNotification(
+            if (isOverpayment) "Debt cleared, excess needs review" else "Payment applied to debt",
+            "${customer.name}: \$${fmt(payment.amount)} applied to debt. Remaining \$${fmt(result.balanceAfter)}.",
+            "transactions"
+        )
+    }
+
+    private fun fmt(amount: Double): String = "%.2f".format(Locale.US, amount)
 
     private suspend fun insertUnknownIfNew(payment: UnknownPaymentEntity): Long =
         database.runInTransaction {

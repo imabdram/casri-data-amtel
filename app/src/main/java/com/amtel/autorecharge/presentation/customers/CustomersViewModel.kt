@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amtel.autorecharge.data.local.entity.BundleEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
@@ -12,6 +13,7 @@ import com.amtel.autorecharge.domain.repository.BundleRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncUiState
+import com.amtel.autorecharge.domain.repository.DebtRepository
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
@@ -43,7 +45,8 @@ class CustomersViewModel @Inject constructor(
     private val bundleRepository: BundleRepository,
     private val executeRecharge: ExecuteRechargeUseCase,
     private val transactionRepository: TransactionRepository,
-    private val customerSyncRepository: CustomerSyncRepository
+    private val customerSyncRepository: CustomerSyncRepository,
+    private val debtRepository: DebtRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CustomersState())
@@ -57,6 +60,10 @@ class CustomersViewModel @Inject constructor(
     private val _customerHistory = MutableStateFlow<List<TransactionEntity>>(emptyList())
     /** Recent transactions for the customer whose details are open. */
     val customerHistory: StateFlow<List<TransactionEntity>> = _customerHistory
+    private val debtCustomerId = MutableStateFlow<Long?>(null)
+    private val _debtEvents = MutableStateFlow<List<DebtEventEntity>>(emptyList())
+    /** Debt audit trail for the customer whose debt sheet is open. */
+    val debtEvents: StateFlow<List<DebtEventEntity>> = _debtEvents
     private val searchQuery = MutableStateFlow("")
     private val planFilter = MutableStateFlow<PlanType?>(null)
     private val statusFilter = MutableStateFlow<CustomerStatusFilter?>(null)
@@ -97,6 +104,14 @@ class CustomersViewModel @Inject constructor(
 
         customerRepository.observeCount()
             .onEach { count -> _state.value = _state.value.copy(customerCount = count) }
+            .launchIn(viewModelScope)
+
+        debtCustomerId
+            .flatMapLatest { id ->
+                if (id == null) kotlinx.coroutines.flow.flowOf(emptyList())
+                else debtRepository.observeEvents(id)
+            }
+            .onEach { events -> _debtEvents.value = events }
             .launchIn(viewModelScope)
     }
 
@@ -243,6 +258,15 @@ class CustomersViewModel @Inject constructor(
         }
     }
 
+    fun setEnabled(customers: List<CustomerEntity>, enabled: Boolean) {
+        if (customers.isEmpty()) return
+        viewModelScope.launch {
+            customers
+                .filter { it.isEnabled != enabled }
+                .forEach { customerRepository.update(it.copy(isEnabled = enabled)) }
+        }
+    }
+
     fun deleteCustomer(customer: CustomerEntity) {
         deleteCustomers(listOf(customer))
     }
@@ -278,6 +302,28 @@ class CustomersViewModel @Inject constructor(
 
     fun clearCustomerHistory() {
         _customerHistory.value = emptyList()
+    }
+
+    fun openDebt(customerId: Long) {
+        debtCustomerId.value = customerId
+    }
+
+    fun closeDebt() {
+        debtCustomerId.value = null
+        _debtEvents.value = emptyList()
+    }
+
+    fun setDebt(customerId: Long, newDebtAmount: Double, note: String?) {
+        if (!newDebtAmount.isFinite() || newDebtAmount < 0.0) return
+        viewModelScope.launch {
+            debtRepository.setDebt(customerId, newDebtAmount, note?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    fun reverseDebtEvent(eventId: Long) {
+        viewModelScope.launch {
+            debtRepository.reverseEvent(eventId)
+        }
     }
 
     fun manualRecharge(customer: CustomerEntity, amount: Double) {

@@ -9,9 +9,11 @@ import com.amtel.autorecharge.data.repository.IgnoredNumberRepositoryImpl
 import com.amtel.autorecharge.data.repository.TransactionRepositoryImpl
 import com.amtel.autorecharge.data.repository.UnknownPaymentRepositoryImpl
 import com.amtel.autorecharge.data.repository.WalletBalanceRepositoryImpl
+import com.amtel.autorecharge.data.repository.DebtRepositoryImpl
 import com.amtel.autorecharge.domain.repository.BackupRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
 import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.DebtRepository
 import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
@@ -63,4 +65,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindWalletBalanceRepository(impl: WalletBalanceRepositoryImpl): WalletBalanceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDebtRepository(impl: DebtRepositoryImpl): DebtRepository
 }

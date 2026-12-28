@@ -2,6 +2,11 @@ package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.model.CustomerRechargeSummary
 import com.amtel.autorecharge.presentation.format.displayName
@@ -46,11 +53,28 @@ fun CustomerCard(
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onClick: () -> Unit,
-    onToggleSelection: () -> Unit = {}
+    onToggleSelection: () -> Unit = {},
+    onLongPress: (() -> Unit)? = null
 ) {
+    val longPressModifier = if (!selectionMode && onLongPress != null) {
+        Modifier.pointerInput(customer.id, onLongPress) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                val up = withTimeoutOrNull(5000L) {
+                    waitForUpOrCancellation()
+                }
+                if (up == null) {
+                    onLongPress()
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     CasriCard(
-        modifier = modifier,
-        onClick = if (selectionMode) null else onClick,
+        modifier = modifier.then(longPressModifier),
+        onClick = if (selectionMode) onToggleSelection else onClick,
         contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(CasriSpacing.Screen)) {
@@ -72,15 +96,30 @@ fun CustomerCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    CasriStatusPill(
-                        text = if (customer.isEnabled) "Active" else "Paused",
-                        readiness = if (customer.isEnabled) {
-                            CasriReadiness.ALLOWED
-                        } else {
-                            CasriReadiness.NEEDS_ATTENTION
-                        },
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = CasriSpacing.Micro)
-                    )
+                    ) {
+                        CasriStatusPill(
+                            text = if (customer.isEnabled) "Active" else "Paused",
+                            readiness = if (customer.isEnabled) {
+                                CasriReadiness.ALLOWED
+                            } else {
+                                CasriReadiness.NEEDS_ATTENTION
+                            }
+                        )
+                        if (customer.debtAmount > 0.0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.debt_card_badge,
+                                    formatMoneyExact(customer.debtAmount)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.width(CasriSpacing.Tight))
                 PlanStamp(plan = customer.plan.displayName())

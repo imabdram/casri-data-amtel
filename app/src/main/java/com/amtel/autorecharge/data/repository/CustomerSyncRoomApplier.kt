@@ -108,7 +108,8 @@ internal class CustomerSyncRoomApplier(
                     entityVersion = event.entityVersion,
                     updatedAt = event.updatedAt,
                     deletedAt = null,
-                    serverSequence = event.sequence
+                    serverSequence = event.sequence,
+                    debtAmount = payload.optDouble("debtAmount", 0.0).coerceAtLeast(0.0)
                 )
                 val numberTakenByAnother = listOfNotNull(
                     customer.payingNumber.takeIf { it.isNotBlank() },
@@ -437,6 +438,7 @@ internal class CustomerSyncRoomApplier(
             .put("isEnabled", customer.isEnabled)
             .put("createdAt", customer.createdAt)
             .put("updatedAt", customer.updatedAt)
+            .put("debtAmount", customer.debtAmount)
         outboxDao.coalesceAndInsert(
             CustomerSyncOutboxEntity(
                 eventId = UUID.randomUUID().toString(),

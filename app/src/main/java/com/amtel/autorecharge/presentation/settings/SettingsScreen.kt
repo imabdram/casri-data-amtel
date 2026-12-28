@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -173,6 +174,7 @@ private val permissionItems = buildList {
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenAccount: () -> Unit = {},
+    onOpenDebt: () -> Unit = {},
     reselectSignal: Long = 0L
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -341,6 +343,27 @@ fun SettingsScreen(
                         onClick = onOpenAccount,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+                CasriCard(contentPadding = PaddingValues(CasriSpacing.Screen)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_debt_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_debt_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = onOpenDebt) {
+                            Text(stringResource(R.string.settings_debt_action))
+                        }
+                    }
                 }
                 SettingsSection(
                     title = "SIM Cards",

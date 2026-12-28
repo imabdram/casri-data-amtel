@@ -21,6 +21,7 @@ const customerFields = new Set([
   "isEnabled",
   "createdAt",
   "updatedAt",
+  "debtAmount",
 ]);
 const sharedEntityTypes = new Set([
   "customer", "transaction", "unknown_payment", "external_recharge", "ignored_number",
@@ -77,7 +78,9 @@ function isCustomerPayload(value) {
     && typeof value.plan === "string" && plans.has(value.plan)
     && typeof value.isEnabled === "boolean"
     && Number.isSafeInteger(value.createdAt) && value.createdAt >= 0
-    && Number.isSafeInteger(value.updatedAt) && value.updatedAt >= 0;
+    && Number.isSafeInteger(value.updatedAt) && value.updatedAt >= 0
+    && (value.debtAmount === undefined
+      || (typeof value.debtAmount === "number" && Number.isFinite(value.debtAmount) && value.debtAmount >= 0 && value.debtAmount <= 1_000_000));
 }
 
 function isSyncEvent(event) {

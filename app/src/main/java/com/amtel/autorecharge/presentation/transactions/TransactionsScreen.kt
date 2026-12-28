@@ -479,6 +479,14 @@ private fun TransactionDetailsSheet(
                         ?: "This payment may duplicate a recent recharge. Approving queues a new recharge."
                 )
             }
+            if (transaction.status == TransactionStatus.DEBT_APPLIED) {
+                CasriBanner(
+                    tone = CasriBannerTone.SUCCESS,
+                    title = "Applied to debt",
+                    message = transaction.errorMessage
+                        ?: "This payment reduced the customer's debt. No recharge was sent."
+                )
+            }
             if (transaction.status == TransactionStatus.UNCERTAIN) {
                 CasriBanner(
                     tone = CasriBannerTone.ERROR,

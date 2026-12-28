@@ -1,6 +1,15 @@
 # Changelog
 
-# Unreleased
+## 1.3.17 (2026-12-28)
+
+### Added
+- **Customers Select mode:** Bulk **Pause / Activate** action alongside **Select all / Deselect all** and **Delete**, plus 5-second press-and-hold entry on customer cards.
+- **Customer debt UI:** Debt balance badge on customer cards, **Debt** button in customer details, `CustomerDebtSheet` (balance, manual adjustment with note & validation, audit history, reverse with confirmation), and a **Customer debt** overview screen accessible from Settings showing total debt, customer count, average, and highest debtor.
+
+### Fixed
+- **Customers Select mode bar:** Fixed the list container (`Modifier.fillMaxSize()` → `Modifier.weight(1f).fillMaxWidth()`) so the bulk actions bar is visible at the bottom of the screen.
+
+## Unreleased
 
 - The automatic-recharge payment notification now appends today's running total of completed automatic recharges (count and amount, excluding manual sends), using a new `TransactionDao.getTodayAutomaticStats` projection; payment notifications also use big-text style so the full line is readable when expanded. Added `ProcessIncomingSmsNotificationTest`; full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass, device verification pending.
 

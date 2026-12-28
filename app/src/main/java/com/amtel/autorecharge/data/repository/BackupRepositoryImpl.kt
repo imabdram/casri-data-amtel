@@ -47,7 +47,8 @@ class BackupRepositoryImpl @Inject constructor(
                     syncId = it.syncId,
                     entityVersion = it.entityVersion,
                     updatedAt = it.updatedAt,
-                    deletedAt = it.deletedAt
+                    deletedAt = it.deletedAt,
+                    debtAmount = it.debtAmount
                 )
             }
             val ignored = ignoredNumberDao.getAll().first().map {
@@ -112,7 +113,8 @@ class BackupRepositoryImpl @Inject constructor(
                                 ?: java.util.UUID.randomUUID().toString(),
                             entityVersion = customer.entityVersion.coerceAtLeast(1),
                             updatedAt = customer.updatedAt,
-                            deletedAt = customer.deletedAt
+                            deletedAt = customer.deletedAt,
+                            debtAmount = customer.debtAmount.coerceAtLeast(0.0)
                         )
                     )
                     count++

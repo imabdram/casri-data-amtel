@@ -146,6 +146,7 @@ class CustomerRepositoryImpl @Inject constructor(
             .put("isEnabled", customer.isEnabled)
             .put("createdAt", customer.createdAt)
             .put("updatedAt", customer.updatedAt)
+            .put("debtAmount", customer.debtAmount)
             .toString()
         outboxDao.coalesceAndInsert(
             CustomerSyncOutboxEntity(

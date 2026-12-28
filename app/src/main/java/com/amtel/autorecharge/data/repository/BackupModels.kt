@@ -15,7 +15,8 @@ internal data class BackupCustomer(
     val syncId: String? = null,
     val entityVersion: Int = 1,
     val updatedAt: Long = 0,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val debtAmount: Double = 0.0
 )
 
 @Serializable

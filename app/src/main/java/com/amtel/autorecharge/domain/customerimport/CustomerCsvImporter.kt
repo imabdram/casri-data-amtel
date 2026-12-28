@@ -19,6 +19,7 @@ object CustomerCsvImporter {
     const val COLUMN_RECHARGE_NUMBER = "recharge_number"
     const val COLUMN_PLAN = "plan"
     const val COLUMN_ENABLED = "enabled"
+    const val COLUMN_DEBT_AMOUNT = "debt_amount"
 
     private val REQUIRED_COLUMNS = listOf(
         COLUMN_NAME,
@@ -69,6 +70,7 @@ object CustomerCsvImporter {
             val rechargeRaw = value(COLUMN_RECHARGE_NUMBER)
             val planRaw = value(COLUMN_PLAN)
             val enabledRaw = value(COLUMN_ENABLED)
+            val debtRaw = value(COLUMN_DEBT_AMOUNT)
 
             fun reject(reason: CsvIssueReason, detail: String? = null) {
                 invalid.add(
@@ -136,6 +138,12 @@ object CustomerCsvImporter {
                 return@forEach
             }
 
+            val debtAmount = parseDebtAmount(debtRaw)
+            if (debtAmount == null) {
+                reject(CsvIssueReason.INVALID_DEBT_AMOUNT, debtRaw)
+                return@forEach
+            }
+
             val duplicate = allNumbers.firstNotNullOfOrNull { number ->
                 seenNumbers[number]?.let { number to it }
             }
@@ -178,7 +186,8 @@ object CustomerCsvImporter {
                     payingNumber2 = paying2,
                     rechargeNumber = recharge,
                     plan = plan,
-                    enabled = enabled
+                    enabled = enabled,
+                    debtAmount = debtAmount
                 )
             )
         }
@@ -220,5 +229,13 @@ object CustomerCsvImporter {
         "", "true", "yes", "1", "enabled" -> true
         "false", "no", "0", "disabled" -> false
         else -> null
+    }
+
+    /** Blank means no debt. Returns null when value is present but invalid/negative. */
+    fun parseDebtAmount(raw: String): Double? {
+        val trimmed = raw.trim().removePrefix("$")
+        if (trimmed.isBlank()) return 0.0
+        val value = trimmed.toDoubleOrNull() ?: return null
+        return if (value in 0.0..1_000_000.0) value else null
     }
 }

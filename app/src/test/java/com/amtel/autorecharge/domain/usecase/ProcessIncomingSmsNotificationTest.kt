@@ -59,7 +59,8 @@ class ProcessIncomingSmsNotificationTest {
         settings = FakeRechargeSettings(),
         ussdQueueManager = FakeRechargeQueue(),
         notificationHelper = notifier,
-        walletBalanceRepository = FakeWalletBalanceRepository()
+        walletBalanceRepository = FakeWalletBalanceRepository(),
+        debtRepository = com.amtel.autorecharge.testing.FakeDebtRepository()
     )
 
     @Test

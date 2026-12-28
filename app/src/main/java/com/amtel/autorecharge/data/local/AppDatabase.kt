@@ -11,6 +11,7 @@ import com.amtel.autorecharge.data.local.dao.AmtelSalesEventDao
 import com.amtel.autorecharge.data.local.dao.CustomerDao
 import com.amtel.autorecharge.data.local.dao.CustomerSyncOutboxDao
 import com.amtel.autorecharge.data.local.dao.CustomerSyncStateDao
+import com.amtel.autorecharge.data.local.dao.DebtEventDao
 import com.amtel.autorecharge.data.local.dao.ExternalRechargeDao
 import com.amtel.autorecharge.data.local.dao.IgnoredNumberDao
 import com.amtel.autorecharge.data.local.dao.PaymentFingerprintClaimDao
@@ -28,6 +29,7 @@ import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
 import com.amtel.autorecharge.data.local.entity.WalletBalanceEntity
+import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
@@ -46,9 +48,10 @@ import java.util.UUID
         CustomerSyncOutboxEntity::class,
         CustomerSyncStateEntity::class,
         PaymentFingerprintClaimEntity::class,
-        WalletBalanceEntity::class
+        WalletBalanceEntity::class,
+        DebtEventEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -64,6 +67,7 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
     abstract fun amtelSalesEventDao(): AmtelSalesEventDao
     abstract fun paymentFingerprintClaimDao(): PaymentFingerprintClaimDao
     abstract fun walletBalanceDao(): WalletBalanceDao
+    abstract fun debtEventDao(): DebtEventDao
 
     override suspend fun <T> runInTransaction(block: suspend () -> T): T =
         withTransaction { block() }
@@ -476,6 +480,32 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        /**
+         * Per-customer debt: when > 0, incoming payments reduce the debt instead of
+         * triggering an automatic recharge. Default 0 preserves existing behavior.
+         */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `debtAmount` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `debt_events` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `customerId` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `balanceBefore` REAL NOT NULL,
+                        `balanceAfter` REAL NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `note` TEXT,
+                        `transactionId` INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_debt_events_customerId_timestamp` ON `debt_events` (`customerId`, `timestamp`)")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -489,7 +519,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
-            MIGRATION_13_14
+            MIGRATION_13_14,
+            MIGRATION_14_15
         )
     }
 }

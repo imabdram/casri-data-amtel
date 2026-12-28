@@ -10,5 +10,7 @@ enum class TransactionStatus {
     UNCERTAIN,
     INVALID_AMOUNT,
     MANUAL_REVIEW,
-    DISMISSED
+    DISMISSED,
+    /** Payment was applied to customer debt; no recharge was sent. */
+    DEBT_APPLIED
 }
