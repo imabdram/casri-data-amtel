@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Online sign-in URL now defaults in `gradle.properties` (`ONLINE_API_BASE_URL=https://admin-web-two-flax.vercel.app`) so builds no longer ship with a blank API URL. Release 1.3.20 built and published to GitHub Releases.
+
 - [x] Android first-run forced-password-change and online sync hardening: `OnlineAuthRepository.changePassword` saves the cleared forced-change flag before device registration and exposes `currentSession` so `AccountViewModel` recovers onto the main app instead of re-submitting an already-changed initial password; forced-change sign-in skips blank-device sync activation and sync/device refresh; `CustomerSyncRepositoryImpl.resyncEverything` resets the cursor under the sync lock, `syncInBackground` respects retry backoff, and attention states clear stale transient errors. Repaired three `CustomersViewModel*Test` constructors missing `debtRepository`. Full unit suite and `assembleDebug` pass; device verification pending.
 
 - [x] Admin website online auth / operator creation bug hunt: fixed false "wrong username/email or password" first app sign-in from managed-auth 403/429/5xx and origin mismatch (server-to-server sign-in omits the website `Origin`; provider outages return 503 without burning login attempts; `get-session` 403 is no longer an expired session), mapped `admin/create-user` duplicate errors by reason instead of blanket 422, stopped requiring a separate `set-role` permission, added orphan Better Auth user cleanup with one retry, and unified mobile access-failure responses across sync, devices, recharge requests and password change. `node --test` (51 tests), `tsc --noEmit`, `eslint` and `next build` pass; live Neon origin/branch/role verification is pending.

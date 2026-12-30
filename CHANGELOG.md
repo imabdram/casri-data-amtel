@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- Online sign-in enabled in every build: `gradle.properties` now sets `ONLINE_API_BASE_URL=https://admin-web-two-flax.vercel.app`, so debug and release builds bake the approved URL into `BuildConfig.ONLINE_API_BASE_URL` instead of showing "Online sign-in is not configured in this app build."
+
 - Customers **Add** floating button gradient now renders cleanly: the brand gradient is painted inside the FAB's clipped surface so the elevation shadow cannot wash it out.
 - Customers Select mode now enters from the **Select / Cancel** button in the header; the 5-second press-and-hold entry on customer cards was removed.
 
