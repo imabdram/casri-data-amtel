@@ -69,9 +69,16 @@ export async function POST(request: NextRequest) {
       });
       const authBody = await authResponse.json().catch(() => null);
       if (managedAuthUnavailable(authResponse, authBody)) {
-        console.error(`[mobile/auth/login] managed-auth sign-in unavailable (status ${authResponse.status}, code ${managedAuthErrorCode(authBody) || "none"})`);
+        const upstreamCode = managedAuthErrorCode(authBody) || "none";
+        console.error(`[mobile/auth/login] managed-auth sign-in unavailable (status ${authResponse.status}, code ${upstreamCode})`);
         await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
-        return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+        return NextResponse.json(
+          {
+            code: "auth_unavailable",
+            error: `Online sign-in is temporarily unavailable. (${authResponse.status}/${upstreamCode})`,
+          },
+          { status: 503, headers: noStore }
+        );
       }
       const cookies = cookieMapFromAuthResponse(authResponse);
       // Prefer the user returned by the sign-in response itself. This avoids a second
@@ -93,7 +100,7 @@ export async function POST(request: NextRequest) {
         const lookup = await lookupAuthUserFromCookies(cookies, request.nextUrl.origin);
         if (lookup.unavailable) {
           await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
-          return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+          return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable. (session-lookup)" }, { status: 503, headers: noStore });
         }
         user = lookup.user;
       }
