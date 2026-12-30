@@ -37,6 +37,7 @@ class CustomersViewModelBulkDeleteTest {
         val rows = MutableStateFlow(seed)
         val deletedIds = mutableListOf<Long>()
         val savedIds = mutableListOf<Long>()
+        var updatedCount = 0
 
         override fun getAll(): Flow<List<CustomerEntity>> = rows.map { list ->
             list.filter { it.deletedAt == null }
@@ -84,7 +85,19 @@ class CustomersViewModelBulkDeleteTest {
             return saved.id
         }
 
-        override suspend fun update(customer: CustomerEntity) = Unit
+        override suspend fun update(customer: CustomerEntity) {
+            rows.value = rows.value.map {
+                if (it.id == customer.id) {
+                    customer.copy(
+                        entityVersion = it.entityVersion + 1,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else {
+                    it
+                }
+            }
+            updatedCount++
+        }
 
         override suspend fun delete(customer: CustomerEntity) {
             val deletedAt = System.currentTimeMillis()
@@ -186,6 +199,44 @@ class CustomersViewModelBulkDeleteTest {
         advanceUntilIdle()
         assertNull(repo.getById(2L)?.deletedAt)
         assertEquals(2, repo.count())
+    }
+
+    @Test
+    fun `setEnabled changes only differing rows and restoreEnabled undoes them`() = runTest {
+        val pausedSecond = second.copy(isEnabled = false)
+        val repo = InMemoryCustomerRepository(listOf(first, pausedSecond, third))
+        val viewModel = createViewModel(repo)
+        val previous = listOf(first.id to first.isEnabled, pausedSecond.id to pausedSecond.isEnabled)
+
+        viewModel.setEnabled(listOf(first, pausedSecond), enabled = false)
+        advanceUntilIdle()
+
+        assertEquals(false, repo.getById(1L)?.isEnabled)
+        assertEquals(false, repo.getById(2L)?.isEnabled)
+        assertEquals(true, repo.getById(3L)?.isEnabled)
+        assertEquals(1, repo.updatedCount)
+
+        viewModel.restoreEnabled(previous)
+        advanceUntilIdle()
+
+        assertEquals(true, repo.getById(1L)?.isEnabled)
+        assertEquals(false, repo.getById(2L)?.isEnabled)
+    }
+
+    @Test
+    fun `restoreEnabled keeps newer edits on the current row`() = runTest {
+        val repo = InMemoryCustomerRepository(listOf(first))
+        val viewModel = createViewModel(repo)
+
+        viewModel.setEnabled(listOf(first), enabled = false)
+        advanceUntilIdle()
+        repo.rows.value = listOf(repo.getById(1L)!!.copy(name = "Renamed"))
+
+        viewModel.restoreEnabled(listOf(1L to true))
+        advanceUntilIdle()
+
+        assertEquals("Renamed", repo.getById(1L)?.name)
+        assertEquals(true, repo.getById(1L)?.isEnabled)
     }
 
     @Test

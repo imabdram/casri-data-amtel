@@ -3,6 +3,7 @@ package com.amtel.autorecharge.presentation.customers
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -148,11 +149,11 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     var rechargeTarget by remember { mutableStateOf<CustomerEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<CustomerEntity?>(null) }
     var bulkDeleteCandidates by remember { mutableStateOf<List<CustomerEntity>>(emptyList()) }
-    var selectionMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
-    // Selection is derived from the visible list so filtering cannot delete hidden customers.
+    // Selection is derived from the visible list and pruned when that list changes.
     val visibleCustomers = state.customers
     val selectedCustomers = visibleCustomers.filter { it.id in selectedIds }
     val allSelected = visibleCustomers.isNotEmpty() && selectedCustomers.size == visibleCustomers.size
@@ -162,11 +163,21 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
         selectedIds = emptySet()
     }
 
+    BackHandler(selectionMode) { leaveSelection() }
+
+    // Drop IDs that are no longer visible after a search, filter, or delete.
+    LaunchedEffect(visibleCustomers) {
+        if (visibleCustomers.isEmpty()) {
+            leaveSelection()
+        } else {
+            selectedIds = selectedIds intersect visibleCustomers.map { it.id }.toSet()
+        }
+    }
+
     SyncPullToRefresh(state = syncState, onRefresh = viewModel::syncNow) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {},
 
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
@@ -186,27 +197,31 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                 trailing = {
                     if (state.selectedTab == 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = {
-                                    editingCustomer = null
-                                    showForm = true
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add customer",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            TextButton(
-                                onClick = {
-                                    if (selectionMode) leaveSelection() else {
-                                        selectionMode = true
-                                        selectedIds = emptySet()
+                            if (!selectionMode) {
+                                IconButton(
+                                    onClick = {
+                                        editingCustomer = null
+                                        showForm = true
                                     }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add customer",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
-                            ) {
-                                Text(if (selectionMode) "Cancel" else "Select")
+                            }
+                            if (selectionMode || (visibleCustomers.isNotEmpty() && !state.isLoading)) {
+                                TextButton(
+                                    onClick = {
+                                        if (selectionMode) leaveSelection() else {
+                                            selectionMode = true
+                                            selectedIds = emptySet()
+                                        }
+                                    }
+                                ) {
+                                    Text(if (selectionMode) "Cancel" else "Select")
+                                }
                             }
                         }
                     }
@@ -340,17 +355,35 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
 
             if (selectionMode && state.selectedTab == 0) {
                 val allSelectedPaused = selectedCustomers.isNotEmpty() && selectedCustomers.all { !it.isEnabled }
+                val changeCount = selectedCustomers.count { it.isEnabled != allSelectedPaused }
                 CustomerBulkActionsBar(
                     visibleCount = visibleCustomers.size,
                     selectedCount = selectedCustomers.size,
                     allSelected = allSelected,
                     allSelectedPaused = allSelectedPaused,
+                    changeCount = changeCount,
                     onToggleSelectAll = {
                         selectedIds = if (allSelected) emptySet() else visibleCustomers.map { it.id }.toSet()
                     },
                     onToggleEnabled = {
-                        viewModel.setEnabled(selectedCustomers, enabled = allSelectedPaused)
+                        val targets = selectedCustomers
+                        val previous = targets.map { it.id to it.isEnabled }
+                        val enabled = allSelectedPaused
+                        viewModel.setEnabled(targets, enabled = enabled)
                         leaveSelection()
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = if (changeCount == 1) {
+                                    if (enabled) "Customer activated" else "Customer paused"
+                                } else {
+                                    if (enabled) "$changeCount customers activated" else "$changeCount customers paused"
+                                },
+                                actionLabel = "Undo"
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreEnabled(previous)
+                            }
+                        }
                     },
                     onDelete = { bulkDeleteCandidates = selectedCustomers }
                 )
@@ -542,6 +575,7 @@ internal fun CustomerBulkActionsBar(
     selectedCount: Int,
     allSelected: Boolean,
     allSelectedPaused: Boolean = false,
+    changeCount: Int = selectedCount,
     onToggleSelectAll: () -> Unit,
     onToggleEnabled: () -> Unit = {},
     onDelete: () -> Unit
@@ -572,10 +606,11 @@ internal fun CustomerBulkActionsBar(
                 horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val actionLabel = if (allSelectedPaused) "Activate" else "Pause"
                 CasriSecondaryButton(
-                    text = if (allSelectedPaused) "Activate" else "Pause",
+                    text = if (changeCount > 0) "$actionLabel ($changeCount)" else actionLabel,
                     onClick = onToggleEnabled,
-                    enabled = selectedCount > 0,
+                    enabled = changeCount > 0,
                     modifier = Modifier.weight(1f)
                 )
                 CasriDangerButton(
@@ -662,7 +697,7 @@ internal fun CustomersList(
                 start = CasriSpacing.Section,
                 end = CasriSpacing.Section,
                 top = CasriSpacing.Micro,
-                bottom = CasriSpacing.Hero
+                bottom = CasriSpacing.Section
             ),
             verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)
         ) {

@@ -53,12 +53,17 @@ fun CustomerCard(
     CasriCard(
         modifier = modifier,
         onClick = if (selectionMode) onToggleSelection else onClick,
+        containerColor = if (selectionMode && selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
         contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(CasriSpacing.Screen)) {
             if (selectionMode) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+                    Checkbox(checked = selected, onCheckedChange = null)
                     Text(
                         text = if (selected) "Selected" else "Select customer",
                         style = MaterialTheme.typography.labelLarge

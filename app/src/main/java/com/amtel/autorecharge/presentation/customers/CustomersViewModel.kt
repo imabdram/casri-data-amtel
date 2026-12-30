@@ -267,6 +267,20 @@ class CustomersViewModel @Inject constructor(
         }
     }
 
+    /** Undo for bulk pause/activate: restores each customer's previous enabled flag on the current row. */
+    fun restoreEnabled(previous: List<Pair<Long, Boolean>>) {
+        if (previous.isEmpty()) return
+        viewModelScope.launch {
+            previous.forEach { (id, wasEnabled) ->
+                customerRepository.getById(id)?.let { current ->
+                    if (current.isEnabled != wasEnabled) {
+                        customerRepository.update(current.copy(isEnabled = wasEnabled))
+                    }
+                }
+            }
+        }
+    }
+
     fun deleteCustomer(customer: CustomerEntity) {
         deleteCustomers(listOf(customer))
     }

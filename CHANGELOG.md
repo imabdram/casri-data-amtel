@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- Customers Select mode fixes: selections hidden by a search or filter are now dropped instead of reviving when the filter is cleared; **Select** is hidden on an empty list; the header Add button is hidden while selecting; Android Back exits Select mode; selected cards get a soft highlight; bulk **Pause / Activate** now shows how many rows will change and offers an **Undo** snackbar that restores their previous enabled flags; selection survives rotation. Rewrote `CustomersSelectionUiTest` to drive the real `CustomersScreen`, and shared the test fakes with `androidTest`.
+
 - Bulaal Lite bundle exceptions: a customer on `BULAAL_LITE` who pays **$0.25** is recharged through the Bulaal Zone 1 code (`*918*number*025*pin#`, 10h Unl), and **$0.10** through the Tanaad Zone 2 code (`*970*number*01*pin#`, 700MB). Both amounts are now valid Bulaal Lite bundle options (seeded for existing installs by Room migration 15→16), while the customer's stored plan stays `BULAAL_LITE`. Automatic payments, manual recharges, and retries all use the same exception codes.
 
 - Customers page: replaced the large brand-gradient floating Add button with a quiet Add icon button in the header, matching the rest of the header actions; the empty state still offers Add customer.

@@ -101,6 +101,8 @@ android {
     }
     sourceSets {
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        // Share test-only fakes so instrumented UI tests can drive real ViewModels.
+        getByName("androidTest").java.srcDir("src/test/java/com/amtel/autorecharge/testing")
     }
     packaging {
         resources {
