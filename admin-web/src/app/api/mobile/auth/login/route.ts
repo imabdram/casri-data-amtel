@@ -74,14 +74,29 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
       }
       const cookies = cookieMapFromAuthResponse(authResponse);
-      const lookup = authResponse.ok
-        ? await lookupAuthUserFromCookies(cookies, request.nextUrl.origin)
-        : { user: null, unavailable: false };
-      if (lookup.unavailable) {
-        await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
-        return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+      // Prefer the user returned by the sign-in response itself. This avoids a second
+      // cookie-authenticated get-session call whose Origin handling can make a valid
+      // sign-in look unavailable.
+      const authUser = authBody?.user;
+      let user: { id: string; email: string; name?: string } | null = null;
+      if (
+        authUser &&
+        typeof authUser.id === "string" &&
+        typeof authUser.email === "string"
+      ) {
+        user = {
+          id: authUser.id,
+          email: authUser.email,
+          name: typeof authUser.name === "string" ? authUser.name : undefined,
+        };
+      } else {
+        const lookup = await lookupAuthUserFromCookies(cookies, request.nextUrl.origin);
+        if (lookup.unavailable) {
+          await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
+          return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+        }
+        user = lookup.user;
       }
-      const user = lookup.user;
       if (!user || user.id !== member.auth_user_id) {
         return NextResponse.json({ code: "authentication_required", error: "The username/email or password is incorrect." }, { status: 401, headers: noStore });
       }
