@@ -64,7 +64,10 @@ export async function POST(request: NextRequest) {
       // still protect /api/mobile/auth/login via isSameOriginRequest.
       const authResponse = await neonAuthRequest("sign-in/email", {
         method: "POST",
-        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "" },
+        headers: {
+          "x-forwarded-for": request.headers.get("x-real-ip") ?? "",
+          Origin: request.nextUrl.origin,
+        },
         body: { email: member.email, password, rememberMe: true },
       });
       const authBody = await authResponse.json().catch(() => null);
