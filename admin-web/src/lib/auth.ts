@@ -123,7 +123,10 @@ export async function lookupAuthUserFromCookies(
 ): Promise<AuthLookup> {
   if (!Object.keys(cookies).length) return { user: null, unavailable: false };
   try {
-    const response = await neonAuthRequest("get-session", { cookies, headers: origin ? { Origin: origin } : undefined });
+    // Server-to-server session lookup must not send the website Origin: an origin
+    // that Neon Auth does not trust turns a valid sign-in into an unavailable
+    // session (403) and blocks every operator from logging in.
+    const response = await neonAuthRequest("get-session", { cookies });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       // A 403 from Managed Better Auth means a rejected origin / provider policy, not an

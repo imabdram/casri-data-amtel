@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- Fixed operator sign-in: server-side session lookup no longer sends the website Origin, so a Neon Auth origin mismatch cannot turn a valid sign-in into "temporarily unavailable."
+
 - Online sign-in enabled in every build: `gradle.properties` now sets `ONLINE_API_BASE_URL=https://admin-web-two-flax.vercel.app`, so debug and release builds bake the approved URL into `BuildConfig.ONLINE_API_BASE_URL` instead of showing "Online sign-in is not configured in this app build."
 
 - Customers **Add** floating button gradient now renders cleanly: the brand gradient is painted inside the FAB's clipped surface so the elevation shadow cannot wash it out.
