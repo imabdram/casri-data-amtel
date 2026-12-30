@@ -11,6 +11,7 @@
 
 ## Unreleased
 
+- Customers **Add** floating button gradient now renders cleanly: the brand gradient is painted inside the FAB's clipped surface so the elevation shadow cannot wash it out.
 - Customers Select mode now enters from the **Select / Cancel** button in the header; the 5-second press-and-hold entry on customer cards was removed.
 
 - Android first-run onboarding and sync reliability: forced password change now persists the cleared change-required flag before device registration, so a transient registration failure cannot strand a new operator on the initial-password form; sign-in no longer writes blank-device sync state while the password change is pending; `resyncEverything` resets the cursor under the same lock as the pull (no rewound cursor without a pull), background sync now respects retry backoff, and needs-attention states clear stale transient errors. Also fixed three pre-existing `CustomersViewModel*Test` constructors that were missing the `debtRepository` argument. Full unit suite and `assembleDebug` pass; device verification pending.

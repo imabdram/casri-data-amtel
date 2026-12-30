@@ -46,7 +46,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -195,16 +194,21 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                         showForm = true
                     },
                     containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.background(
-                        Brush.linearGradient(CasriTheme.colors.brandGradient),
-                        FloatingActionButtonDefaults.shape
-                    )
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add customer"
-                    )
+                    // Draw the gradient inside the FAB's clipped surface so the elevation
+                    // shadow sits behind it instead of washing out the color.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.linearGradient(CasriTheme.colors.brandGradient)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add customer"
+                        )
+                    }
                 }
             }
         },
