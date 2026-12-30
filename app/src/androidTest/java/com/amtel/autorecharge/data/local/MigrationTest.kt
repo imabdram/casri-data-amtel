@@ -318,4 +318,46 @@ class MigrationTest {
         }
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion15To16WithBulaalLiteExceptionBundles() {
+        helper.createDatabase(TEST_DB, 15).apply {
+            execSQL(
+                """
+                INSERT INTO bundle_options
+                    (plan, amount, label, isEnabled)
+                VALUES
+                    ('BULAAL_LITE', 0.5, '60h Unl', 1),
+                    ('BULAAL_LITE', 2.0, 'Weekly Unl', 0)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            16,
+            true,
+            AppDatabase.MIGRATION_15_16
+        )
+        migrated.query(
+            "SELECT plan, amount, label, isEnabled FROM bundle_options ORDER BY amount"
+        ).use { cursor ->
+            val rows = mutableListOf<String>()
+            while (cursor.moveToNext()) {
+                rows += "${cursor.getString(0)}|${cursor.getDouble(1)}|${cursor.getString(2)}|${cursor.getInt(3)}"
+            }
+            assertEquals(
+                listOf(
+                    "BULAAL_LITE|0.1|700MB|1",
+                    "BULAAL_LITE|0.25|10h Unl|1",
+                    "BULAAL_LITE|0.5|60h Unl|1",
+                    "BULAAL_LITE|2.0|Weekly Unl|0"
+                ),
+                rows
+            )
+        }
+        migrated.close()
+    }
 }

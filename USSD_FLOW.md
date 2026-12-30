@@ -24,6 +24,17 @@ Without PIN: `*<prefix>*<rechargeNumber>*<formattedAmount>#`
 
 Example: BULAAL `$2.5` with PIN `1234` → `*918*717277574*2*5*1234#`.
 
+### Bulaal Lite exceptions
+
+`BULAAL_LITE` (`*919#`) has two exception amounts that are not available on `*919#`; `BundleDefaults.effectivePlan(plan, amount)` overrides the prefix while keeping the customer's stored plan as `BULAAL_LITE`:
+
+| Customer plan | Amount | Effective prefix | Example with PIN `1234` |
+|---------------|--------|------------------|-------------------------|
+| BULAAL_LITE | $0.25 | `918` (BULAAL Zone 1) | `*918*717277574*025*1234#` |
+| BULAAL_LITE | $0.10 | `970` (TANAAD_ZONE_2) | `*970*717277574*01*1234#` |
+
+`UssdFormatter` applies this mapping when building the exact dispatch code, the PIN-masked stored code, and display masking, so automatic payments, manual recharges, and retries all use the same exception codes.
+
 The exact string is assembled at dispatch using the current Amtel PIN. Stored transaction records keep only a PIN-masked template such as `*918*717277574*2*5*PIN#` (or the no-PIN form), so the PIN is not persisted in transaction rows.
 
 ## Execution Workflow

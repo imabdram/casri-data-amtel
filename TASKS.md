@@ -2,6 +2,8 @@
 
 ## Completed
 
+- [x] Bulaal Lite bundle exceptions: $0.25 payments from `BULAAL_LITE` customers now use the Bulaal Zone 1 USSD code (`*918*number*025*pin#`), and $0.10 uses the Tanaad Zone 2 code (`*970*number*01*pin#`), with the customer's stored plan unchanged. Added the two options to `BundleDefaults`, centralized prefix selection in `BundleDefaults.effectivePlan` used by `UssdFormatter` (dispatch, storage masking, display masking), added Room migration 15→16 with `INSERT OR IGNORE` seeding and exported schema 16.json, updated `REQUIREMENTS.md`, `USSD_FLOW.md`, `DATABASE.md`, `IMPLEMENTED_LOGIC.md` and `CHANGELOG.md`, and added unit and compiled instrumentation migration tests. Targeted tests, full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device verification pending.
+
 - [x] Online sign-in URL now defaults in `gradle.properties` (`ONLINE_API_BASE_URL=https://admin-web-two-flax.vercel.app`) so builds no longer ship with a blank API URL. Release 1.3.20 built and published to GitHub Releases.
 
 - [x] Android first-run forced-password-change and online sync hardening: `OnlineAuthRepository.changePassword` saves the cleared forced-change flag before device registration and exposes `currentSession` so `AccountViewModel` recovers onto the main app instead of re-submitting an already-changed initial password; forced-change sign-in skips blank-device sync activation and sync/device refresh; `CustomerSyncRepositoryImpl.resyncEverything` resets the cursor under the sync lock, `syncInBackground` respects retry backoff, and attention states clear stale transient errors. Repaired three `CustomersViewModel*Test` constructors missing `debtRepository`. Full unit suite and `assembleDebug` pass; device verification pending.

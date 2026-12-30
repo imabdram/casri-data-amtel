@@ -51,7 +51,7 @@ import java.util.UUID
         WalletBalanceEntity::class,
         DebtEventEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -506,6 +506,24 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        /**
+         * Adds the two Bulaal Lite exception bundle amounts: $0.25 via Bulaal Zone 1
+         * (*918#) and $0.10 via Tanaad Zone 2 (*970#). Existing local bundle edits
+         * and enabled/disabled choices are preserved.
+         */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `bundle_options` (`plan`, `amount`, `label`, `isEnabled`)
+                    VALUES
+                        ('BULAAL_LITE', 0.25, '10h Unl', 1),
+                        ('BULAAL_LITE', 0.1, '700MB', 1)
+                    """.trimIndent()
+                )
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -520,7 +538,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
-            MIGRATION_14_15
+            MIGRATION_14_15,
+            MIGRATION_15_16
         )
     }
 }

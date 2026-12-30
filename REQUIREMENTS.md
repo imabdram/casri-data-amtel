@@ -39,7 +39,9 @@ These seeded defaults are the exact automatic payment validation amounts. Local 
 | Plan | Prefix | Amount → label |
 |------|--------|----------------|
 | BULAAL | `*918#` | $0.25 → 10h Unl; $0.50 → 36h Unl; $1 → 3d Unl; $2.50 → Weekly Unl; $5.50 → 15d Unl; $10 → Monthly Unl |
-| BULAAL_LITE | `*919#` | $0.50 → 60h Unl; $2 → Weekly Unl |
+| BULAAL_LITE | `*919#` | $0.10 → 700MB (exception via `*970#`); $0.25 → 10h Unl (exception via `*918#`); $0.50 → 60h Unl; $2 → Weekly Unl |
+
+Bulaal Lite exception: a customer on `BULAAL_LITE` who pays **$0.25** is recharged with the Bulaal Zone 1 code (`*918*number*025*pin#`), and **$0.10** with the Tanaad Zone 2 code (`*970*number*01*pin#`). The customer's stored plan remains `BULAAL_LITE`; `BundleDefaults.effectivePlan` selects the exception prefix for both automatic and manual recharges.
 | TANAAD_ZONE_1 | `*914#` | $0.10 → 500MB; $0.25 → 1GB; $0.50 → 2GB; $1 → 4GB; $3 → 10GB; $5 → 25GB; $8 → 51GB |
 | TANAAD_ZONE_2 | `*970#` | $0.10 → 700MB; $0.25 → 1.5GB; $0.50 → 3GB; $1 → 10GB; $3 → 20GB; $5 → 45GB; $8 → 80GB |
 

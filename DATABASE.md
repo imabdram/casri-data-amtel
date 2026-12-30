@@ -1,6 +1,6 @@
 # Database
 
-Room database version **14**, schema exported to `app/schemas`.
+Room database version **16**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -14,7 +14,7 @@ For how the app reads and writes these records, handles duplicate SMS and extern
 | label | String | User-facing bundle label |
 | isEnabled | Boolean | Disabled options are not accepted or offered |
 
-The `(plan, amount)` pair is unique. Defaults are inserted only when this table is empty; see `BundleDefaults` and the bundle list in `REQUIREMENTS.md`.
+The `(plan, amount)` pair is unique. Defaults are inserted only when this table is empty; see `BundleDefaults` and the bundle list in `REQUIREMENTS.md`. Migration 15→16 inserts the two Bulaal Lite exception options (`$0.25 → 10h Unl`, `$0.10 → 700MB`) for existing installs with `INSERT OR IGNORE`, preserving local edits and enabled/disabled choices.
 
 ## `customers`
 

@@ -60,6 +60,74 @@ class UssdFormatterTest {
     }
 
     @Test
+    fun `buildUssd bulaal lite 0 25 uses bulaal zone 1 code`() {
+        assertEquals(
+            "*918*717277574*025*1234#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 0.25, "1234")
+        )
+        assertEquals(
+            "*918*717277574*025#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 0.25, "")
+        )
+    }
+
+    @Test
+    fun `buildUssd bulaal lite 0 10 uses tanaad zone 2 code`() {
+        assertEquals(
+            "*970*717277574*01*1234#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 0.1, "1234")
+        )
+        assertEquals(
+            "*970*717277574*01#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 0.1, "")
+        )
+    }
+
+    @Test
+    fun `buildUssd bulaal lite other amounts keep 919`() {
+        assertEquals(
+            "*919*717277574*05*1234#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 0.5, "1234")
+        )
+        assertEquals(
+            "*919*717277574*2*1234#",
+            UssdFormatter.buildUssd(PlanType.BULAAL_LITE, "717277574", 2.0, "1234")
+        )
+    }
+
+    @Test
+    fun `bulaal lite exception masking matches stored and dispatched codes`() {
+        val quarter = "*918*717277574*025*PIN#"
+        assertEquals(
+            quarter,
+            UssdFormatter.buildMaskedForStorage(PlanType.BULAAL_LITE, "717277574", 0.25, true)
+        )
+        assertEquals(
+            quarter,
+            UssdFormatter.maskForDisplay(
+                PlanType.BULAAL_LITE,
+                "717277574",
+                0.25,
+                "*918*717277574*025*1234#"
+            )
+        )
+        val tenth = "*970*717277574*01*PIN#"
+        assertEquals(
+            tenth,
+            UssdFormatter.buildMaskedForStorage(PlanType.BULAAL_LITE, "717277574", 0.1, true)
+        )
+        assertEquals(
+            tenth,
+            UssdFormatter.maskForDisplay(
+                PlanType.BULAAL_LITE,
+                "717277574",
+                0.1,
+                "*970*717277574*01*1234#"
+            )
+        )
+    }
+
+    @Test
     fun `buildUssd tanaad zone 1`() {
         val code = UssdFormatter.buildUssd(
             PlanType.TANAAD_ZONE_1,

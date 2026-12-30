@@ -1,5 +1,6 @@
 package com.amtel.autorecharge.domain.ussd
 
+import com.amtel.autorecharge.domain.model.BundleDefaults
 import com.amtel.autorecharge.domain.model.PlanType
 
 object UssdFormatter {
@@ -24,7 +25,7 @@ object UssdFormatter {
         amount: Double,
         pin: String
     ): String {
-        val prefix = plan.prefix
+        val prefix = BundleDefaults.effectivePlan(plan, amount).prefix
         val formattedAmount = formatAmount(amount)
         val base = "*$prefix*$rechargeNumber*$formattedAmount"
         return if (pin.isNotBlank()) "$base*$pin#" else "$base#"

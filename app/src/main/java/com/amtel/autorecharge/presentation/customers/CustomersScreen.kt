@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,7 +44,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -71,8 +69,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,7 +101,6 @@ import com.amtel.autorecharge.presentation.format.formatDateTime
 import com.amtel.autorecharge.presentation.format.formatMoney
 import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.format.ussdCode
-import com.amtel.autorecharge.presentation.theme.CasriMotion
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
 import com.amtel.autorecharge.presentation.theme.CasriTheme
 import kotlinx.coroutines.delay
@@ -171,47 +166,8 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            // Floating above the bottom navbar, on the Customers tab only. Hides while the
-            // list is scrolling and comes back as soon as scrolling stops; hidden in Select mode
-            // so it cannot cover the bulk actions bar.
-            AnimatedVisibility(
-                visible = state.selectedTab == 0 &&
-                    !selectionMode &&
-                    !customersListState.isScrollInProgress,
-                enter = fadeIn(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
-                    slideInVertically(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) { it / 2 },
-                exit = fadeOut(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) +
-                    slideOutVertically(tween(CasriMotion.FastMs, easing = CasriMotion.Curve)) { it / 2 },
-                modifier = Modifier.padding(
-                    end = CasriSpacing.Section,
-                    bottom = CasriSpacing.Section
-                )
-            ) {
-                FloatingActionButton(
-                    onClick = {
-                        editingCustomer = null
-                        showForm = true
-                    },
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    // Draw the gradient inside the FAB's clipped surface so the elevation
-                    // shadow sits behind it instead of washing out the color.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(CasriTheme.colors.brandGradient)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add customer"
-                        )
-                    }
-                }
-            }
-        },
+        floatingActionButton = {},
+
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
@@ -229,15 +185,29 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                 },
                 trailing = {
                     if (state.selectedTab == 0) {
-                        TextButton(
-                            onClick = {
-                                if (selectionMode) leaveSelection() else {
-                                    selectionMode = true
-                                    selectedIds = emptySet()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    editingCustomer = null
+                                    showForm = true
                                 }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add customer",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
-                        ) {
-                            Text(if (selectionMode) "Cancel" else "Select")
+                            TextButton(
+                                onClick = {
+                                    if (selectionMode) leaveSelection() else {
+                                        selectionMode = true
+                                        selectedIds = emptySet()
+                                    }
+                                }
+                            ) {
+                                Text(if (selectionMode) "Cancel" else "Select")
+                            }
                         }
                     }
                 }

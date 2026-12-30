@@ -9,6 +9,8 @@ object BundleDefaults {
         BundleOption(5.5, "15d Unl", PlanType.BULAAL),
         BundleOption(10.0, "Monthly Unl", PlanType.BULAAL),
 
+        BundleOption(0.1, "700MB", PlanType.BULAAL_LITE),
+        BundleOption(0.25, "10h Unl", PlanType.BULAAL_LITE),
         BundleOption(0.5, "60h Unl", PlanType.BULAAL_LITE),
         BundleOption(2.0, "Weekly Unl", PlanType.BULAAL_LITE),
 
@@ -33,5 +35,16 @@ object BundleDefaults {
 
     fun isValidAmount(plan: PlanType, amount: Double): Boolean {
         return forPlan(plan).any { it.amount == amount }
+    }
+
+    /**
+     * Bulaal Lite (*919#) does not offer $0.25 or $0.10 bundles. As an exception,
+     * those two amounts are purchased through Bulaal Zone 1 (*918#) and
+     * Tanaad Zone 2 (*970#) while the customer keeps their Bulaal Lite plan.
+     */
+    fun effectivePlan(plan: PlanType, amount: Double): PlanType = when {
+        plan == PlanType.BULAAL_LITE && amount == 0.25 -> PlanType.BULAAL
+        plan == PlanType.BULAAL_LITE && amount == 0.1 -> PlanType.TANAAD_ZONE_2
+        else -> plan
     }
 }

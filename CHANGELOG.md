@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+- Bulaal Lite bundle exceptions: a customer on `BULAAL_LITE` who pays **$0.25** is recharged through the Bulaal Zone 1 code (`*918*number*025*pin#`, 10h Unl), and **$0.10** through the Tanaad Zone 2 code (`*970*number*01*pin#`, 700MB). Both amounts are now valid Bulaal Lite bundle options (seeded for existing installs by Room migration 15→16), while the customer's stored plan stays `BULAAL_LITE`. Automatic payments, manual recharges, and retries all use the same exception codes.
+
+- Customers page: replaced the large brand-gradient floating Add button with a quiet Add icon button in the header, matching the rest of the header actions; the empty state still offers Add customer.
+
 - Fixed operator sign-in: server-side session lookup no longer sends the website Origin, so a Neon Auth origin mismatch cannot turn a valid sign-in into "temporarily unavailable."
 
 - Online sign-in enabled in every build: `gradle.properties` now sets `ONLINE_API_BASE_URL=https://admin-web-two-flax.vercel.app`, so debug and release builds bake the approved URL into `BuildConfig.ONLINE_API_BASE_URL` instead of showing "Online sign-in is not configured in this app build."
