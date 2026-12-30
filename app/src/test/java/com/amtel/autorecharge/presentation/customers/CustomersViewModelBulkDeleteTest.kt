@@ -7,6 +7,7 @@ import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.testing.FakeBundleRepository
 import com.amtel.autorecharge.testing.FakeCustomerSyncRepository
+import com.amtel.autorecharge.testing.FakeDebtRepository
 import com.amtel.autorecharge.testing.FakeIgnoredNumberRepository
 import com.amtel.autorecharge.testing.FakeRechargeQueue
 import com.amtel.autorecharge.testing.FakeRechargeSettings
@@ -133,7 +134,8 @@ class CustomersViewModelBulkDeleteTest {
             FakeRechargeSettings()
         ),
         transactionRepository = FakeTransactionRepository(),
-        customerSyncRepository = FakeCustomerSyncRepository()
+        customerSyncRepository = FakeCustomerSyncRepository(),
+        debtRepository = FakeDebtRepository()
     )
 
     @Test

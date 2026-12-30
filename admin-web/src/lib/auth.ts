@@ -5,6 +5,7 @@ import {
   decodeAuthCookies,
   encodeAuthCookies,
 } from "@/lib/auth-cookies.mjs";
+import { managedAuthUnavailable } from "@/lib/managed-auth-failures.mjs";
 import { operatorAccessFailure } from "@/lib/operator-access.mjs";
 import { isSameOrigin } from "@/lib/request-guards.mjs";
 
@@ -124,9 +125,12 @@ export async function lookupAuthUserFromCookies(
   try {
     const response = await neonAuthRequest("get-session", { cookies, headers: origin ? { Origin: origin } : undefined });
     if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      // A 403 from Managed Better Auth means a rejected origin / provider policy, not an
+      // expired session; telling the phone to sign in again only leads to a false 401.
       return {
         user: null,
-        unavailable: response.status !== 401 && response.status !== 403,
+        unavailable: managedAuthUnavailable(response, body) || (response.status !== 401 && response.status !== 403),
       };
     }
     const json = await response.json();

@@ -43,6 +43,9 @@ class OnlineAuthRepository @Inject constructor(
     /** This phone's registered device ID, or null/blank before registration. */
     val currentDeviceId: String? get() = sessionStore.get()?.deviceId
 
+    /** The locally persisted session, used to recover after a partial first-run onboarding. */
+    val currentSession: OnlineSession? get() = sessionStore.get()
+
     suspend fun signIn(identifier: String, password: String): Result<OnlineSession> = withContext(Dispatchers.IO) {
         runCatching {
             check(isConfigured) { "Online sign-in is not configured in this app build." }
@@ -78,7 +81,12 @@ class OnlineAuthRepository @Inject constructor(
             post("/api/mobile/auth/change-password", JSONObject()
                 .put("currentPassword", currentPassword)
                 .put("newPassword", newPassword), session.sessionCookies)
-            registerDevice(session.copy(passwordChangeRequired = false)).also(sessionStore::save)
+            // Persist the cleared forced-change flag before registering the device: the server
+            // password has already changed, so a transient registration failure must not send
+            // the operator back to the initial-password form (which would then fail).
+            val changed = session.copy(passwordChangeRequired = false)
+            sessionStore.save(changed)
+            registerDevice(changed).also(sessionStore::save)
         }
     }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireOperator } from "@/lib/auth";
+import { resolveOperatorAccess } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import { operatorAccessFailureResponse } from "@/lib/operator-access-errors.mjs";
 import {
   validateCreateRequest,
   validateListQuery,
@@ -42,6 +43,16 @@ async function activeDevice(sql: ReturnType<typeof requireDatabase>, accountId: 
   return device ?? null;
 }
 
+async function activeOperator(request: NextRequest) {
+  const access = await resolveOperatorAccess(request);
+  if (!access.ok) return { failure: operatorAccessFailureResponse(access.reason, noStore) };
+  if (access.operator.status !== "active" || access.operator.passwordChangeRequired) {
+    const reason = access.operator.passwordChangeRequired ? "password_change_required" : "account_inactive";
+    return { failure: operatorAccessFailureResponse(reason, noStore) };
+  }
+  return { operator: access.operator };
+}
+
 /**
  * Creates, lists, and settles phone-to-phone recharge requests.
  *
@@ -49,10 +60,11 @@ async function activeDevice(sql: ReturnType<typeof requireDatabase>, accountId: 
  * re-validates the transaction locally, and runs USSD through its existing queue.
  */
 export async function POST(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") {
-    return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
   }
+  const operator = access.operator;
   const body = await request.json().catch(() => null);
   const validation = validateCreateRequest(body);
   if (!validation.ok || !validation.data) {
@@ -114,10 +126,11 @@ export async function POST(request: NextRequest) {
  * claim left behind by a process death can be settled instead of staying stuck.
  */
 export async function GET(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") {
-    return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
   }
+  const operator = access.operator;
   const query = validateListQuery(request.nextUrl.searchParams);
   if (!query.ok || !query.data) {
     return NextResponse.json({ error: query.error }, { status: 400, headers: noStore });
@@ -158,10 +171,11 @@ export async function GET(request: NextRequest) {
 
 /** Claims, settles, or cancels a request. Only the owning phone may change it. */
 export async function PUT(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") {
-    return NextResponse.json({ error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
   }
+  const operator = access.operator;
   const body = await request.json().catch(() => null);
   const validation = validateSettleRequest(body);
   if (!validation.ok || !validation.data) {

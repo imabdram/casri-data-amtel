@@ -224,10 +224,16 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                     "Payment numbers and Amtel lines"
                 },
                 trailing = {
-                    // Enter selection by holding a customer card for 5 seconds; only show Cancel while active.
-                    if (selectionMode && state.selectedTab == 0) {
-                        TextButton(onClick = { leaveSelection() }) {
-                            Text("Cancel")
+                    if (state.selectedTab == 0) {
+                        TextButton(
+                            onClick = {
+                                if (selectionMode) leaveSelection() else {
+                                    selectionMode = true
+                                    selectedIds = emptySet()
+                                }
+                            }
+                        ) {
+                            Text(if (selectionMode) "Cancel" else "Select")
                         }
                     }
                 }
@@ -339,10 +345,6 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
                             } else {
                                 selectedIds + customer.id
                             }
-                        },
-                        onEnterSelection = { customer ->
-                            selectionMode = true
-                            selectedIds = setOf(customer.id)
                         },
                         onOpen = { detailsCustomer = it },
                         onAddCustomer = {
@@ -647,7 +649,6 @@ internal fun CustomersList(
     selectionMode: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
     onToggleSelection: (CustomerEntity) -> Unit = {},
-    onEnterSelection: (CustomerEntity) -> Unit = {},
     onOpen: (CustomerEntity) -> Unit,
     onAddCustomer: () -> Unit,
     onClearFilters: () -> Unit
@@ -698,8 +699,7 @@ internal fun CustomersList(
                     selectionMode = selectionMode,
                     selected = customer.id in selectedIds,
                     onClick = { onOpen(customer) },
-                    onToggleSelection = { onToggleSelection(customer) },
-                    onLongPress = { onEnterSelection(customer) }
+                    onToggleSelection = { onToggleSelection(customer) }
                 )
             }
         }

@@ -6,6 +6,7 @@ import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.testing.FakeBundleRepository
 import com.amtel.autorecharge.testing.FakeCustomerRepository
 import com.amtel.autorecharge.testing.FakeCustomerSyncRepository
+import com.amtel.autorecharge.testing.FakeDebtRepository
 import com.amtel.autorecharge.testing.FakeIgnoredNumberRepository
 import com.amtel.autorecharge.testing.FakeRechargeQueue
 import com.amtel.autorecharge.testing.FakeRechargeSettings
@@ -68,7 +69,8 @@ class CustomersViewModelRechargeConfirmationTest {
                 FakeRechargeSettings()
             ),
             transactionRepository = transactions,
-            customerSyncRepository = FakeCustomerSyncRepository()
+            customerSyncRepository = FakeCustomerSyncRepository(),
+            debtRepository = FakeDebtRepository()
         )
         return Harness(viewModel, queue, transactions)
     }

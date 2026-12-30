@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookieMapFromAuthResponse, getAuthUserFromCookies, neonAuthRequest, encodeAuthCookies } from "@/lib/auth";
+import { cookieMapFromAuthResponse, lookupAuthUserFromCookies, neonAuthRequest, encodeAuthCookies } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
 import {
   LOGIN_ATTEMPT_WINDOW_MINUTES,
   loginAttemptBlocked,
   loginAttemptKeys,
 } from "@/lib/login-attempts.mjs";
+import { managedAuthErrorCode, managedAuthUnavailable } from "@/lib/managed-auth-failures.mjs";
 
 export const runtime = "nodejs";
 
@@ -57,13 +58,30 @@ export async function POST(request: NextRequest) {
       `;
       if (!member) return NextResponse.json({ code: "authentication_required", error: "The username/email or password is incorrect." }, { status: 401, headers: noStore });
 
+      // Server-to-server sign-in with no forwarded session cookies: do not send the website's
+      // Origin, so a mismatch between Vercel and Neon Auth trusted origins cannot turn a valid
+      // first sign-in into a false "wrong username/email or password" 401. Browser CSRF checks
+      // still protect /api/mobile/auth/login via isSameOriginRequest.
       const authResponse = await neonAuthRequest("sign-in/email", {
         method: "POST",
-        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "", Origin: request.nextUrl.origin },
+        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "" },
         body: { email: member.email, password, rememberMe: true },
       });
+      const authBody = await authResponse.json().catch(() => null);
+      if (managedAuthUnavailable(authResponse, authBody)) {
+        console.error(`[mobile/auth/login] managed-auth sign-in unavailable (status ${authResponse.status}, code ${managedAuthErrorCode(authBody) || "none"})`);
+        await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
+        return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+      }
       const cookies = cookieMapFromAuthResponse(authResponse);
-      const user = authResponse.ok ? await getAuthUserFromCookies(cookies, request.nextUrl.origin) : null;
+      const lookup = authResponse.ok
+        ? await lookupAuthUserFromCookies(cookies, request.nextUrl.origin)
+        : { user: null, unavailable: false };
+      if (lookup.unavailable) {
+        await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
+        return NextResponse.json({ code: "auth_unavailable", error: "Online sign-in is temporarily unavailable." }, { status: 503, headers: noStore });
+      }
+      const user = lookup.user;
       if (!user || user.id !== member.auth_user_id) {
         return NextResponse.json({ code: "authentication_required", error: "The username/email or password is incorrect." }, { status: 401, headers: noStore });
       }

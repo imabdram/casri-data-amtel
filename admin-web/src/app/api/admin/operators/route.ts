@@ -7,6 +7,7 @@ import {
   requireAdmin,
 } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import { managedAuthCreateDuplicate } from "@/lib/managed-auth-create.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -54,20 +55,48 @@ export async function POST(request: NextRequest) {
   const cookies = currentAuthCookies(request);
   let authUserId: string | undefined;
   try {
-    const created = await neonAuthRequest("admin/create-user", {
+    const createManagedUser = () => neonAuthRequest("admin/create-user", {
       method: "POST",
       cookies,
       headers: { Origin: request.nextUrl.origin },
-      body: { email, name: name || username, password: initialPassword, role: "user" },
+      // Omit `role` so Better Auth uses its default "user" role without requiring the
+      // admin to also hold the separate "set-role" permission.
+      body: { email, name: name || username, password: initialPassword },
     });
-    const result = await created.json().catch(() => null);
+    let created = await createManagedUser();
+    let result = await created.json().catch(() => null);
+    if (!created.ok && managedAuthCreateDuplicate(created, result)) {
+      // A previous creation may have committed in Better Auth but failed before the app
+      // account/member row was saved (or timed out). No app row matches this username/email,
+      // so remove that invisible orphan and retry once.
+      if (await removeOrphanAuthUser(email, cookies, request.nextUrl.origin, sql)) {
+        created = await createManagedUser();
+        result = await created.json().catch(() => null);
+      }
+    }
     if (!created.ok) {
       console.error(`[admin/operators] managed-auth create-user rejected request with status ${created.status}`);
+      if (managedAuthCreateDuplicate(created, result)) {
+        return NextResponse.json({ error: "That username or email is already in use." }, { status: 409 });
+      }
+      if (created.status === 401 || created.status === 403) {
+        return NextResponse.json(
+          { error: "Your admin session could not create the operator. Confirm this site's origin is trusted by Neon Auth and the admin role is enabled, then sign in again." },
+          { status: 502 },
+        );
+      }
+      if (created.status === 404) {
+        return NextResponse.json(
+          { error: "The managed authentication admin endpoint is unavailable. Confirm the admin user API is enabled for this environment." },
+          { status: 502 },
+        );
+      }
       return NextResponse.json({ error: "The account could not be created. Check the managed-auth admin configuration." }, { status: 502 });
     }
     const createdUserId = result?.user?.id ?? result?.id;
     if (typeof createdUserId !== "string") {
       console.error("[admin/operators] managed-auth create-user returned no user id");
+      await removeOrphanAuthUser(email, cookies, request.nextUrl.origin, sql);
       return NextResponse.json({ error: "The account could not be created. Check the managed-auth admin configuration." }, { status: 502 });
     }
     authUserId = createdUserId;
@@ -113,4 +142,46 @@ export async function POST(request: NextRequest) {
     console.error(`[admin/operators] operator provisioning failed: ${error instanceof Error ? error.name : "UnknownError"}`);
     return NextResponse.json({ error: "Account creation failed. Check the managed-auth configuration and try again." }, { status: 503 });
   }
+}
+
+/**
+ * Removes a Better Auth user with no matching app admin/operator record. Such an orphan
+ * is created when `admin/create-user` succeeds but the app transaction fails or times out;
+ * it blocks retries with a duplicate-email error and never appears in the operator list.
+ */
+async function removeOrphanAuthUser(
+  email: string,
+  cookies: ReturnType<typeof currentAuthCookies>,
+  origin: string,
+  sql: ReturnType<typeof requireDatabase>,
+) {
+  try {
+    const query = `admin/list-users?searchField=email&searchOperator=eq&searchValue=${encodeURIComponent(email)}`;
+    const listed = await neonAuthRequest(query, { cookies, headers: { Origin: origin } });
+    if (!listed.ok) return false;
+    const body = await listed.json().catch(() => null);
+    const users = Array.isArray(body?.users) ? body.users : [];
+    for (const user of users) {
+      const id = user?.id;
+      if (typeof id !== "string" || String(user?.email ?? "").toLowerCase() !== email) continue;
+      const [linked] = await sql<{ exists: boolean }[]>`
+        select exists(
+          select 1 from app.account_members where auth_user_id = ${id} or email = ${email}
+          union all
+          select 1 from app.admin_users where auth_user_id = ${id} or email = ${email}
+        ) as exists
+      `;
+      if (linked.exists) continue;
+      const removed = await neonAuthRequest("admin/remove-user", {
+        method: "POST",
+        cookies,
+        headers: { Origin: origin },
+        body: { userId: id },
+      });
+      return removed.ok;
+    }
+  } catch (error) {
+    console.error(`[admin/operators] orphan cleanup failed: ${error instanceof Error ? error.name : "UnknownError"}`);
+  }
+  return false;
 }

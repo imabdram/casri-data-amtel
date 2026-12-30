@@ -199,17 +199,13 @@ class CustomerSyncRepositoryImpl @Inject constructor(
         }
 
     override suspend fun syncInBackground(): CustomerSyncAttempt =
-        withContext(Dispatchers.IO) { performSync(ignoreBackoff = true) }
+        withContext(Dispatchers.IO) { performSync(ignoreBackoff = false) }
 
     override suspend fun resyncEverything(): CustomerSyncAttempt =
         withContext(Dispatchers.IO) {
-            // Wait for a running sync, then restart the pull from the beginning. Uploads and
-            // local rows are untouched; the server replays the full history into the applier.
-            syncLock.withLock {
-                val state = stateDao.get() ?: return@withLock CustomerSyncAttempt.NOT_READY
-                stateDao.save(state.copy(cursor = 0))
-            }
-            performSync(ignoreBackoff = true, allowAttentionRecovery = true)
+            // Reset the cursor and run the pull under one lock so another sync cannot slip in
+            // between and leave the cursor rewound with no pull running.
+            performSync(ignoreBackoff = true, allowAttentionRecovery = true, resetCursor = true)
         }
 
     override suspend fun pendingCount(): Int = outboxDao.count()
@@ -250,14 +246,15 @@ class CustomerSyncRepositoryImpl @Inject constructor(
 
     private suspend fun performSync(
         ignoreBackoff: Boolean,
-        allowAttentionRecovery: Boolean = false
+        allowAttentionRecovery: Boolean = false,
+        resetCursor: Boolean = false
     ): CustomerSyncAttempt {
         if (!syncLock.tryLock()) return CustomerSyncAttempt.ALREADY_RUNNING
         try {
             var session = sessionStore.get() ?: return CustomerSyncAttempt.NOT_READY
             if (!connectivityMonitor.online.value) return CustomerSyncAttempt.RETRY
             if (session.passwordChangeRequired || session.deviceId.isBlank()) return CustomerSyncAttempt.NOT_READY
-            val syncState = stateDao.get()
+            var syncState = stateDao.get()
             if (syncState == null || syncState.accountId != session.accountId || syncState.deviceId != session.deviceId) {
                 return CustomerSyncAttempt.NOT_READY
             }
@@ -269,6 +266,12 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                 // A manual retry re-checks the server. The same failure is reported again,
                 // but a fixed session/device/account can recover without restarting the app.
                 _attention.value = null
+                _syncError.value = null
+            }
+            if (resetCursor) {
+                // Uploads and local rows are untouched; the server replays full history.
+                syncState = syncState.copy(cursor = 0)
+                stateDao.save(syncState)
             }
             _isRunning.value = true
             val backoffNow = if (ignoreBackoff) Long.MAX_VALUE else System.currentTimeMillis()
@@ -301,7 +304,7 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                                 ) {
                                     // The request itself is malformed (device, cursor, shape), so
                                     // no event is to blame and nothing may be quarantined.
-                                    _attention.value = CustomerSyncAttentionMessages.forCode(failure.errorCode, 400)
+                                    flagAttention(CustomerSyncAttentionMessages.forCode(failure.errorCode, 400))
                                     return CustomerSyncAttempt.NEEDS_ATTENTION
                                 }
                                 // The server validates the whole batch. Isolate the invalid
@@ -318,9 +321,11 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                                 if (failure.statusCode == 409 &&
                                     failure.errorCode == CustomerSyncAttentionMessages.DEVICE_REVOKED_CODE
                                 ) {
-                                    _attention.value = CustomerSyncAttentionMessages.forCode(
-                                        failure.errorCode,
-                                        failure.statusCode
+                                    flagAttention(
+                                        CustomerSyncAttentionMessages.forCode(
+                                            failure.errorCode,
+                                            failure.statusCode
+                                        )
                                     )
                                     wipeCoordinator.requestDeviceRemovalWipe()
                                     return CustomerSyncAttempt.NEEDS_ATTENTION
@@ -335,9 +340,11 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                                     cursor = stateDao.get()?.cursor ?: cursor
                                     continue
                                 }
-                                _attention.value = CustomerSyncAttentionMessages.forCode(
-                                    failure.errorCode,
-                                    failure.statusCode
+                                flagAttention(
+                                    CustomerSyncAttentionMessages.forCode(
+                                        failure.errorCode,
+                                        failure.statusCode
+                                    )
                                 )
                                 return CustomerSyncAttempt.NEEDS_ATTENTION
                             }
@@ -347,8 +354,10 @@ class CustomerSyncRepositoryImpl @Inject constructor(
                             }
                         }
                     } catch (failure: CustomerSyncConfigurationException) {
-                        _attention.value = CustomerSyncAttentionMessages.configuration(
-                            failure.message ?: CustomerSyncAttentionMessages.CONFIGURATION
+                        flagAttention(
+                            CustomerSyncAttentionMessages.configuration(
+                                failure.message ?: CustomerSyncAttentionMessages.CONFIGURATION
+                            )
                         )
                         return CustomerSyncAttempt.NEEDS_ATTENTION
                     } catch (_: Exception) {
@@ -402,6 +411,13 @@ class CustomerSyncRepositoryImpl @Inject constructor(
         sessionStore.save(prepared)
         activateAccount(prepared.accountId, prepared.deviceId)
         return true
+    }
+
+    private fun flagAttention(attention: SyncAttention) {
+        // A needs-attention reason replaces any earlier transient error; leaving both would
+        // let stale error text linger in the UI state after recovery.
+        _syncError.value = null
+        _attention.value = attention
     }
 
     private suspend fun scheduleRetry(batch: List<CustomerSyncOutboxEntity>) {

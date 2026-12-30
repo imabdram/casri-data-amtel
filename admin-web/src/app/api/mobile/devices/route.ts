@@ -1,13 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { requireOperator } from "@/lib/auth";
+import { resolveOperatorAccess } from "@/lib/auth";
 import { requireDatabase } from "@/lib/database";
+import { operatorAccessFailureResponse } from "@/lib/operator-access-errors.mjs";
 import { validateDeviceRemovalRequest } from "@/lib/mobile-devices-contract.mjs";
 import { isUuid } from "@/lib/uuid.mjs";
 
 export const runtime = "nodejs";
 
 const noStore = { "Cache-Control": "no-store" };
+
+/** Returns the active operator, or a precise access failure to send to the phone. */
+async function activeOperator(request: NextRequest) {
+  const access = await resolveOperatorAccess(request);
+  if (!access.ok) return { failure: operatorAccessFailureResponse(access.reason, noStore) };
+  if (access.operator.status !== "active" || access.operator.passwordChangeRequired) {
+    const reason = access.operator.passwordChangeRequired ? "password_change_required" : "account_inactive";
+    return { failure: operatorAccessFailureResponse(reason, noStore) };
+  }
+  return { operator: access.operator };
+}
 
 type DeviceRow = {
   id: string;
@@ -22,10 +34,11 @@ type DeviceRow = {
 };
 
 export async function GET(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") {
-    return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
   }
+  const operator = access.operator;
   const sql = requireDatabase();
   const devices = await sql<DeviceRow[]>`
     select id, display_name as "displayName", app_version as "appVersion",
@@ -45,8 +58,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
+  }
+  const operator = access.operator;
   const body = await request.json().catch(() => null);
   const installationId = typeof body?.installationId === "string" ? body.installationId : "";
   const displayName = typeof body?.displayName === "string" ? body.displayName.trim().slice(0, 100) : "Android device";
@@ -86,10 +102,11 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const operator = await requireOperator(request);
-  if (!operator || operator.status !== "active") {
-    return NextResponse.json({ code: "authentication_required", error: "Sign in to an active operator account." }, { status: 401, headers: noStore });
+  const access = await activeOperator(request);
+  if (access.failure) {
+    return NextResponse.json(access.failure.body, { status: access.failure.status, headers: access.failure.headers });
   }
+  const operator = access.operator;
   const validation = validateDeviceRemovalRequest(await request.json().catch(() => null));
   if (!validation.ok || !validation.data) {
     return NextResponse.json(

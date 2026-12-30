@@ -35,6 +35,8 @@ export function CreateOperatorModal({ form, onChange, error, busy, onClose, onSu
             value={form.username}
             onChange={(event) => onChange({ ...form, username: event.target.value })}
             required
+            pattern="[a-zA-Z0-9._-]{3,32}"
+            title="Use 3–32 letters, numbers, dots, underscores, or hyphens."
             minLength={3}
             maxLength={32}
           />

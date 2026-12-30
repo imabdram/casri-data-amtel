@@ -2,11 +2,6 @@ package com.amtel.autorecharge.presentation.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,27 +48,10 @@ fun CustomerCard(
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onClick: () -> Unit,
-    onToggleSelection: () -> Unit = {},
-    onLongPress: (() -> Unit)? = null
+    onToggleSelection: () -> Unit = {}
 ) {
-    val longPressModifier = if (!selectionMode && onLongPress != null) {
-        Modifier.pointerInput(customer.id, onLongPress) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                val up = withTimeoutOrNull(5000L) {
-                    waitForUpOrCancellation()
-                }
-                if (up == null) {
-                    onLongPress()
-                }
-            }
-        }
-    } else {
-        Modifier
-    }
-
     CasriCard(
-        modifier = modifier.then(longPressModifier),
+        modifier = modifier,
         onClick = if (selectionMode) onToggleSelection else onClick,
         contentPadding = PaddingValues(0.dp)
     ) {

@@ -145,10 +145,14 @@ class AccountViewModel @Inject constructor(
                 }
                 val prepared = result.getOrThrow()
                 try {
-                    if (switchAccount) {
-                        syncRepository.switchAccount(prepared.accountId, prepared.deviceId)
-                    } else {
-                        syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
+                    // A forced password change has no registered device yet. Keep sync state
+                    // untouched until registration succeeds after the password is changed.
+                    if (!prepared.passwordChangeRequired) {
+                        if (switchAccount) {
+                            syncRepository.switchAccount(prepared.accountId, prepared.deviceId)
+                        } else {
+                            syncRepository.activateAccount(prepared.accountId, prepared.deviceId)
+                        }
                     }
                     authRepository.saveSession(prepared)
                     // A successful sign-in is the only thing that clears a post-removal notice.
@@ -173,9 +177,11 @@ class AccountViewModel @Inject constructor(
                         },
                         error = null
                     )
-                    refreshDevices()
-                    // Re-check sync immediately instead of leaving an old attention state.
-                    syncRepository.syncNow()
+                    if (!prepared.passwordChangeRequired) {
+                        refreshDevices()
+                        // Re-check sync immediately instead of leaving an old attention state.
+                        syncRepository.syncNow()
+                    }
                 } catch (failure: Exception) {
                     _state.value = _state.value.copy(
                         busy = false,
@@ -207,9 +213,19 @@ class AccountViewModel @Inject constructor(
                     _state.value = _state.value.copy(busy = false, error = failure.message ?: "Could not prepare customer sync.")
                 }
             } else {
+                // The server password may already have changed before device registration
+                // failed. Leave the forced-change screen so the operator can retry registration
+                // instead of re-submitting a now-invalid initial password.
+                val changedSession = authRepository.currentSession?.takeUnless { it.passwordChangeRequired }
                 _state.value = _state.value.copy(
                     busy = false,
-                    error = result.exceptionOrNull()?.message ?: "Password change failed. Try again."
+                    signedIn = changedSession != null || _state.value.signedIn,
+                    session = changedSession ?: _state.value.session,
+                    showPasswordChange = changedSession == null && _state.value.showPasswordChange,
+                    error = changedSession?.let {
+                        "Password changed, but this phone could not be registered yet. " +
+                            (result.exceptionOrNull()?.message ?: "Try registering this device again.")
+                    } ?: result.exceptionOrNull()?.message ?: "Password change failed. Try again."
                 )
             }
         }

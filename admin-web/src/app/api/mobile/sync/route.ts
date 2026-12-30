@@ -11,35 +11,23 @@ import type {
   SyncTransaction,
 } from "@/lib/mobile-sync-contract.mjs";
 import { resolveOperatorAccess } from "@/lib/auth";
-import type { OperatorAccessFailure } from "@/lib/auth";
+import { operatorAccessErrors, operatorAccessFailureResponse } from "@/lib/operator-access-errors.mjs";
 import { requireDatabase } from "@/lib/database";
 
 export const runtime = "nodejs";
 
 const noStore = { "Cache-Control": "no-store" };
 
-const accessErrors: Record<OperatorAccessFailure, { status: number; error: string }> = {
-  authentication_required: { status: 401, error: "Your sign-in expired. Sign in again." },
-  auth_unavailable: { status: 503, error: "Sign-in is temporarily unavailable. Try again." },
-  account_access_denied: { status: 403, error: "This account is not available for this operator." },
-  account_suspended: { status: 403, error: "This account is suspended. Contact an administrator." },
-  account_inactive: { status: 403, error: "This account is not active yet." },
-  password_change_required: { status: 403, error: "Change your password before syncing." },
-};
-
 export async function POST(request: NextRequest) {
   try {
     const access = await resolveOperatorAccess(request);
     if (!access.ok) {
-      const failure = accessErrors[access.reason];
-      return NextResponse.json(
-        { code: access.reason, error: failure.error },
-        { status: failure.status, headers: noStore }
-      );
+      const failure = operatorAccessFailureResponse(access.reason, noStore);
+      return NextResponse.json(failure.body, { status: failure.status, headers: failure.headers });
     }
     if (access.operator.status !== "active") {
       return NextResponse.json(
-        { code: "account_inactive", error: accessErrors.account_inactive.error },
+        { code: "account_inactive", error: operatorAccessErrors.account_inactive.error },
         { status: 403, headers: noStore }
       );
     }

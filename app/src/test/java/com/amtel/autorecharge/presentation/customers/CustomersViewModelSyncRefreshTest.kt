@@ -8,6 +8,7 @@ import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import com.amtel.autorecharge.testing.FakeBundleRepository
 import com.amtel.autorecharge.testing.FakeCustomerRepository
 import com.amtel.autorecharge.testing.FakeCustomerSyncRepository
+import com.amtel.autorecharge.testing.FakeDebtRepository
 import com.amtel.autorecharge.testing.FakeIgnoredNumberRepository
 import com.amtel.autorecharge.testing.FakeRechargeQueue
 import com.amtel.autorecharge.testing.FakeRechargeSettings
@@ -58,7 +59,8 @@ class CustomersViewModelSyncRefreshTest {
                 FakeRechargeSettings()
             ),
             transactionRepository = FakeTransactionRepository(),
-            customerSyncRepository = sync
+            customerSyncRepository = sync,
+            debtRepository = FakeDebtRepository()
         )
         return viewModel to sync
     }

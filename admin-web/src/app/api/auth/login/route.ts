@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   attachAuthCookies,
   cookieMapFromAuthResponse,
-  getAuthUserFromCookies,
+  lookupAuthUserFromCookies,
   isSameOriginRequest,
   neonAuthRequest,
 } from "@/lib/auth";
@@ -12,6 +12,7 @@ import {
   loginAttemptBlocked,
   loginAttemptKeys,
 } from "@/lib/login-attempts.mjs";
+import { managedAuthErrorCode, managedAuthUnavailable } from "@/lib/managed-auth-failures.mjs";
 
 export const runtime = "nodejs";
 
@@ -55,22 +56,40 @@ export async function POST(request: NextRequest) {
   `;
 
   let signedIn = false;
+  let unavailable = false;
   let cookies: ReturnType<typeof cookieMapFromAuthResponse> = {};
   if (admin) {
     try {
+      // Server-to-server sign-in without forwarded cookies; the browser request itself is
+      // protected by isSameOriginRequest, so do not subject this call to Neon Auth's origin
+      // allowlist (which is enforced on cookie-authenticated admin calls).
       const result = await neonAuthRequest("sign-in/email", {
         method: "POST",
-        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "", Origin: request.nextUrl.origin },
+        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "" },
         body: { email: admin.email, password, rememberMe: true },
       });
-      cookies = cookieMapFromAuthResponse(result);
-      const user = result.ok ? await getAuthUserFromCookies(cookies, request.nextUrl.origin) : null;
-      signedIn = Boolean(user && user.id === admin.auth_user_id);
+      const authBody = await result.json().catch(() => null);
+      if (managedAuthUnavailable(result, authBody)) {
+        console.error(`[auth/login] managed-auth sign-in unavailable (status ${result.status}, code ${managedAuthErrorCode(authBody) || "none"})`);
+        unavailable = true;
+      } else {
+        cookies = cookieMapFromAuthResponse(result);
+        const lookup = result.ok
+          ? await lookupAuthUserFromCookies(cookies, request.nextUrl.origin)
+          : { user: null, unavailable: false };
+        if (lookup.unavailable) unavailable = true;
+        else signedIn = Boolean(lookup.user && lookup.user.id === admin.auth_user_id);
+      }
     } catch {
-      signedIn = false;
+      unavailable = true;
     }
   }
 
+  if (unavailable) {
+    // An upstream outage or origin rejection must not consume the failed-login budget.
+    await sql`delete from app.auth_login_attempts where id = ${attempt.id}`;
+    return NextResponse.json({ error: "Sign-in is temporarily unavailable. Check the managed-auth configuration." }, { status: 503 });
+  }
   await sql`update app.auth_login_attempts set succeeded = ${signedIn} where id = ${attempt.id}`;
   await sql`delete from app.auth_login_attempts where attempted_at < now() - interval '1 day'`;
 
