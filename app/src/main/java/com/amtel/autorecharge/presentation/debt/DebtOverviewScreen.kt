@@ -35,6 +35,7 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriLoadingState
+import com.amtel.autorecharge.presentation.components.CasriSearchField
 import com.amtel.autorecharge.presentation.format.displayName
 import com.amtel.autorecharge.presentation.format.formatMoneyExact
 import com.amtel.autorecharge.presentation.theme.CasriSpacing
@@ -97,6 +98,13 @@ fun DebtOverviewScreen(
                         DebtStatsCard(state = state)
                     }
                     item {
+                        CasriSearchField(
+                            value = state.query,
+                            onValueChange = viewModel::setQuery,
+                            placeholder = stringResource(R.string.debt_overview_search)
+                        )
+                    }
+                    item {
                         Spacer(Modifier.height(CasriSpacing.Tight))
                         Text(
                             text = stringResource(R.string.debt_overview_list_title),
@@ -111,11 +119,19 @@ fun DebtOverviewScreen(
                                     .padding(vertical = CasriSpacing.Large),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CasriEmptyState(
-                                    icon = Icons.Outlined.AccountBalanceWallet,
-                                    title = stringResource(R.string.debt_overview_empty_title),
-                                    description = stringResource(R.string.debt_overview_empty_desc)
-                                )
+                                if (state.totalDebt > 0.0) {
+                                    Text(
+                                        text = stringResource(R.string.debt_overview_no_matches),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    CasriEmptyState(
+                                        icon = Icons.Outlined.AccountBalanceWallet,
+                                        title = stringResource(R.string.debt_overview_empty_title),
+                                        description = stringResource(R.string.debt_overview_empty_desc)
+                                    )
+                                }
                             }
                         }
                     } else {

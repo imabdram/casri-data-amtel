@@ -22,4 +22,7 @@ interface DebtEventDao {
 
     @Query("SELECT * FROM debt_events WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): DebtEventEntity?
+
+    @Query("SELECT * FROM debt_events WHERE reversedEventId = :eventId AND type = 'REVERSAL' LIMIT 1")
+    suspend fun findReversalOf(eventId: Long): DebtEventEntity?
 }

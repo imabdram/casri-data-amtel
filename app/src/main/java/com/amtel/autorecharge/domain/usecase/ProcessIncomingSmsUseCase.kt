@@ -6,10 +6,12 @@ import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
 import com.amtel.autorecharge.data.local.entity.PaymentFingerprintClaimEntity
 import com.amtel.autorecharge.data.local.entity.UnknownPaymentEntity
+import com.amtel.autorecharge.domain.debt.DebtLedger
 import com.amtel.autorecharge.domain.model.ParsedSms
 import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.repository.BundleRepository
+import com.amtel.autorecharge.domain.repository.DebtApplicationResult
 import com.amtel.autorecharge.domain.repository.DebtRepository
 import com.amtel.autorecharge.domain.repository.ExternalRechargeRepository
 import com.amtel.autorecharge.domain.repository.AmtelSalesEventRepository
@@ -288,56 +290,131 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     private suspend fun applyDebtPayment(payment: ParsedSms.Payment, customer: CustomerEntity) {
-        val debt = customer.debtAmount.coerceAtLeast(0.0)
-        val excess = (payment.amount - debt).coerceAtLeast(0.0)
-        val isOverpayment = excess > 0.0001
-        val remainingAfterFull = (debt - payment.amount).coerceAtLeast(0.0)
-        val status = if (isOverpayment) TransactionStatus.MANUAL_REVIEW else TransactionStatus.DEBT_APPLIED
-        val reason = when {
+        val debt = DebtLedger.normalizeBalance(customer.debtAmount)
+        if (debt <= EPSILON) return
+        val hasPin = settings.amtelPin.first().isNotBlank()
+        val maskedUssd = UssdFormatter.buildMaskedForStorage(
+            customer.plan,
+            customer.rechargeNumber,
+            payment.amount,
+            hasPin
+        )
+        val debtPortion = minOf(debt, payment.amount)
+        val excess = (payment.amount - debtPortion).coerceAtLeast(0.0)
+        val isOverpayment = excess > EPSILON
+        val remainingAfterPayment = (debt - payment.amount).coerceAtLeast(0.0)
+        val debtReason = when {
             isOverpayment ->
-                "Payment applied to debt (\$${fmt(debt)}). Debt cleared, but excess \$${fmt(excess)} needs manual review (no recharge sent)."
-            remainingAfterFull <= 0.0001 ->
+                "Payment applied to debt (\$${fmt(debtPortion)}). Debt cleared. No recharge sent."
+            remainingAfterPayment <= EPSILON ->
                 "Payment applied to debt (\$${fmt(payment.amount)}). Debt cleared. No recharge sent."
             else ->
-                "Payment applied to debt (\$${fmt(payment.amount)}). Remaining debt \$${fmt(remainingAfterFull)}. No recharge sent."
+                "Payment applied to debt (\$${fmt(payment.amount)}). Remaining debt \$${fmt(remainingAfterPayment)}. No recharge sent."
         }
-        val hasPin = settings.amtelPin.first().isNotBlank()
-        val tx = TransactionEntity(
-            uniqueKey = payment.uniqueKey,
-            provider = payment.provider,
-            customerId = customer.id,
-            customerName = customer.name,
-            payingNumber = payment.payingNumber,
-            rechargeNumber = customer.rechargeNumber,
-            amount = payment.amount,
-            plan = customer.plan,
-            ussdCode = UssdFormatter.buildMaskedForStorage(
-                customer.plan,
-                customer.rechargeNumber,
-                payment.amount,
-                hasPin
-            ),
-            status = status,
-            errorMessage = reason,
-            rawSms = payment.rawSms,
-            timestamp = payment.timestamp,
-            providerEventTimestamp = payment.providerEventTimestamp,
-            receivedAt = payment.timestamp,
-            fingerprint = payment.fingerprint
-        )
-        val id = insertTransactionIfNew(tx)
-        if (id == -1L) return
-        val result = debtRepository.applyPayment(
-            customerId = customer.id,
-            amount = payment.amount,
-            transactionId = id,
-            note = reason
-        ) ?: return
-        notificationHelper.showPaymentNotification(
-            if (isOverpayment) "Debt cleared, excess needs review" else "Payment applied to debt",
-            "${customer.name}: \$${fmt(payment.amount)} applied to debt. Remaining \$${fmt(result.balanceAfter)}.",
-            "transactions"
-        )
+        val excessReason =
+            "Payment cleared the debt. Excess \$${fmt(excess)} needs manual review (no recharge sent)."
+
+        var debtTransactionId = -1L
+        var excessTransactionId = -1L
+        var result: DebtApplicationResult? = null
+        database.runInTransaction {
+            if (isOverpayment) {
+                // Split the payment: the debt part is a DEBT_APPLIED row, the excess is held for review.
+                val debtTx = TransactionEntity(
+                    uniqueKey = "${payment.uniqueKey}#debt",
+                    provider = payment.provider,
+                    customerId = customer.id,
+                    customerName = customer.name,
+                    payingNumber = payment.payingNumber,
+                    rechargeNumber = customer.rechargeNumber,
+                    amount = debtPortion,
+                    plan = customer.plan,
+                    ussdCode = maskedUssd,
+                    status = TransactionStatus.DEBT_APPLIED,
+                    errorMessage = debtReason,
+                    rawSms = "",
+                    timestamp = payment.timestamp,
+                    providerEventTimestamp = payment.providerEventTimestamp,
+                    receivedAt = payment.timestamp,
+                    fingerprint = ""
+                )
+                debtTransactionId = insertTransactionIfNew(debtTx)
+                if (debtTransactionId != -1L) {
+                    result = debtRepository.applyPayment(
+                        customerId = customer.id,
+                        amount = debtPortion,
+                        transactionId = debtTransactionId,
+                        note = debtReason
+                    )
+                    if (result != null) {
+                        val excessTx = TransactionEntity(
+                            uniqueKey = payment.uniqueKey,
+                            provider = payment.provider,
+                            customerId = customer.id,
+                            customerName = customer.name,
+                            payingNumber = payment.payingNumber,
+                            rechargeNumber = customer.rechargeNumber,
+                            amount = excess,
+                            plan = customer.plan,
+                            ussdCode = maskedUssd,
+                            status = TransactionStatus.MANUAL_REVIEW,
+                            errorMessage = excessReason,
+                            rawSms = payment.rawSms,
+                            timestamp = payment.timestamp,
+                            providerEventTimestamp = payment.providerEventTimestamp,
+                            receivedAt = payment.timestamp,
+                            fingerprint = payment.fingerprint
+                        )
+                        excessTransactionId = insertTransactionIfNew(excessTx)
+                    }
+                }
+            } else {
+                val tx = TransactionEntity(
+                    uniqueKey = payment.uniqueKey,
+                    provider = payment.provider,
+                    customerId = customer.id,
+                    customerName = customer.name,
+                    payingNumber = payment.payingNumber,
+                    rechargeNumber = customer.rechargeNumber,
+                    amount = payment.amount,
+                    plan = customer.plan,
+                    ussdCode = maskedUssd,
+                    status = TransactionStatus.DEBT_APPLIED,
+                    errorMessage = debtReason,
+                    rawSms = payment.rawSms,
+                    timestamp = payment.timestamp,
+                    providerEventTimestamp = payment.providerEventTimestamp,
+                    receivedAt = payment.timestamp,
+                    fingerprint = payment.fingerprint
+                )
+                debtTransactionId = insertTransactionIfNew(tx)
+                if (debtTransactionId != -1L) {
+                    result = debtRepository.applyPayment(
+                        customerId = customer.id,
+                        amount = payment.amount,
+                        transactionId = debtTransactionId,
+                        note = debtReason
+                    )
+                }
+            }
+        }
+        val applied = result ?: return
+        if (debtTransactionId == -1L) return
+        transactionRepository.refreshDailySummary(notificationHelper)
+
+        if (isOverpayment && excessTransactionId != -1L) {
+            notificationHelper.showPaymentNotification(
+                "Debt cleared, excess needs review",
+                "${customer.name}: \$${fmt(debtPortion)} applied to debt. Excess \$${fmt(excess)} needs review.",
+                "transactions"
+            )
+        } else {
+            notificationHelper.showPaymentNotification(
+                if (remainingAfterPayment <= EPSILON) "Debt cleared" else "Payment applied to debt",
+                "${customer.name}: \$${fmt(payment.amount)} applied to debt. Remaining \$${fmt(applied.balanceAfter)}.",
+                "transactions"
+            )
+        }
     }
 
     private fun fmt(amount: Double): String = "%.2f".format(Locale.US, amount)
@@ -428,7 +505,19 @@ class ProcessIncomingSmsUseCase @Inject constructor(
         )
         if (transaction != null) {
             transactionRepository.confirm(transaction.id, confirmation.ref)
+            transactionRepository.refreshDailySummary(notificationHelper)
         } else {
+            // A USSD dialog may have confirmed this recharge already. Attach the late 913 SMS
+            // to that row instead of creating a duplicate external recharge.
+            val dialogConfirmed = transactionRepository.findDialogConfirmedByRechargeAndAmount(
+                rechargeNumber = confirmation.rechargeNumber,
+                amount = confirmation.amount,
+                since = confirmation.timestamp - MAX_EXTERNAL_RECONCILIATION_WINDOW_MS
+            )
+            if (dialogConfirmed != null) {
+                transactionRepository.replaceDialogConfirmationRef(dialogConfirmed.id, confirmation.ref)
+                return
+            }
             val lateFailed = transactionRepository.findRecentFailedByRechargeAndAmount(
                 rechargeNumber = confirmation.rechargeNumber,
                 amount = confirmation.amount,
@@ -436,6 +525,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
             )
             if (lateFailed != null) {
                 transactionRepository.confirm(lateFailed.id, confirmation.ref)
+                transactionRepository.refreshDailySummary(notificationHelper)
                 return
             }
             if (transactionRepository.getByConfirmationRef(confirmation.ref) == null) {
@@ -467,6 +557,7 @@ class ProcessIncomingSmsUseCase @Inject constructor(
     }
 
     companion object {
+        private const val EPSILON = 0.0001
         private const val AMOUNT_EPSILON = 0.0001
         private const val MAX_EXTERNAL_RECONCILIATION_WINDOW_MS = 24 * 60 * 60 * 1000L
         private const val LOW_AMTEL_BALANCE_THRESHOLD = 2.0

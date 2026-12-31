@@ -14,4 +14,4 @@ Acceptance criteria:
 - `CustomersViewModel` observes `DebtRepository.observeEvents(selectedCustomerId)`, exposes debt state, and clears it when the sheet closes.
 - All labels, errors, and confirmations use `strings.xml` and sentence case; no hardcoded amounts outside the shared money formatter.
 
-Working-tree status: implemented (`CustomersScreen`, `CustomerDebtSheet`, `CustomerCard`, `CustomersViewModel`, `DebtOverviewScreen` from Settings, `strings.xml`); `assembleDebug` passes; `AddEditCustomerForm` debt field and device verification pending.
+Working-tree status: implemented (`CustomersScreen` Edit-first action layout, `CustomerDebtSheet` Add/Pay/Set modes, `AddEditCustomerForm` debt field, `DebtOverviewScreen` search, `strings.xml`); builds and unit tests pass; device visual verification pending.

@@ -6,14 +6,14 @@ Naming convention for this folder: `NN_SHORT_NAME.md`, where `NN` is the two-dig
 
 | Step | File | Scope | Working-tree status |
 |---:|---|---|---|
-| 1 | [01_CONTRACT.md](01_CONTRACT.md) | Agreed behavior, decisions, edge cases | Agreed; pending write-up in `DECISIONS.md` |
-| 2 | [02_SCHEMA_AND_AUDIT.md](02_SCHEMA_AND_AUDIT.md) | Room v15, `debtAmount`, `debt_events`, migration | Implemented, unverified |
-| 3 | [03_DEBT_REPOSITORY.md](03_DEBT_REPOSITORY.md) | `DebtRepository`, atomic/idempotent apply, manual set, reversal | Implemented; reversal semantics need review |
-| 4 | [04_PAYMENT_DECISION.md](04_PAYMENT_DECISION.md) | `ProcessIncomingSmsUseCase` debt branch, `DEBT_APPLIED`, review/status UI | Implemented, unverified |
+| 1 | [01_CONTRACT.md](01_CONTRACT.md) | Agreed behavior, decisions, edge cases | Agreed; decisions in `DECISIONS.md` |
+| 2 | [02_SCHEMA_AND_AUDIT.md](02_SCHEMA_AND_AUDIT.md) | Room v15, `debtAmount`, `debt_events`, migration | Implemented; extended by migration 16→17 (`reversedEventId`) |
+| 3 | [03_DEBT_REPOSITORY.md](03_DEBT_REPOSITORY.md) | `DebtRepository`, atomic/idempotent apply, manual set/add/payment, reversal | Implemented; new units tested, device check pending |
+| 4 | [04_PAYMENT_DECISION.md](04_PAYMENT_DECISION.md) | `ProcessIncomingSmsUseCase` debt branch, `DEBT_APPLIED`, overpayment split | Implemented; unit tests pass |
 | 5 | [05_SYNC_BACKUP_CSV.md](05_SYNC_BACKUP_CSV.md) | Sync allowlist, backup JSON, CSV import/export | Implemented, unverified |
-| 6 | [06_CUSTOMER_UI.md](06_CUSTOMER_UI.md) | Customer "Debt" button, balance/history/adjust/reverse form and card | Implemented (`assembleDebug` passes; `AddEditCustomerForm` field & device check pending) |
-| 7 | [07_TESTS.md](07_TESTS.md) | Debt unit tests, targeted → full suite, admin-web checks, debug build | Pending |
-| 8 | [08_DOCS_AND_RELEASE.md](08_DOCS_AND_RELEASE.md) | `DATABASE.md`, `CHANGELOG.md`, `TASKS.md`, `DECISIONS.md`, release gate | Pending |
+| 6 | [06_CUSTOMER_UI.md](06_CUSTOMER_UI.md) | Customer debt controls, form field, and card | Implemented incl. Add/Record/Set actions; device check pending |
+| 7 | [07_TESTS.md](07_TESTS.md) | Debt unit tests, targeted → full suite, admin-web checks, debug build | Unit tests and builds pass; device checks pending |
+| 8 | [08_DOCS_AND_RELEASE.md](08_DOCS_AND_RELEASE.md) | `DATABASE.md`, `CHANGELOG.md`, `TASKS.md`, `DECISIONS.md`, release gate | Docs updated; release not requested |
 
 ## Boundaries
 

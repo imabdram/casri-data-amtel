@@ -47,8 +47,14 @@ interface TransactionRepository {
     suspend fun getRecentByCustomer(customerId: Long, limit: Int): List<TransactionEntity>
     suspend fun findPendingByRechargeAndAmount(rechargeNumber: String, amount: Double): TransactionEntity?
     suspend fun findRecentManualRecharge(customerId: Long, payingNumber: String, since: Long): TransactionEntity?
+    data class DailyTransactionSummary(
+        val completed: Int,
+        val failed: Int
+    )
+
     suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double>
     suspend fun getTodayAutomaticStats(startOfDay: Long): Pair<Int, Double>
+    suspend fun getDailyTransactionSummary(startOfDay: Long): DailyTransactionSummary
     fun getActionNeededCount(): Flow<Int>
     fun observeQueueLength(): Flow<Int>
     fun observeLastSuccessfulRecharge(): Flow<LastSuccessfulRecharge?>
@@ -59,6 +65,15 @@ interface TransactionRepository {
     suspend fun updateUssdCode(id: Long, ussdCode: String)
     suspend fun markUncertainIfAwaitingConfirmationTimedOut(id: Long, sentAt: Long): Boolean
     suspend fun confirm(id: Long, ref: String)
+    suspend fun confirmFromUssdDialog(id: Long): Boolean
+    suspend fun markDialogFailed(id: Long, message: String): Boolean
+    suspend fun markDialogUncertain(id: Long, message: String): Boolean
+    suspend fun findDialogConfirmedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity?
+    suspend fun replaceDialogConfirmationRef(id: Long, ref: String): Boolean
 
     data class LastSuccessfulRecharge(
         val customerName: String,

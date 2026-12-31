@@ -13,4 +13,4 @@ Acceptance criteria:
 - `observeEvents(customerId)` / `getEvents(customerId)` expose history for the customer UI.
 - `FakeDebtRepository` matches the interface for unit tests.
 
-Working-tree status: implemented; reversal semantics and duplicate-reversal protection need review and tests.
+Working-tree status: implemented and updated; reversal uses the inverse of the event change and refuses double reversal via `reversedEventId`; `DebtLedger` math has unit tests. Physical DB verification pending.

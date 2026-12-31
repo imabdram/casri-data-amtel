@@ -2,6 +2,8 @@
 
 Use simulated data only. Run targeted tests before the full suite per `AGENTS.md`.
 
+Status: `DebtLedgerTest` and `ProcessIncomingSmsDebtTest` cover payment rules, increment/payment, reversal math, overpayment split, and duplicate protection. Full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; the 16→17 migration test compiles but was not run on a device.
+
 Targeted Android unit tests (`./gradlew testDebugUnitTest --tests ...` or local Gradle per AGENTS.md rule 9):
 
 - Underpayment: debt reduced, `DEBT_APPLIED`, no USSD queue, not counted as sales.

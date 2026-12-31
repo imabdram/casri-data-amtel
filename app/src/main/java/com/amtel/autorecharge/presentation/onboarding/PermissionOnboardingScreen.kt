@@ -56,7 +56,8 @@ data class OnboardingStatus(
     val phoneGranted: Boolean = false,
     val notificationsRequired: Boolean = false,
     val notificationsGranted: Boolean = false,
-    val batteryOptimizationIgnored: Boolean = false
+    val batteryOptimizationIgnored: Boolean = false,
+    val ussdDialogAccessibilityEnabled: Boolean = false
 ) {
     val allSatisfied: Boolean
         get() = smsGranted &&
@@ -90,6 +91,7 @@ fun PermissionOnboardingScreen(
     onPinDraftChange: (String) -> Unit = {},
     onSkipPin: () -> Unit = {},
     onEnableOverlay: () -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {},
     onReloadSims: () -> Unit = {},
     onSelectAmtelSim: (Int) -> Unit = {},
     onAmtelNotOnDeviceChange: (Boolean) -> Unit = {},
@@ -310,6 +312,14 @@ fun PermissionOnboardingScreen(
                     onAction = onRequestNotifications
                 )
             }
+            SetupItem(
+                title = "USSD dialog confirmation (optional)",
+                description = "Reads the USSD result dialog to confirm a recharge before the SMS arrives, then clicks OK. Turn it on in Android Settings → Accessibility → casri data amtel. It does nothing until the recharge queue arms a transaction.",
+                granted = status.ussdDialogAccessibilityEnabled,
+                actionLabel = "Open accessibility settings",
+                onAction = onOpenAccessibilitySettings,
+                required = false
+            )
             CasriCard {
                 BackgroundOperationGuidance(
                     batteryExempt = status.batteryOptimizationIgnored,
@@ -385,7 +395,8 @@ private fun SetupItem(
     description: String,
     granted: Boolean,
     actionLabel: String,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    required: Boolean = true
 ) {
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,7 +407,11 @@ private fun SetupItem(
             )
             Spacer(Modifier.width(CasriSpacing.Tight))
             CasriStatusPill(
-                text = if (granted) "Granted" else "Needed",
+                text = when {
+                    granted -> "Granted"
+                    required -> "Needed"
+                    else -> "Optional"
+                },
                 readiness = if (granted) CasriReadiness.ALLOWED else CasriReadiness.NEEDS_ATTENTION
             )
         }

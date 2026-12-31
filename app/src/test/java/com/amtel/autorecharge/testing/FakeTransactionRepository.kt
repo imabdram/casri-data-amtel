@@ -135,6 +135,10 @@ open class FakeTransactionRepository : TransactionRepository {
     override suspend fun getTodayStats(startOfDay: Long): Pair<Int, Double> = 0 to 0.0
     var todayAutomaticStats: Pair<Int, Double> = 0 to 0.0
     override suspend fun getTodayAutomaticStats(startOfDay: Long): Pair<Int, Double> = todayAutomaticStats
+    var dailyTransactionSummary = TransactionRepository.DailyTransactionSummary(0, 0)
+    override suspend fun getDailyTransactionSummary(
+        startOfDay: Long
+    ): TransactionRepository.DailyTransactionSummary = dailyTransactionSummary
     override fun getActionNeededCount(): Flow<Int> = MutableStateFlow(0)
     override fun observeQueueLength(): Flow<Int> = MutableStateFlow(0)
     override fun observeLastSuccessfulRecharge(): Flow<TransactionRepository.LastSuccessfulRecharge?> =
@@ -190,5 +194,76 @@ open class FakeTransactionRepository : TransactionRepository {
                 amtelConfirmationRef = ref
             )
         }
+    }
+
+    override suspend fun confirmFromUssdDialog(id: Long): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        if (inserted[index].status !in setOf(
+                TransactionStatus.SENDING,
+                TransactionStatus.SENT,
+                TransactionStatus.UNCERTAIN
+            )
+        ) return false
+        statusUpdates += Triple(id, TransactionStatus.CONFIRMED, null)
+        inserted[index] = inserted[index].copy(
+            status = TransactionStatus.CONFIRMED,
+            amtelConfirmationRef = "USSD_DIALOG",
+            errorMessage = null
+        )
+        return true
+    }
+
+    override suspend fun markDialogFailed(id: Long, message: String): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        if (inserted[index].status !in setOf(
+                TransactionStatus.SENDING,
+                TransactionStatus.SENT,
+                TransactionStatus.UNCERTAIN
+            )
+        ) return false
+        statusUpdates += Triple(id, TransactionStatus.FAILED, message)
+        inserted[index] = inserted[index].copy(
+            status = TransactionStatus.FAILED,
+            errorMessage = message
+        )
+        return true
+    }
+
+    override suspend fun markDialogUncertain(id: Long, message: String): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        if (inserted[index].status !in setOf(
+                TransactionStatus.SENDING,
+                TransactionStatus.SENT,
+                TransactionStatus.UNCERTAIN
+            )
+        ) return false
+        statusUpdates += Triple(id, TransactionStatus.UNCERTAIN, message)
+        inserted[index] = inserted[index].copy(
+            status = TransactionStatus.UNCERTAIN,
+            errorMessage = message
+        )
+        return true
+    }
+
+    override suspend fun findDialogConfirmedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity? = inserted.firstOrNull {
+        it.status == TransactionStatus.CONFIRMED &&
+            it.amtelConfirmationRef == "USSD_DIALOG" &&
+            it.rechargeNumber == rechargeNumber &&
+            it.amount == amount &&
+            it.timestamp >= since
+    }
+
+    override suspend fun replaceDialogConfirmationRef(id: Long, ref: String): Boolean {
+        val index = inserted.indexOfFirst { it.id == id }
+        if (index < 0 || inserted[index].amtelConfirmationRef != "USSD_DIALOG") return false
+        inserted[index] = inserted[index].copy(amtelConfirmationRef = ref)
+        return true
     }
 }

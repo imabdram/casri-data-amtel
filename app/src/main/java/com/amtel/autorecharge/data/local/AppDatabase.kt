@@ -51,7 +51,7 @@ import java.util.UUID
         WalletBalanceEntity::class,
         DebtEventEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -524,6 +524,15 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        /**
+         * Marks which older debt event a reversal undoes, so one event cannot be reversed twice.
+         */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `debt_events` ADD COLUMN `reversedEventId` INTEGER")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -539,7 +548,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_12_13,
             MIGRATION_13_14,
             MIGRATION_14_15,
-            MIGRATION_15_16
+            MIGRATION_15_16,
+            MIGRATION_16_17
         )
     }
 }

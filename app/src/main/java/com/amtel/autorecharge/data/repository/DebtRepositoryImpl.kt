@@ -2,8 +2,10 @@ package com.amtel.autorecharge.data.repository
 
 import androidx.room.withTransaction
 import com.amtel.autorecharge.data.local.AppDatabase
+import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.DebtEventEntity
+import com.amtel.autorecharge.domain.debt.DebtLedger
 import com.amtel.autorecharge.domain.repository.DebtApplicationResult
 import com.amtel.autorecharge.domain.repository.DebtRepository
 import kotlinx.coroutines.flow.Flow
@@ -11,8 +13,7 @@ import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.abs
 
 @Singleton
 class DebtRepositoryImpl @Inject constructor(
@@ -37,22 +38,12 @@ class DebtRepositoryImpl @Inject constructor(
         val existing = debtDao.findByTransactionId(transactionId)
         if (existing != null) return@withTransaction null
         val customer = customerDao.getByIdIncludingDeleted(customerId) ?: return@withTransaction null
-        val before = customer.debtAmount.coerceAtLeast(0.0)
-        if (before <= 0.0) {
-            return@withTransaction DebtApplicationResult(
-                appliedAmount = 0.0,
-                balanceBefore = 0.0,
-                balanceAfter = 0.0,
-                cleared = true,
-                excessAmount = amount
-            )
-        }
-        val applied = min(before, amount.coerceAtLeast(0.0))
-        val after = max(0.0, before - applied)
-        val excess = max(0.0, amount - applied)
+        val result = DebtLedger.applyPayment(customer.debtAmount, amount)
+        if (result.balanceBefore <= EPSILON) return@withTransaction result
+        if (result.appliedAmount <= EPSILON) return@withTransaction result
         val type = when {
-            excess > 0.0001 -> "OVERPAYMENT_TO_REVIEW"
-            after <= 0.0001 -> "DEBT_CLEARED"
+            result.excessAmount > EPSILON -> "OVERPAYMENT_TO_REVIEW"
+            result.cleared -> "DEBT_CLEARED"
             else -> "PAYMENT_APPLIED"
         }
         val now = System.currentTimeMillis()
@@ -60,36 +51,31 @@ class DebtRepositoryImpl @Inject constructor(
             DebtEventEntity(
                 customerId = customerId,
                 timestamp = now,
-                amount = applied,
-                balanceBefore = before,
-                balanceAfter = after,
+                amount = result.appliedAmount,
+                balanceBefore = result.balanceBefore,
+                balanceAfter = result.balanceAfter,
                 type = type,
                 note = note,
                 transactionId = transactionId
             )
         )
-        updateCustomerDebt(customer, after, now)
-        DebtApplicationResult(
-            appliedAmount = applied,
-            balanceBefore = before,
-            balanceAfter = after,
-            cleared = after <= 0.0001,
-            excessAmount = excess
-        )
+        updateCustomerDebt(customer, result.balanceAfter, now)
+        result
     }
 
     override suspend fun setDebt(customerId: Long, newDebtAmount: Double, note: String?) {
+        if (!newDebtAmount.isFinite() || newDebtAmount < 0.0) return
         database.withTransaction {
             val customer = customerDao.getByIdIncludingDeleted(customerId) ?: return@withTransaction
-            val before = customer.debtAmount.coerceAtLeast(0.0)
-            val after = newDebtAmount.coerceAtLeast(0.0)
+            val before = DebtLedger.normalizeBalance(customer.debtAmount)
+            val after = DebtLedger.normalizeBalance(newDebtAmount)
             if (before == after && note.isNullOrBlank()) return@withTransaction
             val now = System.currentTimeMillis()
             debtDao.insert(
                 DebtEventEntity(
                     customerId = customerId,
                     timestamp = now,
-                    amount = kotlin.math.abs(after - before),
+                    amount = abs(after - before),
                     balanceBefore = before,
                     balanceAfter = after,
                     type = "MANUAL_SET",
@@ -100,24 +86,80 @@ class DebtRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun addDebt(
+        customerId: Long,
+        amount: Double,
+        note: String?
+    ): DebtApplicationResult? = database.withTransaction {
+        val customer = customerDao.getByIdIncludingDeleted(customerId) ?: return@withTransaction null
+        val result = DebtLedger.addDebt(customer.debtAmount, amount)
+            ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        debtDao.insert(
+            DebtEventEntity(
+                customerId = customerId,
+                timestamp = now,
+                amount = result.appliedAmount,
+                balanceBefore = result.balanceBefore,
+                balanceAfter = result.balanceAfter,
+                type = "DEBT_ADDED",
+                note = note
+            )
+        )
+        updateCustomerDebt(customer, result.balanceAfter, now)
+        result
+    }
+
+    override suspend fun recordPayment(
+        customerId: Long,
+        amount: Double,
+        note: String?
+    ): DebtApplicationResult? = database.withTransaction {
+        val customer = customerDao.getByIdIncludingDeleted(customerId) ?: return@withTransaction null
+        val result = DebtLedger.recordPayment(customer.debtAmount, amount)
+            ?: return@withTransaction null
+        val type = when {
+            result.excessAmount > EPSILON -> "OVERPAYMENT_TO_REVIEW"
+            result.cleared -> "DEBT_CLEARED"
+            else -> "PAYMENT_APPLIED"
+        }
+        val now = System.currentTimeMillis()
+        debtDao.insert(
+            DebtEventEntity(
+                customerId = customerId,
+                timestamp = now,
+                amount = result.appliedAmount,
+                balanceBefore = result.balanceBefore,
+                balanceAfter = result.balanceAfter,
+                type = type,
+                note = note
+            )
+        )
+        updateCustomerDebt(customer, result.balanceAfter, now)
+        result
+    }
+
     override suspend fun reverseEvent(eventId: Long): Boolean = database.withTransaction {
         val event = debtDao.getById(eventId) ?: return@withTransaction false
         if (event.type == "REVERSAL") return@withTransaction false
+        if (debtDao.findReversalOf(eventId) != null) return@withTransaction false
         val customer = customerDao.getByIdIncludingDeleted(event.customerId) ?: return@withTransaction false
         val now = System.currentTimeMillis()
-        val before = customer.debtAmount.coerceAtLeast(0.0)
-        // Restore to the balance before the original event.
-        val after = event.balanceBefore.coerceAtLeast(0.0)
+        val before = DebtLedger.normalizeBalance(customer.debtAmount)
+        // Apply the inverse of this event's own change so newer events stay intact.
+        val after = DebtLedger.reverseBalance(before, event.balanceBefore, event.balanceAfter)
+        if (abs(after - before) <= EPSILON) return@withTransaction false
         debtDao.insert(
             DebtEventEntity(
                 customerId = event.customerId,
                 timestamp = now,
-                amount = event.amount,
+                amount = abs(after - before),
                 balanceBefore = before,
                 balanceAfter = after,
                 type = "REVERSAL",
                 note = "Reversal of debt event #${event.id}",
-                transactionId = event.transactionId
+                transactionId = event.transactionId,
+                reversedEventId = event.id
             )
         )
         updateCustomerDebt(customer, after, now)
@@ -125,7 +167,7 @@ class DebtRepositoryImpl @Inject constructor(
     }
 
     private suspend fun updateCustomerDebt(
-        customer: com.amtel.autorecharge.data.local.entity.CustomerEntity,
+        customer: CustomerEntity,
         newDebt: Double,
         now: Long
     ) {
@@ -157,5 +199,9 @@ class DebtRepositoryImpl @Inject constructor(
                 createdAt = now
             )
         )
+    }
+
+    private companion object {
+        const val EPSILON = 0.0001
     }
 }

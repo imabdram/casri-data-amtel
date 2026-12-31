@@ -1,6 +1,6 @@
 # Database
 
-Room database version **16**, schema exported to `app/schemas`.
+Room database version **17**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -32,8 +32,28 @@ The `(plan, amount)` pair is unique. Defaults are inserted only when this table 
 | entityVersion | Int | Per-customer synchronization version |
 | updatedAt | Long | Last local or remote update time, epoch millis |
 | deletedAt | Long? | Tombstone time; non-null rows are hidden from customer matching and lists |
+| debtAmount | Double | Outstanding USD debt; default 0.0. When greater than 0, incoming payments reduce debt instead of triggering a recharge |
 
 Customer create/update/delete and the matching outbox event commit in one Room transaction. Deletes remain as tombstones so they can be uploaded and cannot reappear from older events.
+
+## `debt_events`
+
+Local audit trail for customer debt changes. The authoritative balance is `customers.debtAmount`, which syncs with the customer; debt events are local only.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | Long | Primary key, auto-generated |
+| customerId | Long | Customer whose debt changed, indexed with timestamp |
+| timestamp | Long | Epoch millis |
+| amount | Double | Positive amount applied or added in USD |
+| balanceBefore | Double | Debt balance before the event |
+| balanceAfter | Double | Debt balance after the event |
+| type | String | `PAYMENT_APPLIED`, `DEBT_CLEARED`, `OVERPAYMENT_TO_REVIEW`, `DEBT_ADDED`, `MANUAL_SET`, or `REVERSAL` |
+| note | String? | Optional operator note |
+| transactionId | Long? | Source transaction when the event came from a payment |
+| reversedEventId | Long? | Set on a `REVERSAL` event to the event it undoes; prevents double reversal |
+
+Migration 16→17 adds `debt_events.reversedEventId`. Existing events keep their balance and get a null value.
 
 ## `customer_sync_outbox` and shared history events
 
@@ -71,7 +91,7 @@ One row (`id = 1`) stores the current data owner's account ID, registered device
 | plan | PlanType | Plan used |
 | ussdCode | String | PIN-masked USSD template; the exact code is rebuilt at dispatch from the current PIN |
 | status | TransactionStatus | QUEUED, SENDING, SENT, UNCERTAIN, CONFIRMED, FAILED, INVALID_AMOUNT, MANUAL_REVIEW, DISMISSED |
-| amtelConfirmationRef | String? | From 913 SMS |
+| amtelConfirmationRef | String? | From the 913 SMS; `USSD_DIALOG` when confirmed from the USSD result dialog, later replaced by the real 913 reference |
 | errorMessage | String? | Failure reason |
 | rawSms | String | Full SMS text |
 | timestamp | Long | Epoch millis, indexed |

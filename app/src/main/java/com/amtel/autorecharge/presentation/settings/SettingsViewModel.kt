@@ -200,7 +200,9 @@ class SettingsViewModel @Inject constructor(
             permissions = statuses,
             batteryOptimized = !ignored,
             overlayPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                    Settings.canDrawOverlays(application)
+                    Settings.canDrawOverlays(application),
+            ussdDialogAccessibilityEnabled =
+                com.amtel.autorecharge.service.UssdDialogAccessibility.isEnabled(application)
         )
         refreshReadiness()
     }
@@ -476,6 +478,7 @@ class SettingsViewModel @Inject constructor(
         val permissions: Map<String, PermissionStatus> = emptyMap(),
         val batteryOptimized: Boolean = false,
         val overlayPermissionGranted: Boolean = false,
+        val ussdDialogAccessibilityEnabled: Boolean = false,
         val simList: List<DetectedSim> = emptyList(),
         val amtelSimDetected: Boolean = false,
         val versionName: String = "",

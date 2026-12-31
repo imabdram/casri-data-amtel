@@ -31,6 +31,7 @@
 27. Unknown Payments can filter by Today or All using the payment timestamp. Customer cards show the Amtel recharge number. Confirmed Bulaal bundles show their bundle-duration countdown; Tanaad bundles show no expiry date.
 28. Amtel PIN is optional, but a non-empty PIN must contain at least four digits and invalid values are not saved.
 29. Settings do not expose SMS sender-ID configuration; stored sender defaults and parser routing remain unchanged.
+30. Optionally confirm a recharge from the phone app's USSD result dialog through an accessibility service the user enables, reading the dialog before clicking OK. The 913 SMS remains supported and a late SMS attaches to a dialog-confirmed row without creating a duplicate.
 
 ## Built-in bundle amounts
 
@@ -78,7 +79,8 @@ Bulaal Lite exception: a customer on `BULAAL_LITE` who pays **$0.25** is recharg
 - `SYSTEM_ALERT_WINDOW`
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (user-facing background reliability setting)
 - `INTERNET` (optional user-triggered GitHub release check and account/customer synchronization; core workflows remain offline)
+- Accessibility service binding (`BIND_ACCESSIBILITY_SERVICE`, declared on the optional USSD dialog service; the user enables it in Android Settings → Accessibility → casri data amtel)
 
 ## First-run setup
 
-First-run onboarding is user-led: it never launches a permission dialog or settings screen on its own. It presents the required recharge setup in this order: (1) Amtel SIM selection or the explicit not-on-device role; (2) optional Amtel PIN, auto-saved when valid because interactive USSD remains supported without one; (3) overlay permission, required only while the countdown overlay setting is on. The remaining SMS, phone, notification, and battery items are listed afterward. Users may choose Continue later; incomplete setup stays visible in Dashboard and Settings through the shared automation-readiness model.
+First-run onboarding is user-led: it never launches a permission dialog or settings screen on its own. It presents the required recharge setup in this order: (1) Amtel SIM selection or the explicit not-on-device role; (2) optional Amtel PIN, auto-saved when valid because interactive USSD remains supported without one; (3) overlay permission, required only while the countdown overlay setting is on. The remaining SMS, phone, notification, battery, and optional USSD dialog confirmation items are listed afterward. The USSD dialog item opens Android Settings → Accessibility → casri data amtel; it is optional and does not block setup. Users may choose Continue later; incomplete setup stays visible in Dashboard and Settings through the shared automation-readiness model.

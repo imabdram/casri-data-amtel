@@ -15,4 +15,4 @@ Acceptance criteria:
 - `DEBT_APPLIED` renders a distinct badge and transaction-details explanation, and is excluded from all confirmed-sales/recharged totals and reports.
 - No raw SMS body, PIN, or USSD detail is stored in debt events.
 
-Working-tree status: implemented; branch and idempotency tests are pending.
+Working-tree status: implemented; overpayment now splits into `DEBT_APPLIED` + `MANUAL_REVIEW`, transaction and debt update are atomic, and `ProcessIncomingSmsDebtTest` covers branches and idempotency.

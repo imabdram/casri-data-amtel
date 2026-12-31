@@ -167,7 +167,7 @@ class CustomersViewModel @Inject constructor(
                 return@launch
             }
             _saveError.value = null
-            customerRepository.save(normalized)
+            persistWithDebt(normalized, customer.debtAmount)
             onSaved()
         }
     }
@@ -190,10 +190,29 @@ class CustomersViewModel @Inject constructor(
                 return@launch
             }
             _saveError.value = null
-            val id = customerRepository.save(normalized)
-            executeRecharge(normalized.copy(id = id), amount)
+            val id = persistWithDebt(normalized, customer.debtAmount)
+            executeRecharge(normalized.copy(id = id, debtAmount = customer.debtAmount), amount)
             onSaved()
         }
+    }
+
+    /**
+     * Saves the customer without changing debt first, then writes a debt change through the
+     * debt repository so the form edit gets an audit event and queues the sync update.
+     */
+    private suspend fun persistWithDebt(customer: CustomerEntity, targetDebt: Double): Long {
+        val existing = customer.id.takeIf { it != 0L }?.let { customerRepository.getById(it) }
+        val baseDebt = existing?.debtAmount ?: 0.0
+        val id = customerRepository.save(customer.copy(debtAmount = baseDebt))
+        val safeTarget = if (targetDebt.isFinite() && targetDebt >= 0.0) targetDebt else baseDebt
+        if (kotlin.math.abs(safeTarget - baseDebt) > 0.0001) {
+            debtRepository.setDebt(
+                customerId = id,
+                newDebtAmount = safeTarget,
+                note = if (existing == null) "Opening balance" else "Updated in customer form"
+            )
+        }
+        return id
     }
 
     fun clearSaveError() {
@@ -331,6 +350,20 @@ class CustomersViewModel @Inject constructor(
         if (!newDebtAmount.isFinite() || newDebtAmount < 0.0) return
         viewModelScope.launch {
             debtRepository.setDebt(customerId, newDebtAmount, note?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    fun addDebt(customerId: Long, amount: Double, note: String?) {
+        if (!amount.isFinite() || amount <= 0.0) return
+        viewModelScope.launch {
+            debtRepository.addDebt(customerId, amount, note?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    fun recordDebtPayment(customerId: Long, amount: Double, note: String?) {
+        if (!amount.isFinite() || amount <= 0.0) return
+        viewModelScope.launch {
+            debtRepository.recordPayment(customerId, amount, note?.trim()?.takeIf { it.isNotEmpty() })
         }
     }
 

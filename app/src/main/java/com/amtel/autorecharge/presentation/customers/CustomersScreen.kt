@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -59,6 +60,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +84,7 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
+import com.amtel.autorecharge.domain.debt.DebtLedger
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
 import com.amtel.autorecharge.presentation.components.CasriCard
@@ -462,6 +466,12 @@ fun CustomersScreen(viewModel: CustomersViewModel, reselectSignal: Long = 0L) {
             },
             onSaveDebt = { newAmount, note ->
                 viewModel.setDebt(currentCustomer.id, newAmount, note)
+            },
+            onAddDebt = { amount, note ->
+                viewModel.addDebt(currentCustomer.id, amount, note)
+            },
+            onRecordPayment = { amount, note ->
+                viewModel.recordDebtPayment(currentCustomer.id, amount, note)
             },
             onReverseEvent = { eventId ->
                 viewModel.reverseDebtEvent(eventId)
@@ -865,6 +875,26 @@ private fun CustomerDetailsSheet(
                 )
             }
 
+            if (customer.debtAmount > 0.0) {
+                CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.debt_card_outstanding),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = formatMoneyExact(customer.debtAmount),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
 
             Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
@@ -925,16 +955,29 @@ private fun CustomerDetailsSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
+                // Edit is the main action and gets a full-width button.
+                CasriPrimaryButton(
+                    text = "Edit",
+                    onClick = onEdit,
+                    icon = Icons.Default.Edit,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)) {
-                    CasriPrimaryButton(
+                    CasriSecondaryButton(
                         text = "Recharge now",
                         onClick = onRecharge,
                         modifier = Modifier.weight(1f)
                     )
                     CasriSecondaryButton(
-                        text = "Edit",
-                        onClick = onEdit,
-                        icon = Icons.Default.Edit,
+                        text = if (customer.debtAmount > 0.0) {
+                            stringResource(
+                                R.string.debt_button_amount,
+                                formatMoneyExact(customer.debtAmount)
+                            )
+                        } else {
+                            stringResource(R.string.debt_button)
+                        },
+                        onClick = onOpenDebt,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -953,18 +996,6 @@ private fun CustomerDetailsSheet(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                CasriSecondaryButton(
-                    text = if (customer.debtAmount > 0.0) {
-                        stringResource(
-                            R.string.debt_button_amount,
-                            formatMoneyExact(customer.debtAmount)
-                        )
-                    } else {
-                        stringResource(R.string.debt_button)
-                    },
-                    onClick = onOpenDebt,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
             if (showHistory) {
                 if (history.isEmpty()) {
@@ -1110,6 +1141,14 @@ private fun BundlePickerSheet(
     }
 }
 
+private enum class DebtMode { Add, Payment, Set }
+
+private data class PendingDebtChange(
+    val mode: DebtMode,
+    val amount: Double,
+    val newBalance: Double
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerDebtSheet(
@@ -1117,16 +1156,68 @@ private fun CustomerDebtSheet(
     events: List<DebtEventEntity>,
     onDismiss: () -> Unit,
     onSaveDebt: (Double, String?) -> Unit,
+    onAddDebt: (Double, String?) -> Unit,
+    onRecordPayment: (Double, String?) -> Unit,
     onReverseEvent: (Long) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var amountText by remember(customer.id, customer.debtAmount) {
-        mutableStateOf(if (customer.debtAmount > 0.0) customer.debtAmount.toString() else "0")
-    }
+    var mode by remember(customer.id) { mutableStateOf(DebtMode.Add) }
+    var amountText by remember(customer.id) { mutableStateOf("") }
     var noteText by remember(customer.id) { mutableStateOf("") }
     var amountError by remember(customer.id) { mutableStateOf<String?>(null) }
     var reverseCandidate by remember { mutableStateOf<DebtEventEntity?>(null) }
+    var confirmChange by remember { mutableStateOf<PendingDebtChange?>(null) }
     val invalidAmountMessage = stringResource(R.string.debt_invalid_amount)
+    val addInvalidMessage = stringResource(R.string.debt_add_invalid)
+    val paymentExceedsMessage = stringResource(R.string.debt_payment_exceeds)
+
+    val currentDebt = DebtLedger.normalizeBalance(customer.debtAmount)
+    val parsedAmount = amountText.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+    val addPreview = parsedAmount?.let { DebtLedger.addDebt(currentDebt, it)?.balanceAfter }
+    val paymentPreview = parsedAmount?.let { DebtLedger.recordPayment(currentDebt, it)?.balanceAfter }
+    val setPreview = parsedAmount?.takeIf { it >= 0.0 }
+
+    fun selectMode(next: DebtMode) {
+        mode = next
+        amountText = if (next == DebtMode.Set && currentDebt > 0.0) currentDebt.toString() else ""
+        noteText = ""
+        amountError = null
+    }
+
+    fun submit() {
+        val parsed = amountText.trim().toDoubleOrNull()
+        when (mode) {
+            DebtMode.Add -> when {
+                parsed == null || !parsed.isFinite() || parsed <= 0.0 ->
+                    amountError = addInvalidMessage
+                else -> confirmChange = PendingDebtChange(
+                    mode = DebtMode.Add,
+                    amount = parsed,
+                    newBalance = currentDebt + parsed
+                )
+            }
+            DebtMode.Payment -> when {
+                parsed == null || !parsed.isFinite() || parsed <= 0.0 ->
+                    amountError = addInvalidMessage
+                parsed > currentDebt + 0.0001 ->
+                    amountError = paymentExceedsMessage
+                else -> confirmChange = PendingDebtChange(
+                    mode = DebtMode.Payment,
+                    amount = parsed,
+                    newBalance = (currentDebt - parsed).coerceAtLeast(0.0)
+                )
+            }
+            DebtMode.Set -> when {
+                parsed == null || !parsed.isFinite() || parsed < 0.0 ->
+                    amountError = invalidAmountMessage
+                else -> confirmChange = PendingDebtChange(
+                    mode = DebtMode.Set,
+                    amount = parsed,
+                    newBalance = parsed
+                )
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1148,25 +1239,55 @@ private fun CustomerDebtSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.debt_current_balance),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    text = formatMoneyExact(customer.debtAmount),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (customer.debtAmount > 0.0) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+
+            CasriCard(contentPadding = PaddingValues(CasriSpacing.Screen)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.debt_current_balance),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (currentDebt > 0.0) {
+                                stringResource(R.string.debt_card_badge, formatMoneyExact(currentDebt))
+                            } else {
+                                stringResource(R.string.debt_overview_empty_title)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                )
+                    Text(
+                        text = formatMoneyExact(currentDebt),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = if (currentDebt > 0.0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
             }
+
+            CasriSegmentedControl(
+                options = listOf(
+                    CasriSegment(DebtMode.Add, stringResource(R.string.debt_mode_add)),
+                    CasriSegment(DebtMode.Payment, stringResource(R.string.debt_mode_payment)),
+                    CasriSegment(DebtMode.Set, stringResource(R.string.debt_mode_set))
+                ),
+                selected = mode,
+                onSelect = { selectMode(it) }
+            )
+            Text(
+                text = stringResource(R.string.debt_sheet_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             OutlinedTextField(
                 value = amountText,
@@ -1174,10 +1295,32 @@ private fun CustomerDebtSheet(
                     amountText = it
                     amountError = null
                 },
-                label = { Text(stringResource(R.string.debt_set_label)) },
+                label = {
+                    Text(
+                        when (mode) {
+                            DebtMode.Add -> stringResource(R.string.debt_add_label)
+                            DebtMode.Payment -> stringResource(R.string.debt_payment_label)
+                            DebtMode.Set -> stringResource(R.string.debt_set_label)
+                        }
+                    )
+                },
                 isError = amountError != null,
-                supportingText = amountError?.let { msg -> { Text(msg) } },
+                supportingText = {
+                    val helper = amountError ?: when (mode) {
+                        DebtMode.Add -> addPreview?.let {
+                            stringResource(R.string.debt_preview_after_add, formatMoneyExact(it))
+                        }
+                        DebtMode.Payment -> paymentPreview?.let {
+                            stringResource(R.string.debt_preview_after_payment, formatMoneyExact(it))
+                        }
+                        DebtMode.Set -> setPreview?.let {
+                            stringResource(R.string.debt_preview_after_add, formatMoneyExact(it))
+                        }
+                    }
+                    if (helper != null) Text(helper)
+                },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -1188,16 +1331,12 @@ private fun CustomerDebtSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             CasriPrimaryButton(
-                text = stringResource(R.string.debt_save_action),
-                onClick = {
-                    val parsed = amountText.trim().toDoubleOrNull()
-                    if (parsed == null || !parsed.isFinite() || parsed < 0.0) {
-                        amountError = invalidAmountMessage
-                    } else {
-                        onSaveDebt(parsed, noteText.trim().takeIf { it.isNotEmpty() })
-                        noteText = ""
-                    }
+                text = when (mode) {
+                    DebtMode.Add -> stringResource(R.string.debt_add_action)
+                    DebtMode.Payment -> stringResource(R.string.debt_payment_action)
+                    DebtMode.Set -> stringResource(R.string.debt_save_action)
                 },
+                onClick = { submit() },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1213,8 +1352,14 @@ private fun CustomerDebtSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                val reversedIds = events
+                    .filter { it.type == "REVERSAL" }
+                    .mapNotNull { it.reversedEventId }
+                    .toSet()
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(CasriSpacing.Tight)
                 ) {
                     items(events, key = { it.id }) { event ->
@@ -1222,13 +1367,20 @@ private fun CustomerDebtSheet(
                             "PAYMENT_APPLIED" -> stringResource(R.string.debt_type_payment_applied)
                             "DEBT_CLEARED" -> stringResource(R.string.debt_type_debt_cleared)
                             "OVERPAYMENT_TO_REVIEW" -> stringResource(R.string.debt_type_overpayment)
+                            "DEBT_ADDED" -> stringResource(R.string.debt_type_debt_added)
                             "MANUAL_SET" -> stringResource(R.string.debt_type_manual_set)
                             "REVERSAL" -> stringResource(R.string.debt_type_reversal)
                             else -> event.type
                         }
-                        val reversible = event.type == "PAYMENT_APPLIED" ||
-                            event.type == "DEBT_CLEARED" ||
-                            event.type == "OVERPAYMENT_TO_REVIEW"
+                        val delta = event.balanceAfter - event.balanceBefore
+                        val amountLabel = when {
+                            delta > 0.0001 -> "+${formatMoneyExact(event.amount)}"
+                            delta < -0.0001 -> "-${formatMoneyExact(event.amount)}"
+                            else -> formatMoneyExact(event.amount)
+                        }
+                        val alreadyReversed = event.id in reversedIds
+                        val reversible = event.type != "REVERSAL" && !alreadyReversed &&
+                            kotlin.math.abs(event.balanceAfter - event.balanceBefore) > 0.0001
 
                         CasriCard(contentPadding = PaddingValues(CasriSpacing.Compact)) {
                             Row(
@@ -1237,8 +1389,13 @@ private fun CustomerDebtSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "$typeLabel · ${formatMoneyExact(event.amount)}",
-                                        style = MaterialTheme.typography.labelLarge
+                                        text = "$typeLabel · $amountLabel",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (delta > 0.0001) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
                                     )
                                     Text(
                                         text = "${formatMoneyExact(event.balanceBefore)} -> ${formatMoneyExact(event.balanceAfter)}",
@@ -1258,8 +1415,13 @@ private fun CustomerDebtSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                if (reversible) {
-                                    TextButton(onClick = { reverseCandidate = event }) {
+                                when {
+                                    alreadyReversed -> Text(
+                                        text = stringResource(R.string.debt_reversed_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    reversible -> TextButton(onClick = { reverseCandidate = event }) {
                                         Text(stringResource(R.string.debt_reverse_action))
                                     }
                                 }
@@ -1271,7 +1433,71 @@ private fun CustomerDebtSheet(
         }
     }
 
+    confirmChange?.let { change ->
+        val (title, message, actionLabel) = when (change.mode) {
+            DebtMode.Add -> Triple(
+                stringResource(R.string.debt_confirm_add_title),
+                stringResource(
+                    R.string.debt_confirm_add_message,
+                    formatMoneyExact(change.amount),
+                    formatMoneyExact(change.newBalance)
+                ),
+                stringResource(R.string.debt_add_action)
+            )
+            DebtMode.Payment -> Triple(
+                stringResource(R.string.debt_confirm_payment_title),
+                stringResource(
+                    R.string.debt_confirm_payment_message,
+                    formatMoneyExact(change.amount),
+                    formatMoneyExact(change.newBalance)
+                ),
+                stringResource(R.string.debt_payment_action)
+            )
+            DebtMode.Set -> Triple(
+                stringResource(R.string.debt_confirm_set_title),
+                stringResource(
+                    R.string.debt_confirm_set_message,
+                    formatMoneyExact(change.newBalance)
+                ),
+                stringResource(R.string.debt_save_action)
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { confirmChange = null },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val note = noteText.trim().takeIf { it.isNotEmpty() }
+                        when (change.mode) {
+                            DebtMode.Add -> onAddDebt(change.amount, note)
+                            DebtMode.Payment -> onRecordPayment(change.amount, note)
+                            DebtMode.Set -> onSaveDebt(change.amount, note)
+                        }
+                        confirmChange = null
+                        amountText = ""
+                        noteText = ""
+                        amountError = null
+                    }
+                ) {
+                    Text(actionLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmChange = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
     reverseCandidate?.let { event ->
+        val restored = DebtLedger.reverseBalance(
+            currentDebt = customer.debtAmount,
+            balanceBefore = event.balanceBefore,
+            balanceAfter = event.balanceAfter
+        )
         AlertDialog(
             onDismissRequest = { reverseCandidate = null },
             title = { Text(stringResource(R.string.debt_reverse_title)) },
@@ -1279,7 +1505,7 @@ private fun CustomerDebtSheet(
                 Text(
                     stringResource(
                         R.string.debt_reverse_message,
-                        formatMoneyExact(event.balanceBefore)
+                        formatMoneyExact(restored)
                     )
                 )
             },

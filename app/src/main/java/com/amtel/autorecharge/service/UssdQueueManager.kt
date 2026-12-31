@@ -11,7 +11,9 @@ import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
+import com.amtel.autorecharge.domain.usecase.UssdDialogConfirmer
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
+import com.amtel.autorecharge.domain.usecase.refreshDailySummary
 import com.amtel.autorecharge.domain.ussd.UssdFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,7 @@ class UssdQueueManager internal constructor(
     private val dispatcher: UssdDispatcher,
     private val overlayController: RechargeOverlayController,
     private val callStateMonitor: CallStateMonitor,
+    private val dialogConfirmer: UssdDialogConfirmer,
     private val scope: CoroutineScope
 ) : RechargeQueue {
 
@@ -46,7 +49,8 @@ class UssdQueueManager internal constructor(
         notificationHelper: SmsNotifier,
         dispatcher: UssdDispatcher,
         overlayController: RechargeOverlayController,
-        callStateMonitor: CallStateMonitor
+        callStateMonitor: CallStateMonitor,
+        dialogConfirmer: UssdDialogConfirmer
     ) : this(
         transactionRepository,
         settings,
@@ -54,6 +58,7 @@ class UssdQueueManager internal constructor(
         dispatcher,
         overlayController,
         callStateMonitor,
+        dialogConfirmer,
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
     )
 
@@ -205,7 +210,9 @@ class UssdQueueManager internal constructor(
 
         // Pause while a call is active and retry automatically once it ends instead of failing.
         var postCallRetryUsed = false
-        val result: Result<Unit> = run {
+        dialogConfirmer.arm(request.transactionId)
+        val result: Result<Unit> = try {
+            run {
             while (true) {
                 val waitedBeforeDispatch = callStateMonitor.isCallActive()
                 if (!awaitCallEnded(request, TransactionStatus.SENDING)) return
@@ -254,6 +261,9 @@ class UssdQueueManager internal constructor(
             }
             @Suppress("UNREACHABLE_CODE")
             error("Unreachable")
+            }
+        } finally {
+            dialogConfirmer.disarm()
         }
 
         if (result.isSuccess) {
@@ -303,6 +313,7 @@ class UssdQueueManager internal constructor(
             "Recharge failed",
             "${request.customerName}: $message"
         )
+        transactionRepository.refreshDailySummary(notificationHelper)
     }
 
     /**
@@ -320,6 +331,7 @@ class UssdQueueManager internal constructor(
             "Check the Amtel balance",
             "${request.customerName}: $message"
         )
+        transactionRepository.refreshDailySummary(notificationHelper)
     }
 
     private fun scheduleConfirmationTimeout(transactionId: Long, sentAt: Long) {

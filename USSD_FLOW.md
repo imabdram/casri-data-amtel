@@ -59,6 +59,31 @@ Before dispatch, `UssdQueueManager` requires a selected Amtel SIM and a disabled
 
 `UNCERTAIN` is intentionally not a one-tap retry: the USSD may already have recharged, so the user must check the Amtel balance first. Details offers an explicit "Retry anyway" after that warning. All manual retries go through atomic `claimForRetry` (allowing only `FAILED`, `UNCERTAIN`, or `MANUAL_REVIEW` rows), and Transaction details observes the selected row live (`observeById`) so the Retry button disappears as soon as a late confirmation arrives.
 
+## USSD dialog confirmation
+
+The phone app shows a USSD response dialog for interactive USSD. Some devices also show it for silent USSD. The optional `UssdDialogAccessibilityService` (an Android accessibility service the user enables in system Settings → Accessibility) reads that dialog while a recharge is armed, before it clicks **OK**:
+
+1. `UssdQueueManager` arms the transaction ID right before dispatch and disarms it when processing ends.
+2. The service collects the dialog text and sends it to `UssdDialogConfirmer`. It ignores every event while unarmed and ignores this app's own windows.
+3. `UssdDialogClassifier` treats only explicit success text as `SUCCESS`. Menus and input prompts become `PROMPT`. Error text becomes `FAILURE`. Unclear text stays unknown and is ignored, so the normal SMS confirmation still decides.
+4. On `SUCCESS`, the row becomes `CONFIRMED` with `amtelConfirmationRef = 'USSD_DIALOG'` (only from `SENDING`, `SENT`, or `UNCERTAIN`). The service then clicks **OK** to close the dialog. On `FAILURE` it marks the row `FAILED` and alerts, or `UNCERTAIN` when a call is active. On `PROMPT` it marks `UNCERTAIN` and alerts.
+5. When the 913 SMS arrives later, `ProcessIncomingSmsUseCase` finds the dialog-confirmed row by number and amount inside the 24-hour reconciliation window and replaces the `USSD_DIALOG` reference with the real reference. It does not create a duplicate external recharge.
+6. Interactive `ACTION_CALL` dispatch waits up to 20 seconds for the dialog when the service is enabled. If no dialog appears, or the service is off, dispatch falls back to the existing `SENT` plus 60-second SMS confirmation path.
+
+## Call interruptions and duplicate protection (all cases)
+
+- A call is already active before the item is processed: the queue waits until the call ends, re-checking status, master switch, and SIM readiness, then waits a 2-second settle delay. No USSD is sent during a call.
+- A call starts during the overlay countdown: the same call wait runs after the countdown. A confirmation that arrives during the wait cancels the send.
+- A call starts just before silent USSD submission: dispatch returns `CallInterrupted(maybeSent = false)`. The queue retries after the call without using its one post-call retry.
+- A call starts during a silent USSD session: dispatch waits 10 seconds for a late carrier reply, then returns `CallInterrupted(maybeSent = true)`. The queue waits for the call to end and settle. If a confirmation SMS or dialog confirmation already changed the row, it does not retry or alert. Otherwise it marks `UNCERTAIN` ("Check the Amtel balance") unless **Auto-retry after interrupted call** is on, then it retries once.
+- A call is active when a USSD error callback returns: treated as `CallInterrupted(maybeSent = true)`, not as a definite rejection.
+- A call starts while an interactive USSD dialog is open: no dialog result arrives. Dispatch times out with a call active and returns `CallInterrupted(maybeSent = true)`, so the row becomes `UNCERTAIN`.
+- A call arrives while waiting for the 913 SMS: SMS and dialog readers still work. A confirmation cancels any pending retry or alert, and a late callback never overwrites `CONFIRMED` or `DISMISSED`.
+- Duplicate guards: atomic `QUEUED → SENDING` claim, an in-flight ID set, a status re-check right before dispatch, guarded `markSent` and status updates that never overwrite `CONFIRMED`/`DISMISSED`, `claimForRetry` only for `FAILED`/`UNCERTAIN`/`MANUAL_REVIEW`, late 913 reconciliation for pending, dialog-confirmed, or recent failed/uncertain rows instead of a new external recharge, and already-confirmed rows ignore late dialog success or failure.
+- Late SMS: the 60-second timeout moves `SENT` to `UNCERTAIN`. A later matching 913 still confirms a pending, dialog-confirmed, or recent failed/uncertain row. Reversal SMS never confirms and does not change the balance.
+- Process death: startup recovery marks `SENDING` as `UNCERTAIN`, reloads `QUEUED`, and reschedules `SENT` confirmation timeouts.
+- Note: retrying a `maybeSent` interrupted USSD can still duplicate if the first request succeeded and its SMS is late. A dialog confirmation or 913 SMS that arrives before the retry cancels it. Keep the default **Auto-retry after interrupted call** OFF when the operator cannot check the Amtel balance.
+
 ## Locked screen and background operation
 
 - Android may delay background work to save battery, and manufacturer power management can be stricter than stock Android. Exempting the app from battery optimization helps the foreground service and boot restart run, but it is **not a guarantee** that every recharge is processed while the phone is locked.

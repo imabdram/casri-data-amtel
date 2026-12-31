@@ -4,6 +4,7 @@
     <string name="channel_auto_recharge">casri data amtel service</string>
     <string name="service_active">casri data amtel: active</string>
     <string name="service_tap_to_open">Tap to open casri data amtel</string>
+    <string name="ussd_dialog_accessibility_description">Reads the USSD result dialog from the phone app to confirm a recharge before the confirmation SMS arrives, then closes the dialog with OK. Only used while a recharge is being sent.</string>
 
     <!-- Shared -->
     <string name="common_back">Back</string>
@@ -22,7 +23,7 @@
 
     <!-- Customer debt -->
     <string name="debt_button">Debt</string>
-    <string name="debt_button_amount">Debt (%1$s)</string>
+    <string name="debt_button_amount">Debt · %1$s</string>
     <string name="debt_card_badge">Owes %1$s</string>
     <string name="debt_sheet_title">Customer debt</string>
     <string name="debt_current_balance">Current balance</string>
@@ -34,12 +35,35 @@
     <string name="debt_history_empty">No debt changes recorded yet.</string>
     <string name="debt_reverse_action">Reverse</string>
     <string name="debt_reverse_title">Reverse this debt event?</string>
-    <string name="debt_reverse_message">This will restore the balance to %1$s and record a reversal entry.</string>
+    <string name="debt_reverse_message">This will change the balance to %1$s and record a reversal entry.</string>
     <string name="debt_type_payment_applied">Payment applied</string>
     <string name="debt_type_debt_cleared">Debt cleared</string>
     <string name="debt_type_overpayment">Overpayment to review</string>
+    <string name="debt_type_debt_added">Debt added</string>
     <string name="debt_type_manual_set">Manual adjustment</string>
     <string name="debt_type_reversal">Reversal</string>
+    <string name="debt_mode_add">Add</string>
+    <string name="debt_mode_payment">Pay</string>
+    <string name="debt_mode_set">Set</string>
+    <string name="debt_sheet_hint">Add debt to increase the balance. Pay to record a payment. Set to enter the exact balance.</string>
+    <string name="debt_add_label">Amount to add (USD)</string>
+    <string name="debt_payment_label">Payment amount (USD)</string>
+    <string name="debt_add_action">Add to debt</string>
+    <string name="debt_payment_action">Record payment</string>
+    <string name="debt_preview_after_add">New balance: %1$s</string>
+    <string name="debt_preview_after_payment">Remaining after payment: %1$s</string>
+    <string name="debt_add_invalid">Enter an amount greater than 0.</string>
+    <string name="debt_payment_exceeds">Payment is more than the current debt.</string>
+    <string name="debt_confirm_add_title">Add to debt?</string>
+    <string name="debt_confirm_add_message">Add %1$s to the debt? New balance will be %2$s.</string>
+    <string name="debt_confirm_payment_title">Record payment?</string>
+    <string name="debt_confirm_payment_message">Record a payment of %1$s? Remaining balance will be %2$s.</string>
+    <string name="debt_confirm_set_title">Change debt balance?</string>
+    <string name="debt_confirm_set_message">Change the balance to %1$s?</string>
+    <string name="debt_reversed_badge">Reversed</string>
+    <string name="debt_overview_search">Search debtors</string>
+    <string name="debt_overview_no_matches">No debtors match this search.</string>
+    <string name="debt_card_outstanding">Outstanding debt</string>
     <string name="debt_overview_title">Customer debt</string>
     <string name="debt_overview_subtitle">Balances and totals across all customers</string>
     <string name="debt_overview_list_title">Customers with debt</string>

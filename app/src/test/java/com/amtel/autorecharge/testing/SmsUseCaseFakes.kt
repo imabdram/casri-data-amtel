@@ -119,6 +119,9 @@ class FakeIgnoredNumberRepository : IgnoredNumberRepository {
 
 class FakeDebtRepository : com.amtel.autorecharge.domain.repository.DebtRepository {
     val applications = mutableListOf<Triple<Long, Double, Long>>() // customerId, amount, txId
+    val setDebtCalls = mutableListOf<Triple<Long, Double, String?>>()
+    val added = mutableListOf<Triple<Long, Double, String?>>()
+    val payments = mutableListOf<Triple<Long, Double, String?>>()
     var result: com.amtel.autorecharge.domain.repository.DebtApplicationResult? = null
     override fun observeEvents(customerId: Long) = MutableStateFlow(emptyList<com.amtel.autorecharge.data.local.entity.DebtEventEntity>())
     override suspend fun getEvents(customerId: Long) = emptyList<com.amtel.autorecharge.data.local.entity.DebtEventEntity>()
@@ -127,7 +130,17 @@ class FakeDebtRepository : com.amtel.autorecharge.domain.repository.DebtReposito
         applications += Triple(customerId, amount, transactionId)
         return result ?: com.amtel.autorecharge.domain.repository.DebtApplicationResult(amount, amount, 0.0, true, 0.0)
     }
-    override suspend fun setDebt(customerId: Long, newDebtAmount: Double, note: String?) {}
+    override suspend fun setDebt(customerId: Long, newDebtAmount: Double, note: String?) {
+        setDebtCalls += Triple(customerId, newDebtAmount, note)
+    }
+    override suspend fun addDebt(customerId: Long, amount: Double, note: String?): com.amtel.autorecharge.domain.repository.DebtApplicationResult? {
+        added += Triple(customerId, amount, note)
+        return com.amtel.autorecharge.domain.repository.DebtApplicationResult(amount, 0.0, amount, false, 0.0)
+    }
+    override suspend fun recordPayment(customerId: Long, amount: Double, note: String?): com.amtel.autorecharge.domain.repository.DebtApplicationResult? {
+        payments += Triple(customerId, amount, note)
+        return com.amtel.autorecharge.domain.repository.DebtApplicationResult(amount, amount, 0.0, true, 0.0)
+    }
     override suspend fun reverseEvent(eventId: Long) = false
 }
 

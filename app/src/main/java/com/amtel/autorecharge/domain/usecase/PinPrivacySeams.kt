@@ -40,6 +40,9 @@ interface IncomingSmsDatabaseOps {
 interface SmsNotifier {
     fun showPaymentNotification(title: String, message: String, action: String? = null)
     fun showAlert(title: String, message: String)
+
+    /** One fixed notification that updates in place with today's completed and failed counts. */
+    fun showDailySummary(completed: Int, failed: Int)
 }
 
 interface UssdDispatcher {

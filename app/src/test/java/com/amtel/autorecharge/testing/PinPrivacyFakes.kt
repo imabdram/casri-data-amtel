@@ -9,8 +9,10 @@ import com.amtel.autorecharge.domain.usecase.IncomingSmsDatabaseOps
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
+import com.amtel.autorecharge.domain.usecase.UssdDialogConfirmer
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
+import com.amtel.autorecharge.domain.ussd.UssdDialogOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 
 const val SYNTHETIC_PIN = "2468"
@@ -49,6 +51,7 @@ class FakeRechargeQueue : RechargeQueue {
 class FakeSmsNotifier : SmsNotifier {
     val payments = mutableListOf<Triple<String, String, String?>>()
     val alerts = mutableListOf<Pair<String, String>>()
+    val dailySummaries = mutableListOf<Pair<Int, Int>>()
 
     override fun showPaymentNotification(title: String, message: String, action: String?) {
         payments += Triple(title, message, action)
@@ -56,6 +59,10 @@ class FakeSmsNotifier : SmsNotifier {
 
     override fun showAlert(title: String, message: String) {
         alerts += title to message
+    }
+
+    override fun showDailySummary(completed: Int, failed: Int) {
+        dailySummaries += completed to failed
     }
 }
 
@@ -92,6 +99,23 @@ class FakeCallStateMonitor(
         onAwaitIdle?.invoke()
         return !wasActive
     }
+}
+
+class FakeUssdDialogConfirmer : UssdDialogConfirmer {
+    var available = false
+    var armedId: Long? = null
+    var decision: UssdDialogOutcome? = null
+
+    override fun isAvailable(): Boolean = available
+    override fun arm(transactionId: Long) {
+        armedId = transactionId
+    }
+    override fun disarm() {
+        armedId = null
+    }
+    override fun isArmed(): Boolean = armedId != null
+    override suspend fun awaitDecision(timeoutMs: Long): UssdDialogOutcome? = decision
+    override suspend fun handleDialogText(text: String, packageName: String): Boolean = false
 }
 
 class FakeRechargeOverlayController : RechargeOverlayController {

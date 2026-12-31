@@ -20,9 +20,11 @@ data class DebtEventEntity(
     val amount: Double,
     val balanceBefore: Double,
     val balanceAfter: Double,
-    /** PAYMENT_APPLIED, DEBT_CLEARED, OVERPAYMENT_TO_REVIEW, MANUAL_SET, REVERSAL */
+    /** PAYMENT_APPLIED, DEBT_CLEARED, OVERPAYMENT_TO_REVIEW, DEBT_ADDED, MANUAL_SET, REVERSAL */
     val type: String,
     val note: String? = null,
     /** Transaction that caused this event, when applicable. */
-    val transactionId: Long? = null
+    val transactionId: Long? = null,
+    /** Set on a REVERSAL event to the event it undoes, so one event cannot be reversed twice. */
+    val reversedEventId: Long? = null
 )

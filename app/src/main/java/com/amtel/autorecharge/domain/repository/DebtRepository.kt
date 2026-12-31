@@ -26,9 +26,15 @@ interface DebtRepository {
         note: String?
     ): DebtApplicationResult?
 
-    /** Manual debt change (set/add). Records an audit event. */
+    /** Manual debt change (absolute balance). Records an audit event. */
     suspend fun setDebt(customerId: Long, newDebtAmount: Double, note: String?)
 
-    /** Restores debt by undoing a previous payment-applied event. */
+    /** Adds [amount] to the current debt (increment). Returns null for an invalid amount. */
+    suspend fun addDebt(customerId: Long, amount: Double, note: String?): DebtApplicationResult?
+
+    /** Records a manual payment against the current debt. Returns null when there is no debt. */
+    suspend fun recordPayment(customerId: Long, amount: Double, note: String?): DebtApplicationResult?
+
+    /** Undoes a previous event without overwriting newer debt changes. Cannot reverse twice. */
     suspend fun reverseEvent(eventId: Long): Boolean
 }

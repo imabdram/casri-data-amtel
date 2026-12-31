@@ -50,7 +50,15 @@ class NotificationHelper @Inject constructor(
                     CHANNEL_ALERT,
                     "Alerts",
                     NotificationManager.IMPORTANCE_HIGH
-                )
+                ),
+                NotificationChannel(
+                    CHANNEL_SUMMARY,
+                    "Daily summary",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Updates one notification with today's completed and failed counts"
+                    setShowBadge(false)
+                }
             ).forEach(notificationManager::createNotificationChannel)
         }
     }
@@ -139,9 +147,53 @@ class NotificationHelper @Inject constructor(
         notificationManager.notify(nextNotificationId.getAndIncrement(), notification)
     }
 
+    override fun showDailySummary(completed: Int, failed: Int) {
+        if (!canNotify()) return
+        val successText = "✓ Done $completed"
+        val failedText = "✗ Failed $failed"
+        val gap = "   "
+        val body = SpannableString("$successText$gap$failedText")
+        body.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(context, R.color.casri_success)),
+            0,
+            successText.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        body.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(context, R.color.casri_danger)),
+            successText.length + gap.length,
+            body.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            DAILY_SUMMARY_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_SUMMARY)
+            .setContentTitle("Today's transactions")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setSmallIcon(R.drawable.ic_notification_success)
+            .setColor(context.getColor(R.color.casri_success))
+            .setContentIntent(pendingIntent)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        // Same ID every time: Android updates the existing notification in place.
+        notificationManager.notify(DAILY_SUMMARY_ID, notification)
+    }
+
     companion object {
         const val CHANNEL_SERVICE = "cdar_service"
         const val CHANNEL_PAYMENT = "cdar_payment"
         const val CHANNEL_ALERT = "cdar_alert"
+        const val CHANNEL_SUMMARY = "cdar_summary"
+        const val DAILY_SUMMARY_ID = 900
     }
 }

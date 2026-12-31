@@ -55,6 +55,7 @@ Dashboard, Customers, Transactions, and Account use the same incremental sync re
 - Incoming SMS: trusted sender gate, multipart handling, parser registry, and `goAsync()` for coroutine/database work.
 - Telephony: selected subscription for USSD, with `CALL_PHONE` permission.
 - Overlay: requires Android's Display over other apps permission when the configurable countdown is enabled.
+- USSD dialog reader: optional accessibility service (`UssdDialogAccessibilityService`) that reads the phone app's USSD result dialog only while a recharge is armed, confirms or fails the row before clicking OK, and is shown in onboarding and Settings → Permissions & background with a button that opens Android accessibility settings.
 - Notifications and foreground execution: notification permission where required and special-use foreground service declaration.
 - Boot: `RECEIVE_BOOT_COMPLETED`; restart is conditional on the master switch.
 - Background operation: onboarding and Settings share one guidance component for battery-optimization status and Android's battery screen, with an app-details fallback when a manufacturer blocks the direct intent. Battery exemption is advisory for reliability, never a locked-screen USSD guarantee; interactive USSD may still need an unlocked phone and the confirmation SMS remains the success signal.

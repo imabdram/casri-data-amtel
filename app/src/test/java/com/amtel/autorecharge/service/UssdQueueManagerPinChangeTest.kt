@@ -12,6 +12,7 @@ import com.amtel.autorecharge.testing.FakeDispatch
 import com.amtel.autorecharge.testing.FakeRechargeOverlayController
 import com.amtel.autorecharge.testing.FakeSmsNotifier
 import com.amtel.autorecharge.testing.FakeTransactionRepository
+import com.amtel.autorecharge.testing.FakeUssdDialogConfirmer
 import com.amtel.autorecharge.testing.allFieldValues
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,7 @@ class UssdQueueManagerPinChangeTest {
             dispatcher = dispatcher,
             overlayController = FakeRechargeOverlayController(),
             callStateMonitor = FakeCallStateMonitor(),
+            dialogConfirmer = FakeUssdDialogConfirmer(),
             scope = CoroutineScope(SupervisorJob() + testDispatcher)
         )
 

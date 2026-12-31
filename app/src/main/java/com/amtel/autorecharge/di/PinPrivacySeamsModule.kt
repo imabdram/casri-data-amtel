@@ -8,11 +8,14 @@ import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
 import com.amtel.autorecharge.domain.usecase.RechargeQueue
 import com.amtel.autorecharge.domain.usecase.RechargeSettings
 import com.amtel.autorecharge.domain.usecase.SmsNotifier
+import com.amtel.autorecharge.domain.usecase.UssdDialogAccessibilityState
+import com.amtel.autorecharge.domain.usecase.UssdDialogConfirmer
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.notification.NotificationHelper
 import com.amtel.autorecharge.service.AndroidCallStateMonitor
 import com.amtel.autorecharge.service.AndroidRechargeOverlayController
 import com.amtel.autorecharge.service.AndroidUssdDispatcher
+import com.amtel.autorecharge.service.UssdDialogAccessibilityStateImpl
 import com.amtel.autorecharge.service.UssdQueueManager
 import dagger.Module
 import dagger.Provides
@@ -51,4 +54,16 @@ object PinPrivacySeamsModule {
     @Provides
     @Singleton
     fun provideCallStateMonitor(monitor: AndroidCallStateMonitor): CallStateMonitor = monitor
+
+    @Provides
+    @Singleton
+    fun provideUssdDialogAccessibilityState(
+        state: UssdDialogAccessibilityStateImpl
+    ): UssdDialogAccessibilityState = state
+
+    @Provides
+    @Singleton
+    fun provideUssdDialogConfirmer(
+        confirmer: com.amtel.autorecharge.domain.usecase.DefaultUssdDialogConfirmer
+    ): UssdDialogConfirmer = confirmer
 }

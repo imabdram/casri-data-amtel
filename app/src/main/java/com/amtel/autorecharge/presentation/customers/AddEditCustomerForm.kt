@@ -78,6 +78,7 @@ object CustomerFormTags {
     const val ADD_SECOND_PAYMENT_NUMBER = "customer_form_add_second_number"
     const val SECOND_PAYMENT_NUMBER = "customer_form_second_number"
     const val RECHARGE_NUMBER = "customer_form_recharge_number"
+    const val DEBT = "customer_form_debt"
     const val RECHARGE_AFTER_SAVE = "customer_form_recharge_after_save"
     const val SAVE = "customer_form_save"
     const val CONFIRM_SEND = "customer_form_confirm_send"
@@ -344,6 +345,29 @@ private fun CustomerFormContent(
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Done
+            )
+        )
+
+        OutlinedTextField(
+            value = state.debtText,
+            onValueChange = {
+                state.debtText = it
+                state.debtTouched = true
+                onClearError()
+            },
+            modifier = Modifier.fillMaxWidth().testTag(CustomerFormTags.DEBT),
+            label = { Text("Debt balance (USD)") },
+            supportingText = {
+                Text(
+                    state.debtError
+                        ?: "Amount the customer owes now. Use 0 for no debt."
+                )
+            },
+            isError = state.debtError != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Next
             )
         )
 
@@ -755,6 +779,9 @@ private class CustomerFormState(
     var addSecondPaymentNumber by mutableStateOf(!customer?.payingNumber2.isNullOrBlank())
     var secondPaymentNumber by mutableStateOf(customer?.payingNumber2.orEmpty())
     var rechargeNumber by mutableStateOf(customer?.rechargeNumber.orEmpty())
+    var debtText by mutableStateOf(
+        (customer?.debtAmount ?: 0.0).let { if (it > 0.0) it.toString() else "0" }
+    )
     var plan by mutableStateOf<PlanType?>(customer?.plan)
     var rechargeAfterSave by mutableStateOf(false)
     var selectedAmount by mutableStateOf<Double?>(null)
@@ -765,6 +792,7 @@ private class CustomerFormState(
     var paymentNumberAlreadyUsed by mutableStateOf(false)
     var secondPaymentTouched by mutableStateOf(false)
     var rechargeTouched by mutableStateOf(false)
+    var debtTouched by mutableStateOf(false)
     var amtelNumberAlreadyUsed by mutableStateOf(false)
 
     fun selectPlan(next: PlanType) {
@@ -845,6 +873,16 @@ private class CustomerFormState(
                     normalizedSecondPaymentNumber == amtelNumber)
         }
 
+    val parsedDebt: Double?
+        get() = debtText.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+
+    val debtError: String?
+        get() = if (!debtTouched) null else if (parsedDebt == null) {
+            "Enter a valid amount of 0 or more."
+        } else {
+            null
+        }
+
     val isMissingRequiredValue: Boolean
         get() = name.isBlank() ||
             PhoneNormalizer.normalize(paymentNumber).isEmpty() ||
@@ -863,6 +901,7 @@ private class CustomerFormState(
             !paymentNumberDuplicateInForm &&
             !amtelNumberDuplicateInForm &&
             !duplicatePaymentNumbers &&
+            parsedDebt != null &&
             (!addSecondPaymentNumber || secondPaymentNumber.isBlank() ||
                 CustomerNumberRules.paymentNumberError(secondPaymentNumber) == null) &&
             (!rechargeAfterSave || selectedAmount != null)
@@ -876,7 +915,8 @@ private class CustomerFormState(
         rechargeNumber = rechargeNumber.trim(),
         plan = plan ?: PlanType.BULAAL,
         isEnabled = existing?.isEnabled ?: true,
-        createdAt = existing?.createdAt ?: System.currentTimeMillis()
+        createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+        debtAmount = parsedDebt ?: existing?.debtAmount ?: 0.0
     )
 }
 

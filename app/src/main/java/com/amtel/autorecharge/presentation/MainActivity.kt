@@ -87,6 +87,7 @@ import com.amtel.autorecharge.presentation.onboarding.OnboardingSetupState
 import com.amtel.autorecharge.presentation.onboarding.OnboardingSimOption
 import com.amtel.autorecharge.presentation.onboarding.OnboardingStatus
 import com.amtel.autorecharge.presentation.onboarding.PermissionOnboardingScreen
+import com.amtel.autorecharge.service.UssdDialogAccessibility
 import com.amtel.autorecharge.presentation.sync.ForegroundCustomerSync
 import com.amtel.autorecharge.presentation.theme.CasriDataAmtelTheme
 import com.amtel.autorecharge.presentation.theme.CasriMotion
@@ -576,6 +577,7 @@ private fun PermissionOnboardingHost(
             onPinSkipped()
         },
         onEnableOverlay = { openOverlaySettings(context) },
+        onOpenAccessibilitySettings = { openAccessibilitySettings(context) },
         onReloadSims = { refresh() },
         onSelectAmtelSim = { id ->
             scope.launch { settings.setAmtelSubscriptionId(id) }
@@ -619,6 +621,18 @@ private fun openOverlaySettings(context: Context) {
     }
 }
 
+private fun openAccessibilitySettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        )
+    }
+}
+
 private fun loadSimOptions(context: Context): List<OnboardingSimOption> {
     return SimSubscriptionReader.read(context).map { sim ->
         OnboardingSimOption(sim.subscriptionId, sim.label)
@@ -640,7 +654,8 @@ private fun readOnboardingStatus(context: Context): OnboardingStatus {
         notificationsGranted = !notificationsRequired ||
             granted(Manifest.permission.POST_NOTIFICATIONS),
         batteryOptimizationIgnored =
-            powerManager.isIgnoringBatteryOptimizations(context.packageName)
+            powerManager.isIgnoringBatteryOptimizations(context.packageName),
+        ussdDialogAccessibilityEnabled = UssdDialogAccessibility.isEnabled(context)
     )
 }
 

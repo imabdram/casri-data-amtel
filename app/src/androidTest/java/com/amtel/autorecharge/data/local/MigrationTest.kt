@@ -360,4 +360,37 @@ class MigrationTest {
         }
         migrated.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migratesVersion16To17WithDebtReversalColumn() {
+        helper.createDatabase(TEST_DB, 16).apply {
+            execSQL(
+                """
+                INSERT INTO debt_events
+                    (customerId, timestamp, amount, balanceBefore, balanceAfter, type, note, transactionId)
+                VALUES
+                    (7, 1700000000000, 2.0, 5.0, 3.0, 'PAYMENT_APPLIED', 'old event', 11)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB,
+            17,
+            true,
+            AppDatabase.MIGRATION_16_17
+        )
+        migrated.query(
+            "SELECT type, balanceBefore, balanceAfter, reversedEventId FROM debt_events"
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("PAYMENT_APPLIED", cursor.getString(0))
+            assertEquals(5.0, cursor.getDouble(1), 0.0001)
+            assertEquals(3.0, cursor.getDouble(2), 0.0001)
+            assertTrue(cursor.isNull(3))
+        }
+        migrated.close()
+    }
 }

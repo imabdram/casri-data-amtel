@@ -13,7 +13,9 @@ import androidx.core.content.ContextCompat
 import com.amtel.autorecharge.data.online.OnlineSessionStore
 import com.amtel.autorecharge.domain.model.UssdDispatchException
 import com.amtel.autorecharge.domain.usecase.CallStateMonitor
+import com.amtel.autorecharge.domain.usecase.UssdDialogConfirmer
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
+import com.amtel.autorecharge.domain.ussd.UssdDialogOutcome
 import com.amtel.autorecharge.domain.ussd.UssdResponseClassifier
 import com.amtel.autorecharge.domain.ussd.UssdResponseKind
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +36,8 @@ import javax.inject.Singleton
 class AndroidUssdDispatcher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sessionStore: OnlineSessionStore,
-    private val callStateMonitor: CallStateMonitor
+    private val callStateMonitor: CallStateMonitor,
+    private val dialogConfirmer: UssdDialogConfirmer
 ) : UssdDispatcher {
 
     override suspend fun dispatch(
@@ -198,7 +201,7 @@ class AndroidUssdDispatcher @Inject constructor(
         )
     }
 
-    private fun executeInteractiveUssd(ussdCode: String, subId: Int): Result<Unit> {
+    private suspend fun executeInteractiveUssd(ussdCode: String, subId: Int): Result<Unit> {
         return try {
             val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(ussdCode)}"))
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -212,7 +215,7 @@ class AndroidUssdDispatcher @Inject constructor(
             )
             intent.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
             context.startActivity(intent)
-            Result.success(Unit)
+            awaitInteractiveDialogResult()
         } catch (e: SecurityException) {
             Result.failure(UssdDispatchException.NotSent(e.message ?: "Calling permission missing"))
         } catch (e: android.content.ActivityNotFoundException) {
@@ -224,8 +227,53 @@ class AndroidUssdDispatcher @Inject constructor(
         }
     }
 
+    /**
+     * When the USSD dialog reader is enabled, wait for the phone app's result dialog. A
+     * success confirms the transaction through [UssdDialogConfirmer]; a failure or prompt
+     * becomes an error instead of a silent success. Without the reader, use SMS confirmation.
+     */
+    private suspend fun awaitInteractiveDialogResult(): Result<Unit> {
+        if (!dialogConfirmer.isAvailable() || !dialogConfirmer.isArmed()) {
+            return Result.success(Unit)
+        }
+        val outcome = dialogConfirmer.awaitDecision(INTERACTIVE_DIALOG_TIMEOUT_MS)
+        return when (outcome) {
+            UssdDialogOutcome.SUCCESS -> Result.success(Unit)
+            UssdDialogOutcome.FAILURE -> Result.failure(
+                if (callStateMonitor.isCallActive()) {
+                    UssdDispatchException.CallInterrupted(
+                        "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                        maybeSent = true
+                    )
+                } else {
+                    UssdDispatchException.NotSent(
+                        "USSD reported a failure. Check the Amtel balance before retrying."
+                    )
+                }
+            )
+            UssdDialogOutcome.PROMPT -> Result.failure(
+                UssdDispatchException.Uncertain(
+                    "USSD asked for another step. Check the Amtel balance before retrying."
+                )
+            )
+            UssdDialogOutcome.UNKNOWN -> Result.success(Unit)
+            null -> if (callStateMonitor.isCallActive()) {
+                Result.failure(
+                    UssdDispatchException.CallInterrupted(
+                        "A call interrupted this USSD session. Check the Amtel balance before retrying.",
+                        maybeSent = true
+                    )
+                )
+            } else {
+                // No dialog seen; keep the normal SENT + 913 SMS confirmation path.
+                Result.success(Unit)
+            }
+        }
+    }
+
     private companion object {
         const val USSD_CALLBACK_TIMEOUT_MS = 30_000L
+        const val INTERACTIVE_DIALOG_TIMEOUT_MS = 20_000L
         const val CALL_INTERRUPT_CALLBACK_GRACE_MS = 10_000L
         const val CALL_POLL_INTERVAL_MS = 500L
         const val MAX_RESPONSE_CHARS = 120

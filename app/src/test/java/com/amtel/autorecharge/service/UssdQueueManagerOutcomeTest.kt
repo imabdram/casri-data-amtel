@@ -6,12 +6,14 @@ import com.amtel.autorecharge.domain.model.RechargeRequest
 import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.model.UssdDispatchException
 import com.amtel.autorecharge.domain.usecase.RechargeOverlayController
+import com.amtel.autorecharge.domain.usecase.UssdDialogConfirmer
 import com.amtel.autorecharge.domain.usecase.UssdDispatcher
 import com.amtel.autorecharge.testing.FakeCallStateMonitor
 import com.amtel.autorecharge.testing.FakeRechargeOverlayController
 import com.amtel.autorecharge.testing.FakeRechargeSettings
 import com.amtel.autorecharge.testing.FakeSmsNotifier
 import com.amtel.autorecharge.testing.FakeTransactionRepository
+import com.amtel.autorecharge.testing.FakeUssdDialogConfirmer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -475,7 +477,8 @@ class UssdQueueManagerOutcomeTest {
         dispatcher: UssdDispatcher,
         callStateMonitor: FakeCallStateMonitor,
         settings: FakeRechargeSettings = FakeRechargeSettings(),
-        overlayController: RechargeOverlayController = FakeRechargeOverlayController()
+        overlayController: RechargeOverlayController = FakeRechargeOverlayController(),
+        dialogConfirmer: UssdDialogConfirmer = FakeUssdDialogConfirmer()
     ) = UssdQueueManager(
         transactionRepository = repository,
         settings = settings,
@@ -483,6 +486,7 @@ class UssdQueueManagerOutcomeTest {
         dispatcher = dispatcher,
         overlayController = overlayController,
         callStateMonitor = callStateMonitor,
+        dialogConfirmer = dialogConfirmer,
         scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
     )
 

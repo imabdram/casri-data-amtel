@@ -309,6 +309,80 @@ interface TransactionDao {
     )
     suspend fun confirm(id: Long, ref: String)
 
+    /** Confirms an in-flight recharge from the USSD result dialog, before the 913 SMS. */
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'CONFIRMED', amtelConfirmationRef = 'USSD_DIALOG', errorMessage = NULL
+        WHERE id = :id AND status IN ('SENDING', 'SENT', 'UNCERTAIN')
+        """
+    )
+    suspend fun confirmFromUssdDialog(id: Long): Int
+
+    /** A USSD dialog failure only applies to an in-flight row; CONFIRMED rows are never changed. */
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'FAILED', errorMessage = :message
+        WHERE id = :id AND status IN ('SENDING', 'SENT', 'UNCERTAIN')
+        """
+    )
+    suspend fun markDialogFailed(id: Long, message: String): Int
+
+    @Query(
+        """
+        UPDATE transactions
+        SET status = 'UNCERTAIN', errorMessage = :message
+        WHERE id = :id AND status IN ('SENDING', 'SENT', 'UNCERTAIN')
+        """
+    )
+    suspend fun markDialogUncertain(id: Long, message: String): Int
+
+    /** Finds a dialog-confirmed recharge that a late 913 SMS should attach to, not duplicate. */
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE status = 'CONFIRMED'
+          AND amtelConfirmationRef = 'USSD_DIALOG'
+          AND rechargeNumber = :rechargeNumber
+          AND amount = :amount
+          AND timestamp >= :since
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findDialogConfirmedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity?
+
+    @Query(
+        """
+        UPDATE transactions
+        SET amtelConfirmationRef = :ref
+        WHERE id = :id AND amtelConfirmationRef = 'USSD_DIALOG'
+        """
+    )
+    suspend fun replaceDialogConfirmationRef(id: Long, ref: String): Int
+
+    /** Today's completed and failed transaction counts for the update-in-place summary notification. */
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS completed,
+            COALESCE(SUM(CASE WHEN status IN ('FAILED', 'UNCERTAIN', 'INVALID_AMOUNT', 'MANUAL_REVIEW') THEN 1 ELSE 0 END), 0) AS failed
+        FROM transactions
+        WHERE timestamp >= :startOfDay
+        """
+    )
+    suspend fun getDailyTransactionSummary(startOfDay: Long): DailySummary
+
+    data class DailySummary(
+        val completed: Int,
+        val failed: Int
+    )
+
     data class TodayStats(
         val count: Int,
         val total: Double

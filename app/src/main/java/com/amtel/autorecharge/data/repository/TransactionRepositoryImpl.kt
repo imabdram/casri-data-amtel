@@ -159,6 +159,13 @@ class TransactionRepositoryImpl @Inject constructor(
             stats.count to stats.total
         }
 
+    override suspend fun getDailyTransactionSummary(
+        startOfDay: Long
+    ): TransactionRepository.DailyTransactionSummary = withContext(Dispatchers.IO) {
+        val summary = transactionDao.getDailyTransactionSummary(startOfDay)
+        TransactionRepository.DailyTransactionSummary(summary.completed, summary.failed)
+    }
+
     override fun getActionNeededCount(): Flow<Int> = transactionDao.getActionNeededCount()
 
     override fun observeQueueLength(): Flow<Int> = transactionDao.observeQueueLength()
@@ -240,6 +247,49 @@ class TransactionRepositoryImpl @Inject constructor(
             touchAndEnqueue(id)
         }
     }
+
+    override suspend fun confirmFromUssdDialog(id: Long): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val changed = transactionDao.confirmFromUssdDialog(id) > 0
+            if (changed) touchAndEnqueue(id)
+            changed
+        }
+    }
+
+    override suspend fun markDialogFailed(id: Long, message: String): Boolean =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                val changed = transactionDao.markDialogFailed(id, message) > 0
+                if (changed) touchAndEnqueue(id)
+                changed
+            }
+        }
+
+    override suspend fun markDialogUncertain(id: Long, message: String): Boolean =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                val changed = transactionDao.markDialogUncertain(id, message) > 0
+                if (changed) touchAndEnqueue(id)
+                changed
+            }
+        }
+
+    override suspend fun findDialogConfirmedByRechargeAndAmount(
+        rechargeNumber: String,
+        amount: Double,
+        since: Long
+    ): TransactionEntity? = withContext(Dispatchers.IO) {
+        transactionDao.findDialogConfirmedByRechargeAndAmount(rechargeNumber, amount, since)
+    }
+
+    override suspend fun replaceDialogConfirmationRef(id: Long, ref: String): Boolean =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                val changed = transactionDao.replaceDialogConfirmationRef(id, ref) > 0
+                if (changed) touchAndEnqueue(id)
+                changed
+            }
+        }
 
     private suspend fun touchAndEnqueue(id: Long) {
         val current = transactionDao.getById(id) ?: return

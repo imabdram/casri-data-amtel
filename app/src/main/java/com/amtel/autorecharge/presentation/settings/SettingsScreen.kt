@@ -273,6 +273,14 @@ fun SettingsScreen(
         )
     }
 
+    fun openAccessibilitySettings() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: android.content.ActivityNotFoundException) {
+            openAppSettings()
+        }
+    }
+
     fun openBatterySettings(): Boolean =
         com.amtel.autorecharge.presentation.components.BatterySettingsLauncher.open(context)
 
@@ -511,6 +519,7 @@ fun SettingsScreen(
                         state = state,
                         onOverlayEnabledChange = viewModel::setOverlayEnabled,
                         onOpenOverlaySettings = ::openOverlaySettings,
+                        onOpenAccessibilitySettings = ::openAccessibilitySettings,
                         onOpenBatterySettings = ::openBatterySettings
                     )
                 }
@@ -1206,6 +1215,7 @@ private fun BackgroundOperationContent(
     state: SettingsViewModel.SettingsState,
     onOverlayEnabledChange: (Boolean) -> Unit,
     onOpenOverlaySettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenBatterySettings: () -> Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(CasriSpacing.Compact)) {
@@ -1277,6 +1287,54 @@ private fun BackgroundOperationContent(
             if (!state.overlayPermissionGranted) {
                 TextButton(onClick = onOpenOverlaySettings) { Text("Enable Overlay Permission") }
             }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+            modifier = Modifier.padding(vertical = CasriSpacing.Compact)
+        )
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "USSD dialog confirmation (optional)",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                if (state.ussdDialogAccessibilityEnabled) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = CasriTheme.colors.success,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Enabled",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CasriTheme.colors.success
+                    )
+                } else {
+                    Text(
+                        text = "Optional",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = "Reads the USSD result dialog to confirm a recharge before the SMS arrives, then clicks OK. It does nothing until the recharge queue arms a transaction.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = onOpenAccessibilitySettings) {
+                Text("Open accessibility settings")
+            }
+            Text(
+                text = "Go to Android Settings → Accessibility → casri data amtel and enable the service.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         HorizontalDivider(
