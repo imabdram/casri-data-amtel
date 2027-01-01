@@ -29,6 +29,8 @@ export default function CustomersPage() {
   const [planFilter, setPlanFilter] = useState("ALL");
   const [sort, setSort] = useState("name");
   const [selected, setSelected] = useState<Row | null>(null);
+  const [selectedTx, setSelectedTx] = useState<Row[]>([]);
+  const [txLoading, setTxLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -44,6 +46,18 @@ export default function CustomersPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const openCustomer = useCallback(async (r: Row) => {
+    setSelected(r);
+    setTxLoading(true);
+    try {
+      const data = await api<{ items: Row[] }>("/api/dashboard/data?type=transaction&limit=500");
+      const id = str(r.id);
+      const paying = str(r.payingNumber);
+      setSelectedTx((data.items || []).filter((t) => str(t.customerId) === id || str(t.payingNumber) === paying).slice(0, 10));
+    } catch { setSelectedTx([]); }
+    finally { setTxLoading(false); }
+  }, []);
 
   const filtered = useMemo(() => {
     let list = tab === "customers" ? rows : ignored;
@@ -107,7 +121,7 @@ export default function CustomersPage() {
           {tab === "customers" ? <><th>Name</th><th>Paying</th><th>Recharge</th><th>Plan</th><th>Debt</th><th>Status</th></> : <><th>Number</th><th>Name</th><th>Ignored at</th></>}
         </tr></thead><tbody>
           {tab === "customers" ? filtered.map((r) => (
-            <tr key={str(r.id)} onClick={() => setSelected(r)} style={{ cursor: "pointer" }}>
+            <tr key={str(r.id)} onClick={() => openCustomer(r)} style={{ cursor: "pointer" }}>
               <td style={{ fontWeight: 600 }}>{str(r.name)}</td>
               <td className="mono">{str(r.payingNumber)}</td>
               <td className="mono">{str(r.rechargeNumber)}</td>
@@ -134,7 +148,16 @@ export default function CustomersPage() {
               <div className="card stat"><div className="stat-label">Status</div><div className="stat-value" style={{ fontSize: 18 }}>{selected.isEnabled === false ? "Paused" : "Active"}</div></div>
               <div className="card stat"><div className="stat-label">Plan</div><div className="stat-value" style={{ fontSize: 18 }}>{str(selected.plan)}</div></div>
             </div>
-            <div className="note">History loads from synced transactions.</div>
+            <div style={{ marginTop: 12 }}>
+              <div className="panel-head"><div><h2 style={{ fontSize: 15 }}>History</h2></div></div>
+              {txLoading ? <div className="empty">Loading...</div> : selectedTx.length === 0 ? <div className="empty">No transactions</div> : (
+                <div className="table-wrap"><table><thead><tr><th>When</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                  {selectedTx.map((t) => (
+                    <tr key={str(t.id)}><td className="muted">{fmtDate(t.timestamp || t.updatedAt)}</td><td>{fmtMoney(t.amount)}</td><td><span className="badge">{str(t.status)}</span></td></tr>
+                  ))}
+                </tbody></table></div>
+              )}
+            </div>
           </div>
         </div>
       )}
