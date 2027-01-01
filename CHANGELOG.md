@@ -448,3 +448,5 @@
 - App lock now re-engages after a configurable period without interaction while the app stays open (2 minutes by default), in addition to locking when the app goes to the background. The timeout is adjusted in Settings → App lock.
 
 - The app-lock PIN screen now draws a full themed surface with safe-area insets instead of the bare activity window, so it is readable and consistent in light and dark themes.
+
+- Website control (control-web) rebuilt as an app-style shell: routes for all app tabs, phone-width scaffold with bottom nav, theme tokens, read screens with search/filter/details, and command flows (sync, settings, recharge, retry/approve/dismiss, unknown payment resolve, debt actions, customer add/edit). Phone-side command handlers added for ignored-number changes, debt actions, and transaction dismissal.
