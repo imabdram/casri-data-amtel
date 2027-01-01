@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3 (2027-01-01)
+
+### Changed
+- Bumped app version to 1.4.3 so installed builds report the new version number.
+
 ## 1.3.17 (2026-12-28)
 
 ### Added
