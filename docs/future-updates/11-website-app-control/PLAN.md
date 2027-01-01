@@ -50,18 +50,20 @@ Website can:
 
 ### Phase C - money-moving actions (only after Phase A/B are proven)
 
-Website can request actions that may spend money, but **the phone must confirm and execute locally**:
+Website can request actions that may spend money. The phone executes locally (server never sends USSD):
 
-- Queue a manual recharge for a specific customer/amount (creates a request; Android shows confirmation/notification and uses the normal USSD queue).
-- Retry/approve a review transaction (same rule: phone executes USSD).
+- Queue a manual recharge for a specific customer/amount.
+- Retry/approve a review transaction.
+
+**User decision:** no approval/confirmation step required on the phone for website actions. This is risky (a wrong/mistaken command can spend money automatically), so commands must be tightly authorized, logged, short-lived, and easy to cancel.
 
 No website action may send USSD directly. The phone that holds the Amtel card and payment wallet remains the executor.
 
 ## Non-goals / safety rules
 
 - No raw SMS body, no Amtel PIN, no SIM subscription IDs, no auth secrets stored on the website or in sync payloads.
-- No remote USSD execution from the server. Server stores *requests*, Android executes after local gates pass.
-- No silent money movement. Every recharge request requires an explicit operator action on the phone (or a clearly logged pre-approved policy, default off).
+- No remote USSD execution from the server. Server stores *requests/commands*, Android executes after local gates pass.
+- **Money movement safety (user-confirmed choice):** no phone confirmation screen for website actions. Because this is risky, money commands must be account/device authorized, audited, idempotent, short-lived (expire quickly), target one device only, and cancellable before pickup.
 - Core SMS/USSD/recharge keeps working offline.
 - Account isolation: every query/command scoped by `account_id` and authorized session/device.
 - Device removal/revocation keeps existing behavior (stop automation, clear local data after safe settle).
@@ -224,13 +226,17 @@ Rules:
 - **Which device gets commands:** user chooses the command device in app settings (one device, or all devices for safe commands). Default/fallback = last login active device for that account. Do not auto-switch the selected command device until the user changes it manually; if the selected device is unavailable/removed, fall back to the last login active device.
 - **Money command target:** money commands always go to one device only (the selected command device, or fallback last login active device). Never send the same money command to all devices.
 - **Logout/device behavior:** confirmed. When a user logs out, the device is auto-removed from the account's active device list and all local app data is removed (customers, transactions, unknown payments, outbox, PIN, SIM/settings, everything). Wipe happens only after safe settle (no wipe while USSD/queued/sending/awaiting-confirmation work is active) and must not leave orphaned access.
-- **Money actions from website:** yes, all money actions allowed in phase C (queue recharge, retry/approve review), but the phone must confirm and execute locally. Server never sends USSD.
+- **Money actions from website:** yes, all money actions allowed in phase C (queue recharge, retry/approve review). Phone executes locally and server never sends USSD. **No phone confirmation/approval required** (user decision; risky — use strict auth, audit, one-device target, short expiry, cancel).
 - **Settings:** support everything possible safely: account-default settings + device-local settings/override where needed (command device choice is device-local; master switch/review defaults can be account-level with clear device behavior).
 - **Settings apply timing:** simple — settings/commands apply when the phone syncs/checks in.
 - **Background sync:** app must sync automatically even when closed (WorkManager/background checks as OS allows) so website control works. Add push notifications later for faster command pickup.
 
-## Open decisions (small details to confirm before building)
+## Decisions (confirmed, details)
 
-- Money command expiry time (example: expire if not confirmed/executed within 10 minutes)?
-- For "retry/approve review" from website, should the phone show the normal confirmation screen before sending USSD (recommended: yes, same as queue recharge)?
+- **Money command expiry:** 2 minutes (short). If not picked up/executed within 2 minutes, command expires.
+- **Phone confirmation:** none. Website actions do not need approval/confirmation on the phone (user decision). Keep strict safety controls: one-device money target, audit log, idempotency, expiry, and cancel.
+
+## Open decisions
+
+- None right now (confirm before implementation if requirements change).
 

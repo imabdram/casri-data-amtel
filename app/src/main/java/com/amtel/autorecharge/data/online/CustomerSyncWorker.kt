@@ -19,6 +19,8 @@ class CustomerSyncWorker(
             applicationContext,
             CustomerSyncWorkerEntryPoint::class.java
         )
+        // Pull/apply website commands first (best effort), then run normal sync.
+        runCatching { dependencies.deviceCommandProcessor().pullAndExecute() }
         return when (performBackgroundSync(dependencies.customerSyncRepository())) {
             CustomerSyncAttempt.RETRY -> Result.retry()
             CustomerSyncAttempt.SUCCESS,
@@ -36,4 +38,5 @@ internal suspend fun performBackgroundSync(repository: CustomerSyncRepository): 
 @InstallIn(SingletonComponent::class)
 interface CustomerSyncWorkerEntryPoint {
     fun customerSyncRepository(): CustomerSyncRepository
+    fun deviceCommandProcessor(): DeviceCommandProcessor
 }

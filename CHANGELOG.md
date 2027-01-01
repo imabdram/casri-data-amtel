@@ -9,6 +9,16 @@
 ### Fixed
 - **Customers Select mode bar:** Fixed the list container (`Modifier.fillMaxSize()` → `Modifier.weight(1f).fillMaxWidth()`) so the bulk actions bar is visible at the bottom of the screen.
 
+## 1.4.0 (2027-01-01)
+
+### Added
+- Website control (Phase A/B/C foundation): new `control-web` dashboard (same app login, own-account only, mobile responsive) to view synced customers/transactions/payments/devices and send phone commands (sync now, resync, account settings, dismiss unknown payment, queue recharge, retry/approve review). Commands are account-scoped, audited, cancellable, one-device for money actions, 2-minute money expiry, and executed locally by the phone (server never sends USSD). No phone confirmation for website actions (user-selected, risky).
+- Android command pickup/execution: background sync now pulls/acks website commands and applies supported actions (master switch, customer upsert, unknown-payment dismiss, queue recharge/review action).
+- DB migration `0010_device_commands` for command/settings/device-target tables (same Neon DB).
+
+### Notes
+- Requires DB migration + Vercel deploy of `control-web` (same env vars as admin-web) and this/newer APK on the target phone. Old APKs keep working for normal sync but cannot execute website commands.
+
 ## Unreleased
 
 - **Customer debt fixes and UI:** added **Add debt** (increment), **Record payment**, and **Set balance** debt actions with previews and confirmation dialogs, plus a **Debt balance (USD)** field in the Add/Edit customer form that records an audit event when changed. Debt reversal now applies the inverse of the old event change, keeps newer debt events intact, and cannot reverse the same event twice (new `debt_events.reversedEventId`, Room migration 16→17). Incoming overpayments now split into a `DEBT_APPLIED` row for the debt part and a `MANUAL_REVIEW` row for the excess, and the transaction plus debt update commit together. Customer details now show a full-width **Edit** button first, then **Recharge now / Debt**, then **Delete / History**. The debt overview has debtor search. Full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.

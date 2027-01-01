@@ -1,0 +1,192 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireDatabase } from "@/lib/database";
+import {
+  authCookieHeader,
+  decodeAuthCookies,
+  encodeAuthCookies,
+} from "@/lib/auth-cookies.mjs";
+import { managedAuthUnavailable } from "@/lib/managed-auth-failures.mjs";
+import { operatorAccessFailure } from "@/lib/operator-access.mjs";
+import { isSameOrigin } from "@/lib/request-guards.mjs";
+
+export { authCookieHeader, decodeAuthCookies, encodeAuthCookies };
+
+export type AuthCookieMap = Record<string, string>;
+export type AuthUser = { id: string; email: string; name?: string; emailVerified: boolean };
+export type OperatorPrincipal = { id: string; email: string; username: string; accountId: string; status: string; passwordChangeRequired: boolean };
+
+const cookieName = process.env.CONTROL_SESSION_COOKIE || "casri_control_session";
+
+export const NEON_AUTH_REQUEST_TIMEOUT_MS = 15_000;
+
+export class NeonAuthTimeoutError extends Error {
+  constructor(path: string) {
+    super(`Managed auth request timed out: ${path}`);
+    this.name = "NeonAuthTimeoutError";
+  }
+}
+
+export function authBaseUrl() {
+  const value = process.env.NEON_AUTH_BASE_URL?.trim();
+  if (!value) throw new Error("Neon Managed Better Auth is not configured.");
+  const url = new URL(value);
+  if (url.protocol !== "https:" && process.env.NODE_ENV === "production") {
+    throw new Error("NEON_AUTH_BASE_URL must use HTTPS in production.");
+  }
+  return value.replace(/\/$/, "");
+}
+
+export function getCookieName() {
+  return cookieName;
+}
+
+export function cookieMapFromAuthResponse(response: Response): AuthCookieMap {
+  const lines = response.headers.getSetCookie?.() ?? [];
+  const cookies: AuthCookieMap = {};
+  for (const line of lines) {
+    const pair = line.split(";", 1)[0];
+    const separator = pair.indexOf("=");
+    if (separator > 0) cookies[pair.slice(0, separator)] = pair.slice(separator + 1);
+  }
+  return cookies;
+}
+
+export function attachAuthCookies(response: NextResponse, cookies: AuthCookieMap) {
+  if (Object.keys(cookies).length === 0) return response;
+  response.cookies.set(cookieName, encodeAuthCookies(cookies), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+  return response;
+}
+
+function requestCookies(request: NextRequest): AuthCookieMap {
+  return decodeAuthCookies(request.cookies.get(cookieName)?.value);
+}
+
+export async function neonAuthRequest(
+  path: string,
+  options: {
+    cookies?: AuthCookieMap;
+    method?: string;
+    body?: unknown;
+    headers?: HeadersInit;
+    timeoutMs?: number;
+  } = {},
+) {
+  const headers = new Headers({ accept: "application/json" });
+  new Headers(options.headers).forEach((value, key) => headers.set(key, value));
+  if (options.cookies && Object.keys(options.cookies).length) {
+    headers.set("cookie", authCookieHeader(options.cookies));
+  }
+  if (options.body !== undefined) headers.set("content-type", "application/json");
+
+  const timeoutMs = options.timeoutMs ?? NEON_AUTH_REQUEST_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(`${authBaseUrl()}/${path.replace(/^\//, "")}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: "no-store",
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new NeonAuthTimeoutError(path);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type AuthLookup = { user: AuthUser | null; unavailable: boolean };
+
+export async function lookupAuthUserFromCookies(
+  cookies: AuthCookieMap,
+  origin?: string,
+): Promise<AuthLookup> {
+  if (!Object.keys(cookies).length) return { user: null, unavailable: false };
+  try {
+    const response = await neonAuthRequest("get-session", {
+      cookies,
+      headers: origin ? { Origin: origin } : undefined,
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      return {
+        user: null,
+        unavailable: managedAuthUnavailable(response, body) || (response.status !== 401 && response.status !== 403),
+      };
+    }
+    const json = await response.json();
+    const user = json?.user;
+    if (typeof user?.id !== "string" || typeof user?.email !== "string") {
+      return { user: null, unavailable: false };
+    }
+    return {
+      unavailable: false,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: typeof user.name === "string" ? user.name : undefined,
+        emailVerified: user.emailVerified === true,
+      },
+    };
+  } catch {
+    return { user: null, unavailable: true };
+  }
+}
+
+export async function getAuthUser(request: NextRequest): Promise<AuthUser | null> {
+  return (await lookupAuthUserFromCookies(requestCookies(request), request.nextUrl.origin)).user;
+}
+
+export type OperatorAccessFailure =
+  | "authentication_required"
+  | "auth_unavailable"
+  | "account_access_denied"
+  | "account_suspended"
+  | "account_inactive"
+  | "password_change_required";
+
+export type OperatorAccess =
+  | { ok: true; operator: OperatorPrincipal }
+  | { ok: false; reason: OperatorAccessFailure };
+
+export async function resolveOperatorAccess(
+  request: NextRequest,
+  allowPasswordChange = false,
+): Promise<OperatorAccess> {
+  const authorization = request.headers.get("authorization") ?? "";
+  const encoded = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const cookies = encoded ? decodeAuthCookies(encoded) : requestCookies(request);
+  const lookup = await lookupAuthUserFromCookies(cookies, request.nextUrl.origin);
+  if (lookup.unavailable) return { ok: false, reason: "auth_unavailable" };
+  const user = lookup.user;
+  if (!user) return { ok: false, reason: "authentication_required" };
+  const sql = requireDatabase();
+  const [operator] = await sql<OperatorPrincipal[]>`
+    select auth_user_id as id, email::text, username::text, account_id as "accountId", status,
+      password_change_required as "passwordChangeRequired"
+    from app.account_members
+    where auth_user_id = ${user.id}
+    limit 1
+  `;
+  const failure = operatorAccessFailure(operator, { allowPasswordChange });
+  if (failure) return { ok: false, reason: failure as OperatorAccessFailure };
+  return { ok: true, operator };
+}
+
+export function isSameOriginRequest(request: NextRequest) {
+  return isSameOrigin(request.headers.get("origin"), request.nextUrl.origin);
+}
+
+export function clearAuthCookie(response: NextResponse) {
+  response.cookies.set(cookieName, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  return response;
+}
