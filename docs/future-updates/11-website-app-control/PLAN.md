@@ -233,10 +233,9 @@ Rules:
 
 ## Decisions (confirmed, details)
 
-- **Money command expiry:** 2 minutes (short). If not picked up/executed within 2 minutes, command expires.
+- **Money command expiry:** 20 minutes, covering the phone's 15-minute background sync (push notifications are still future work). Safe commands use the same 20-minute window.
 - **Phone confirmation:** none. Website actions do not need approval/confirmation on the phone (user decision). Keep strict safety controls: one-device money target, audit log, idempotency, expiry, and cancel.
 
 ## Open decisions
 
 - None right now (confirm before implementation if requirements change).
-

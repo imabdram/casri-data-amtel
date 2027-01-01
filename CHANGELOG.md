@@ -12,7 +12,7 @@
 ## 1.4.0 (2027-01-01)
 
 ### Added
-- Website control (Phase A/B/C foundation): new `control-web` dashboard (same app login, own-account only, mobile responsive) to view synced customers/transactions/payments/devices and send phone commands (sync now, resync, account settings, dismiss unknown payment, queue recharge, retry/approve review). Commands are account-scoped, audited, cancellable, one-device for money actions, 2-minute money expiry, and executed locally by the phone (server never sends USSD). No phone confirmation for website actions (user-selected, risky).
+- Website control (Phase A/B/C foundation): new `control-web` dashboard (same app login, own-account only, mobile responsive) to view synced customers/transactions/payments/devices and send phone commands (sync now, resync, account settings, dismiss unknown payment, queue recharge, retry/approve review). Commands are account-scoped, audited, cancellable, one-device for money actions, 20-minute expiry, and executed locally by the phone (server never sends USSD). No phone confirmation for website actions (user-selected, risky).
 - Android command pickup/execution: background sync now pulls/acks website commands and applies supported actions (master switch, customer upsert, unknown-payment dismiss, queue recharge/review action).
 - DB migration `0010_device_commands` for command/settings/device-target tables (same Neon DB).
 
@@ -22,6 +22,7 @@
 ### Fixed
 - Website sign-in: both `control-web` and `admin-web` login routes now send the site's trusted `Origin` on the Neon Auth `sign-in/email` request. Neon Auth rejects sign-in requests without it (`MISSING_OR_NULL_ORIGIN`), which produced "Sign-in is temporarily unavailable. Check the managed-auth configuration."
 - Website commands: command payloads, command results and account settings are now stored as real JSONB values instead of double-encoded JSON strings. The phone receives a real command payload object; executing website recharge still requires the v1.4.0 APK on the target phone.
+- Website command expiry: money commands and safe commands now expire after 20 minutes (previously 2 and 10 minutes) so the phone's 15-minute background sync can pick them up; website copy updated.
 
 ## Unreleased
 

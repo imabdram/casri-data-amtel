@@ -195,7 +195,7 @@ export default function Home() {
         <div className="page-head">
           <div>
             <h1>Control dashboard</h1>
-            <p>See your synced data and send commands to your phone. Money commands go to one device and expire in 2 minutes.</p>
+          <p>See your synced data and send commands to your phone. Money commands go to one device and expire in 20 minutes.</p>
           </div>
           <button className="btn" onClick={() => runAction(async () => { await refreshAll(); })} disabled={busy}>Refresh</button>
         </div>
@@ -252,7 +252,7 @@ export default function Home() {
                 <button className="btn" onClick={() => sendCommand("sync_now")} disabled={busy}>Sync now</button>
                 <button className="btn" onClick={() => sendCommand("resync", {}, "Resync will ask the phone to resync. Continue?")} disabled={busy}>Resync</button>
               </div>
-              <div className="note">Money commands always go to one device only. No phone confirmation (your choice). Commands expire in 2 minutes.</div>
+                <div className="note">Money commands always go to one device only. No phone confirmation (your choice). Commands expire in 20 minutes.</div>
             </div>
 
             <div className="panel-head"><div><h2>Account settings</h2><p>Saved on website; phone applies when it checks in.</p></div></div>
@@ -313,7 +313,7 @@ function DataTable({ type, rows, onCommand, busy }: { type: DataType; rows: Reco
           if (!amount) return;
           const n = Number(amount);
           if (!Number.isFinite(n) || n <= 0) return alert("Invalid amount");
-          void onCommand("queue_recharge", { customerId: str(r.id), amount: n }, `Send recharge $${n} to ${str(r.name)} now? Executes on phone (no confirmation), expires in 2 minutes.`);
+                                          void onCommand("queue_recharge", { customerId: str(r.id), amount: n }, `Send recharge $${n} to ${str(r.name)} now? Executes on phone (no confirmation), expires in 20 minutes.`);
         }}>Recharge</button></td>
       </tr>
     ))}</tbody></table>;

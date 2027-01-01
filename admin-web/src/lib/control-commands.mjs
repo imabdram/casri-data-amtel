@@ -12,9 +12,10 @@ export const SAFE_COMMAND_TYPES = new Set([COMMAND_TYPES.SYNC_NOW, COMMAND_TYPES
 export const MONEY_COMMAND_TYPES = new Set([COMMAND_TYPES.QUEUE_RECHARGE, COMMAND_TYPES.REVIEW_ACTION]);
 export const ALL_COMMAND_TYPES = new Set([...SAFE_COMMAND_TYPES, ...MONEY_COMMAND_TYPES]);
 
-// Money commands expire quickly (user decision: 2 minutes).
-export const MONEY_COMMAND_TTL_MS = 2 * 60 * 1000;
-export const SAFE_COMMAND_TTL_MS = 10 * 60 * 1000;
+// The phone only checks for commands on its 15-minute background sync, so commands must
+// outlive that interval until a push wake-up exists.
+export const MONEY_COMMAND_TTL_MS = 20 * 60 * 1000;
+export const SAFE_COMMAND_TTL_MS = 20 * 60 * 1000;
 
 export const ALLOWED_SETTINGS = new Set([
   "master_enabled",

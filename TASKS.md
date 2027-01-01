@@ -2,7 +2,7 @@
 
 ## Completed
 
-- [x] Fixed website command JSONB encoding: command payloads, command results, account settings and command-target values now use `sql.json(...)` instead of `JSON.stringify(...)::jsonb`, so the phone receives a real payload object. Verified a JSONB round-trip stores an object and both sites type-check. Website recharge still requires the v1.4.0 APK on the target phone (current devices are on 1.3.x); the 2-minute money-command TTL versus 15-minute background sync remains a constraint.
+- [x] Fixed website command JSONB encoding: command payloads, command results, account settings and command-target values now use `sql.json(...)` instead of `JSON.stringify(...)::jsonb`, so the phone receives a real payload object. Verified a JSONB round-trip stores an object and both sites type-check. Raised money and safe command expiry from 2/10 minutes to 20 minutes so commands survive the phone's 15-minute background sync; website copy and PLAN.md updated. Website recharge still requires the v1.4.0 APK on the target phone (current devices are on 1.3.x).
 
 - [x] Fixed website sign-in after Neon Auth began rejecting `sign-in/email` without an Origin: both `control-web` and `admin-web` login routes now send `Origin: request.nextUrl.origin`. Direct Neon Auth check: no Origin returns 403 `MISSING_OR_NULL_ORIGIN`; a trusted Origin returns the normal 401 for a bad password. TypeScript checks passed and both production sites deployed the fix.
 
