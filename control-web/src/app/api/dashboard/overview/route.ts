@@ -21,12 +21,20 @@ export async function GET(request: NextRequest) {
   const entityCounts = await sql<{ entity_type: string; count: number }[]>`
     select entity_type, count(*)::int as count
     from (
-      select distinct on (entity_type, entity_id) entity_type, entity_id, operation
+      select distinct on (entity_type, entity_id) entity_type, entity_id, operation, payload
       from app.sync_events
       where account_id = ${accountId}
       order by entity_type, entity_id, entity_version desc, sequence desc
     ) latest
     where operation = 'upsert'
+      and not (
+        entity_type = 'unknown_payment'
+        and coalesce(payload->>'isDismissed', 'false') = 'true'
+      )
+      and not (
+        entity_type = 'customer'
+        and coalesce(payload->>'deleted', 'false') = 'true'
+      )
     group by entity_type
     order by entity_type
   `;
