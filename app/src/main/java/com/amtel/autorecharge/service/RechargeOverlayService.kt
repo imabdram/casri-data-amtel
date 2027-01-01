@@ -156,7 +156,7 @@ class RechargeOverlayService : Service() {
     }
 
     private fun formatSeconds(remainingMs: Long): String =
-        String.format(Locale.US, "Sending in %ds", ((remainingMs + 999) / 1000).toInt())
+        String.format(Locale.US, "%ds", ((remainingMs + 999) / 1000).toInt())
 
     private fun formatAmount(amount: Double): String =
         if (amount % 1.0 == 0.0) {

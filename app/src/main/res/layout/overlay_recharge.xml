@@ -70,8 +70,9 @@
             android:layout_weight="1"
             android:layout_marginStart="16dp"
             android:gravity="end"
-            android:textColor="#CCFFFFFF"
-            android:textSize="14sp"
+            android:textColor="@color/casri_overlay_text_secondary"
+            android:textSize="16sp"
+            android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"/>
 
