@@ -19,6 +19,9 @@
 ### Notes
 - Requires DB migration + Vercel deploy of `control-web` (same env vars as admin-web) and this/newer APK on the target phone. Old APKs keep working for normal sync but cannot execute website commands.
 
+### Fixed
+- Website sign-in: both `control-web` and `admin-web` login routes now send the site's trusted `Origin` on the Neon Auth `sign-in/email` request. Neon Auth rejects sign-in requests without it (`MISSING_OR_NULL_ORIGIN`), which produced "Sign-in is temporarily unavailable. Check the managed-auth configuration."
+
 ## Unreleased
 
 - **Customer debt fixes and UI:** added **Add debt** (increment), **Record payment**, and **Set balance** debt actions with previews and confirmation dialogs, plus a **Debt balance (USD)** field in the Add/Edit customer form that records an audit event when changed. Debt reversal now applies the inverse of the old event change, keeps newer debt events intact, and cannot reverse the same event twice (new `debt_events.reversedEventId`, Room migration 16→17). Incoming overpayments now split into a `DEBT_APPLIED` row for the debt part and a `MANUAL_REVIEW` row for the excess, and the transaction plus debt update commit together. Customer details now show a full-width **Edit** button first, then **Recharge now / Debt**, then **Delete / History**. The debt overview has debtor search. Full unit suite, `assembleDebug`, and `assembleDebugAndroidTest` pass; device visual verification is pending.
