@@ -1,6 +1,6 @@
 # Database
 
-Room database version **17**, schema exported to `app/schemas`.
+Room database version **18**, schema exported to `app/schemas`.
 
 For how the app reads and writes these records, handles duplicate SMS and external recharge review, and scopes backups, see [IMPLEMENTED_LOGIC.md](IMPLEMENTED_LOGIC.md).
 
@@ -38,7 +38,7 @@ Customer create/update/delete and the matching outbox event commit in one Room t
 
 ## `debt_events`
 
-Local audit trail for customer debt changes. The authoritative balance is `customers.debtAmount`, which syncs with the customer; debt events are local only.
+Audit trail for customer debt changes. The authoritative balance is `customers.debtAmount`, which syncs with the customer; debt events also sync as the `debt_event` entity type so other devices see the same history.
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -52,6 +52,10 @@ Local audit trail for customer debt changes. The authoritative balance is `custo
 | note | String? | Optional operator note |
 | transactionId | Long? | Source transaction when the event came from a payment |
 | reversedEventId | Long? | Set on a `REVERSAL` event to the event it undoes; prevents double reversal |
+| syncId | String | Stable UUID shared across devices |
+| syncVersion | Int | Per-event synchronization version |
+| updatedAt | Long | Last local or remote edit time, epoch millis |
+| deletedAt | Long? | Tombstone time |
 
 Migration 16→17 adds `debt_events.reversedEventId`. Existing events keep their balance and get a null value.
 

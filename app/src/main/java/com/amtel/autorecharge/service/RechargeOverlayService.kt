@@ -114,6 +114,17 @@ class RechargeOverlayService : Service() {
 
         windowManager?.addView(overlayView, params)
 
+        // A short vibration tells the operator that the recharge countdown started.
+        runCatching {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                vibrator?.vibrate(android.os.VibrationEffect.createOneShot(100, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(100)
+            }
+        }
+
         val countdownView = overlayView?.findViewById<TextView>(R.id.overlayCountdown)
         val progressView = overlayView?.findViewById<ProgressBar>(R.id.overlayProgress)
         countdownJob = CoroutineScope(Dispatchers.Main).launch {
@@ -128,6 +139,9 @@ class RechargeOverlayService : Service() {
                 progressView?.progress =
                     ((1f - elapsedMs.toFloat() / totalMs) * 100).toInt().coerceIn(0, 100)
             }
+            countdownView?.text = "Sent"
+            progressView?.progress = 100
+            delay(1000)
             removeOverlay()
         }
     }
@@ -142,7 +156,7 @@ class RechargeOverlayService : Service() {
     }
 
     private fun formatSeconds(remainingMs: Long): String =
-        String.format(Locale.US, "%02ds", ((remainingMs + 999) / 1000).toInt())
+        String.format(Locale.US, "Sending in %ds", ((remainingMs + 999) / 1000).toInt())
 
     private fun formatAmount(amount: Double): String =
         if (amount % 1.0 == 0.0) {

@@ -68,7 +68,7 @@ USB install scripts and release publishing commands are documented in [dev-tools
 
 ## Project Layout
 
-See `CORE_APP_PLAN.md` for the product plan. Use `IMPLEMENTED_LOGIC.md` as the current code-behavior reference; planning and design documents are proposals unless the implementation audit confirms them. `DEEPSEEK_MASTER_HANDOFF.md` and `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` are historical implementation briefs. `PLAN_ALIGNMENT_AUDIT.md` records alignment and known gaps. Detailed references include `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `UX_INSPECTION.md`, `UI_DESIGN_PLAN.md`, and `ULTRA_RESPONSIVE_PLAN.md`.
+See `docs/planning/CORE_APP_PLAN.md` for the product plan. Use `IMPLEMENTED_LOGIC.md` as the current code-behavior reference; planning and design documents are proposals unless the implementation audit confirms them. `docs/planning/DEEPSEEK_MASTER_HANDOFF.md` and `docs/planning/DEEPSEEK_IMPLEMENTATION_SEQUENCE.md` are historical implementation briefs. `docs/planning/PLAN_ALIGNMENT_AUDIT.md` records alignment and known gaps. Detailed references include `ARCHITECTURE.md`, `DATABASE.md`, `SMS_FORMATS.md`, `USSD_FLOW.md`, `docs/audits/UX_INSPECTION.md`, `docs/planning/UI_DESIGN_PLAN.md`, and `docs/planning/ULTRA_RESPONSIVE_PLAN.md`.
 
 ## Performance measurement
 

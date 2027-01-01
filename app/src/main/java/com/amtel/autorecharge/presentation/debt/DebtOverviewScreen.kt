@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
+import com.amtel.autorecharge.presentation.components.CallValueButton
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
 import com.amtel.autorecharge.presentation.components.CasriLoadingState
@@ -238,13 +239,21 @@ private fun DebtorRow(customer: CustomerEntity) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${customer.plan.displayName()} · ${customer.payingNumber}",
+                    text = "${customer.plan.displayName()} · Pay ${customer.payingNumber}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Recharge ${customer.rechargeNumber}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            CallValueButton(number = customer.payingNumber)
             Text(
                 text = formatMoneyExact(customer.debtAmount),
                 style = MaterialTheme.typography.titleMedium,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.4 (unreleased)
+
+- Debt history now syncs across devices: `debt_events` are uploaded as the `debt_event` entity type and applied on other phones, so debt payment/set/add/reversal history is visible everywhere. Debt events are also cleared on account switch.
+
 ## 1.4.3 (2027-01-01)
 
 ### Changed

@@ -15,16 +15,16 @@ Read these files completely:
 - `AGENTS.md`
 - `README.md`
 - `TASKS.md`
-- `CORE_APP_PLAN.md`
-- `PLAN_ALIGNMENT_AUDIT.md`
-- `UX_INSPECTION.md`
-- `UI_DESIGN_PLAN.md`
-- `ULTRA_RESPONSIVE_PLAN.md`
+- `docs/planning/CORE_APP_PLAN.md`
+- `docs/planning/PLAN_ALIGNMENT_AUDIT.md`
+- `docs/audits/UX_INSPECTION.md`
+- `docs/planning/UI_DESIGN_PLAN.md`
+- `docs/planning/ULTRA_RESPONSIVE_PLAN.md`
 - `ARCHITECTURE.md`
 - `DATABASE.md`
 - `SMS_FORMATS.md`
 - `USSD_FLOW.md`
-- `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md`
+- `docs/planning/DEEPSEEK_IMPLEMENTATION_SEQUENCE.md`
 
 The alignment audit is authoritative for what is implemented versus only planned.
 
@@ -180,7 +180,7 @@ After each phase:
 - run targeted tests;
 - run the required build/test command;
 - update `TASKS.md` and `CHANGELOG.md` when behavior changes;
-- update `PLAN_ALIGNMENT_AUDIT.md`;
+- update `docs/planning/PLAN_ALIGNMENT_AUDIT.md`;
 - report changed files and remaining risks;
 - do not claim performance gains without measurements.
 
@@ -218,7 +218,7 @@ Do not initiate a real recharge. If a manual live test is necessary, stop and re
 
 The product is complete only when:
 
-- all high-priority findings in `PLAN_ALIGNMENT_AUDIT.md` are resolved;
+- all high-priority findings in `docs/planning/PLAN_ALIGNMENT_AUDIT.md` are resolved;
 - Add Customer is safe and easy;
 - Settings clearly communicates readiness;
 - the UI has consistent professional styling;

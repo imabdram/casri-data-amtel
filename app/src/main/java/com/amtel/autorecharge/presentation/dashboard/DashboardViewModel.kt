@@ -151,8 +151,10 @@ class DashboardViewModel @Inject constructor(
         // What changed since the last time this phone looked at the Dashboard. The timestamp is
         // advanced immediately, so the strip appears once per visit, not on every recomposition.
         viewModelScope.launch {
+            val accountId = sessionStore.get()?.accountId ?: "anonymous"
             val prefs = application.getSharedPreferences(VISIT_PREFERENCES, Context.MODE_PRIVATE)
-            val lastVisitAt = prefs.getLong(KEY_LAST_VISIT_AT, 0L)
+            val key = "${KEY_LAST_VISIT_AT}_$accountId"
+            val lastVisitAt = prefs.getLong(key, 0L)
             if (lastVisitAt > 0L) {
                 val stats = transactionRepository.getSinceStats(lastVisitAt)
                 val unknownPayments = unknownPaymentRepository.countActiveSince(lastVisitAt)
@@ -167,7 +169,7 @@ class DashboardViewModel @Inject constructor(
                     )
                 }
             }
-            prefs.edit().putLong(KEY_LAST_VISIT_AT, System.currentTimeMillis()).apply()
+            prefs.edit().putLong(key, System.currentTimeMillis()).apply()
         }
     }
 
@@ -184,6 +186,29 @@ class DashboardViewModel @Inject constructor(
 
     fun syncNow() {
         viewModelScope.launch { customerSyncRepository.syncNow() }
+    }
+
+    fun dismissSinceLastVisit() {
+        _state.value = _state.value.copy(sinceLastVisit = null)
+    }
+
+    fun refreshSinceLastVisit() {
+        val current = _state.value.sinceLastVisit ?: return
+        viewModelScope.launch {
+            val stats = transactionRepository.getSinceStats(current.at)
+            val unknownPayments = unknownPaymentRepository.countActiveSince(current.at)
+            if (stats.total > 0 || unknownPayments > 0) {
+                _state.value = _state.value.copy(
+                    sinceLastVisit = current.copy(
+                        recharges = stats.total,
+                        confirmedRecharges = stats.confirmed,
+                        unknownPayments = unknownPayments
+                    )
+                )
+            } else {
+                _state.value = _state.value.copy(sinceLastVisit = null)
+            }
+        }
     }
 
     /**

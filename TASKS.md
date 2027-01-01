@@ -2,6 +2,16 @@
 
 ## Completed
 
+- [x] Made debt history sync across devices: added the `debt_event` sync entity type, sync fields and migration 17→18, outbox writes in `DebtRepositoryImpl`, applier support, account-switch cleanup, and server contract allowlist. Debt balance already synced via the customer; events now sync too.
+
+- [x] Bumped app version to 1.4.3: created commit + tag `v1.4.3` on top of v1.4.2 so `versions.gradle.kts` auto-derive now reports `versionName=1.4.3` / `versionCode=166`; rebuilt debug and release APKs (both metadata verified). Fixes "still see the old number" after install.
+
+- [x] Re-audited the app, control-web and admin-web code and rewrote `docs/audits/BUGS_AND_ERRORS.md` (2027-01-01) in plain language: 19 open bugs, with debt reversal (old BUG-01) marked fixed. New findings include app-lock bypass with another account's password, app-lock state saved across process death, missing customer link on synced transactions, website "link unknown payment" command unsupported on the phone, 15-minute command delay and claimed commands lost after ack failure, silent manual recharge drop, missing debt_events cleanup on account switch, unvalidated web recharge target/amount, and notification taps ignoring the destination. Review only; no code changed, no build or tests run.
+
+- [x] Rewrote `docs/future-updates/11-website-app-control/PLAN.md` so the control website is a full screen-for-screen copy of the app: same five tabs, same detail screens, same dialogs/sheets, same theme tokens and copy, with phone-only items (permissions, SIM, app lock, USSD, contacts, update check) given fixed read-only replacements. Plan only; no code changed.
+
+- [x] Organized repository root: moved planning docs (`CORE_APP_PLAN.md`, `UI_DESIGN_PLAN.md`, `ULTRA_RESPONSIVE_PLAN.md`, `PROJECT.md`, `DEEPSEEK_MASTER_HANDOFF.md`, `DEEPSEEK_IMPLEMENTATION_SEQUENCE.md`, `PLAN_ALIGNMENT_AUDIT.md`) to `docs/planning/`, audit reports (`UX_AUDIT_2026-12-16.md`, `UX_INSPECTION.md`, `BUGS_AND_ERRORS.md`) to `docs/audits/`, and the icon image to `docs/assets/`. Updated every reference in docs, README, TASKS and release scripts. Only the canonical docs named in `AGENTS.md` remain at the root.
+
 - [x] Fixed website command JSONB encoding: command payloads, command results, account settings and command-target values now use `sql.json(...)` instead of `JSON.stringify(...)::jsonb`, so the phone receives a real payload object. Verified a JSONB round-trip stores an object and both sites type-check. Raised money and safe command expiry from 2/10 minutes to 20 minutes so commands survive the phone's 15-minute background sync; website copy and PLAN.md updated. Website recharge still requires the v1.4.0 APK on the target phone (current devices are on 1.3.x).
 
 - [x] Fixed website sign-in after Neon Auth began rejecting `sign-in/email` without an Origin: both `control-web` and `admin-web` login routes now send `Origin: request.nextUrl.origin`. Direct Neon Auth check: no Origin returns 403 `MISSING_OR_NULL_ORIGIN`; a trusted Origin returns the normal 401 for a bad password. TypeScript checks passed and both production sites deployed the fix.
@@ -352,7 +362,7 @@
 - [x] Implement approved performance data-access and state-flow optimizations without changing transaction validation or duplicate protection
 - [ ] Manual end-to-end verification on a physical device (requires human approval and non-production test recharge data)
 - [x] Polish recharge overlay: rounded card, customer/Amtel/amount/plan context, large countdown, prominent Cancel
-- [x] Complete UX inspection and document prioritized recommendations in `UX_INSPECTION.md`
+- [x] Complete UX inspection and document prioritized recommendations in `docs/audits/UX_INSPECTION.md`
 - [ ] Daily-use responsiveness pass: measure and improve startup/first useful content, Add Customer readiness/save, failed-attempt discovery/actions, transaction search/first content, and long-list scrolling; see `docs/future-updates/02-performance/00_APP_PERFORMANCE_PLAN.md`
 - [ ] Optional: add ZAAD parser refinement once real sample SMS are captured; EVCPLUS parser coverage is complete.
 - [x] Add user-triggered GitHub Release update checking and APK download link in Settings

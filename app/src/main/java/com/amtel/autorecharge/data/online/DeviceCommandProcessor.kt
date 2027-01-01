@@ -6,8 +6,11 @@ import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.repository.CustomerRepository
 import com.amtel.autorecharge.domain.repository.CustomerSyncRepository
+import com.amtel.autorecharge.domain.repository.DebtRepository
+import com.amtel.autorecharge.domain.repository.IgnoredNumberRepository
 import com.amtel.autorecharge.domain.repository.TransactionRepository
 import com.amtel.autorecharge.domain.repository.UnknownPaymentRepository
+import com.amtel.autorecharge.domain.model.TransactionStatus
 import com.amtel.autorecharge.domain.usecase.ExecuteRechargeUseCase
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
@@ -24,7 +27,9 @@ class DeviceCommandProcessor @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val unknownPaymentRepository: UnknownPaymentRepository,
     private val customerSyncRepository: CustomerSyncRepository,
-    private val executeRechargeUseCase: ExecuteRechargeUseCase
+    private val executeRechargeUseCase: ExecuteRechargeUseCase,
+    private val ignoredNumberRepository: IgnoredNumberRepository,
+    private val debtRepository: DebtRepository
 ) {
     private val client = DeviceCommandClient()
 
@@ -68,6 +73,9 @@ class DeviceCommandProcessor @Inject constructor(
                 "unknown_payment_resolve" -> executeUnknownPaymentResolve(command.payload)
                 "queue_recharge" -> executeQueueRecharge(command.payload)
                 "review_action" -> executeReviewAction(command.payload)
+                "ignored_number_change" -> executeIgnoredNumberChange(command.payload)
+                "debt_action" -> executeDebtAction(command.payload)
+                "dismiss_transaction" -> executeDismissTransaction(command.payload)
                 else -> Triple("FAILED", null, "Unsupported command type")
             }
         } catch (e: Exception) {
@@ -142,5 +150,49 @@ class DeviceCommandProcessor @Inject constructor(
         val customer = customerRepository.getById(customerId) ?: return Triple("FAILED", null, "Customer not found")
         val queuedId = executeRechargeUseCase(customer, tx.amount, customerId)
         return Triple("DONE", JSONObject().put("action", action).put("sourceTransactionId", transactionSyncId).put("queuedTransactionId", queuedId), null)
+    }
+
+    private suspend fun executeIgnoredNumberChange(payload: JSONObject): Triple<String, JSONObject?, String?> {
+        val action = payload.optString("action")
+        val normalizedNumber = payload.optString("normalizedNumber")
+        if (normalizedNumber.isBlank()) return Triple("FAILED", null, "Missing number")
+        val existing = ignoredNumberRepository.getByNumber(normalizedNumber)
+        if (action == "remove") {
+            if (existing != null) ignoredNumberRepository.delete(existing)
+            return Triple("DONE", JSONObject().put("action", "remove").put("normalizedNumber", normalizedNumber), null)
+        }
+        if (action == "add") {
+            if (existing == null) {
+                ignoredNumberRepository.insert(com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity(
+                    normalizedNumber = normalizedNumber,
+                    senderName = payload.optString("senderName").takeIf { it.isNotBlank() } ?: "",
+                    ignoredAt = System.currentTimeMillis()
+                ))
+            }
+            return Triple("DONE", JSONObject().put("action", "add").put("normalizedNumber", normalizedNumber), null)
+        }
+        return Triple("FAILED", null, "Unsupported ignored number action")
+    }
+
+    private suspend fun executeDebtAction(payload: JSONObject): Triple<String, JSONObject?, String?> {
+        val customerSyncId = payload.optString("customerId")
+        val action = payload.optString("action")
+        val amount = payload.optDouble("amount", -1.0)
+        val note = payload.optString("note").takeIf { it.isNotBlank() }
+        val customer = database.customerDao().getBySyncId(customerSyncId) ?: return Triple("FAILED", null, "Customer not found")
+        val result = when (action) {
+            "add_debt" -> debtRepository.addDebt(customer.id, amount, note)
+            "record_payment" -> debtRepository.recordPayment(customer.id, amount, note)
+            "set_balance" -> { debtRepository.setDebt(customer.id, amount, note); null }
+            else -> return Triple("FAILED", null, "Unsupported debt action")
+        }
+        return Triple("DONE", JSONObject().put("action", action).put("customerId", customerSyncId).put("amount", amount), null)
+    }
+
+    private suspend fun executeDismissTransaction(payload: JSONObject): Triple<String, JSONObject?, String?> {
+        val transactionSyncId = payload.optString("transactionId")
+        val tx = database.transactionDao().getBySyncId(transactionSyncId) ?: return Triple("FAILED", null, "Transaction not found")
+        transactionRepository.updateStatus(tx.id, TransactionStatus.DISMISSED, "Dismissed from website")
+        return Triple("DONE", JSONObject().put("transactionId", transactionSyncId), null)
     }
 }

@@ -87,6 +87,7 @@ import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.domain.debt.DebtLedger
 import com.amtel.autorecharge.domain.model.PlanType
 import com.amtel.autorecharge.domain.sync.CustomerSyncRefreshPolicy
+import com.amtel.autorecharge.presentation.components.CallValueButton
 import com.amtel.autorecharge.presentation.components.CasriCard
 import com.amtel.autorecharge.presentation.components.CasriDangerButton
 import com.amtel.autorecharge.presentation.components.CasriEmptyState
@@ -1234,9 +1235,21 @@ private fun CustomerDebtSheet(
                 text = stringResource(R.string.debt_sheet_title),
                 style = MaterialTheme.typography.titleLarge
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = customer.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                CallValueButton(number = customer.payingNumber)
+            }
             Text(
-                text = customer.name,
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Pay ${customer.payingNumber} · Recharge ${customer.rechargeNumber}",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 

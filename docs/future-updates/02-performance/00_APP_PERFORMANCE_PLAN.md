@@ -135,8 +135,8 @@ These are usability improvements; do not add more animation solely to make the i
 ## Related project references
 
 - `docs/PERFORMANCE.md` — benchmark tooling and required measurements.
-- `ULTRA_RESPONSIVE_PLAN.md` — existing responsiveness targets and implementation guidance.
-- `UX_INSPECTION.md` — screen-level usability findings and prioritization.
+- `docs/planning/ULTRA_RESPONSIVE_PLAN.md` — existing responsiveness targets and implementation guidance.
+- `docs/audits/UX_INSPECTION.md` — screen-level usability findings and prioritization.
 - `ARCHITECTURE.md` — app layers and SMS/USSD flow.
 - `DATABASE.md` — current Room schema and query-related optimizations.
 - `TASKS.md` — completed performance pass and outstanding before/after comparison.

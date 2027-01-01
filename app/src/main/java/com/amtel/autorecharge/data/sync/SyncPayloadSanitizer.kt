@@ -1,6 +1,7 @@
 package com.amtel.autorecharge.data.sync
 
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
+import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
 import com.amtel.autorecharge.data.local.entity.IgnoredNumberEntity
 import com.amtel.autorecharge.data.local.entity.TransactionEntity
@@ -74,6 +75,18 @@ object SyncPayloadSanitizer {
         "receivedAt" to r.receivedAt,
         "updatedAt" to r.updatedAt
     ) + optional("providerEventTimestamp" to r.providerEventTimestamp)
+
+    fun debtEvent(e: DebtEventEntity, customerSyncId: String): Map<String, Any> = mapOf(
+        "schemaVersion" to 1,
+        "eventType" to "debt_event_upsert",
+        "customerRef" to customerSyncId,
+        "type" to e.type,
+        "amount" to e.amount,
+        "balanceBefore" to e.balanceBefore,
+        "balanceAfter" to e.balanceAfter,
+        "timestamp" to e.timestamp,
+        "updatedAt" to (if (e.updatedAt > 0) e.updatedAt else e.timestamp)
+    ) + optional("note" to e.note)
 
     fun amtelSalesEvent(e: AmtelSalesEventEntity): Map<String, Any> = mapOf(
         "schemaVersion" to 1,

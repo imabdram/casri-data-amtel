@@ -51,7 +51,7 @@ import java.util.UUID
         WalletBalanceEntity::class,
         DebtEventEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -533,6 +533,23 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             }
         }
 
+        /**
+         * Adds sync identity and version columns to `debt_events` so debt history can be
+         * synchronized across devices.
+         */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val uuid = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))"
+                db.execSQL("ALTER TABLE `debt_events` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `debt_events` ADD COLUMN `syncVersion` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `debt_events` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `debt_events` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("UPDATE `debt_events` SET `syncId` = $uuid WHERE `syncId` = ''")
+                db.execSQL("UPDATE `debt_events` SET `updatedAt` = `timestamp` WHERE `updatedAt` = 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_debt_events_syncId` ON `debt_events` (`syncId`)")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -549,7 +566,8 @@ abstract class AppDatabase : RoomDatabase(), IncomingSmsDatabaseOps {
             MIGRATION_13_14,
             MIGRATION_14_15,
             MIGRATION_15_16,
-            MIGRATION_16_17
+            MIGRATION_16_17,
+            MIGRATION_17_18
         )
     }
 }

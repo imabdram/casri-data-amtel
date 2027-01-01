@@ -5,6 +5,7 @@ import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.DebtEventEntity
+import com.amtel.autorecharge.data.sync.SyncPayloadSanitizer
 import com.amtel.autorecharge.domain.debt.DebtLedger
 import com.amtel.autorecharge.domain.repository.DebtApplicationResult
 import com.amtel.autorecharge.domain.repository.DebtRepository
@@ -47,16 +48,29 @@ class DebtRepositoryImpl @Inject constructor(
             else -> "PAYMENT_APPLIED"
         }
         val now = System.currentTimeMillis()
-        debtDao.insert(
-            DebtEventEntity(
-                customerId = customerId,
-                timestamp = now,
-                amount = result.appliedAmount,
-                balanceBefore = result.balanceBefore,
-                balanceAfter = result.balanceAfter,
-                type = type,
-                note = note,
-                transactionId = transactionId
+        val event = DebtEventEntity(
+            customerId = customerId,
+            timestamp = now,
+            amount = result.appliedAmount,
+            balanceBefore = result.balanceBefore,
+            balanceAfter = result.balanceAfter,
+            type = type,
+            note = note,
+            transactionId = transactionId,
+            syncId = UUID.randomUUID().toString(),
+            syncVersion = 1,
+            updatedAt = now
+        )
+        debtDao.insert(event)
+        outboxDao.coalesceAndInsert(
+            CustomerSyncOutboxEntity(
+                eventId = UUID.randomUUID().toString(),
+                entityId = event.syncId,
+                entityType = CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT,
+                operation = "upsert",
+                entityVersion = 1,
+                payload = org.json.JSONObject(SyncPayloadSanitizer.debtEvent(event, customer.syncId)).toString(),
+                createdAt = now
             )
         )
         updateCustomerDebt(customer, result.balanceAfter, now)
@@ -71,6 +85,7 @@ class DebtRepositoryImpl @Inject constructor(
             val after = DebtLedger.normalizeBalance(newDebtAmount)
             if (before == after && note.isNullOrBlank()) return@withTransaction
             val now = System.currentTimeMillis()
+            val eventSyncId = UUID.randomUUID().toString()
             debtDao.insert(
                 DebtEventEntity(
                     customerId = customerId,
@@ -79,7 +94,37 @@ class DebtRepositoryImpl @Inject constructor(
                     balanceBefore = before,
                     balanceAfter = after,
                     type = "MANUAL_SET",
-                    note = note
+                    note = note,
+                    syncId = eventSyncId,
+                    syncVersion = 1,
+                    updatedAt = now
+                )
+            )
+            outboxDao.coalesceAndInsert(
+                CustomerSyncOutboxEntity(
+                    eventId = UUID.randomUUID().toString(),
+                    entityId = eventSyncId,
+                    entityType = CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT,
+                    operation = "upsert",
+                    entityVersion = 1,
+                    payload = org.json.JSONObject(
+                        SyncPayloadSanitizer.debtEvent(
+                            DebtEventEntity(
+                                customerId = customerId,
+                                timestamp = now,
+                                amount = abs(after - before),
+                                balanceBefore = before,
+                                balanceAfter = after,
+                                type = "MANUAL_SET",
+                                note = note,
+                                syncId = eventSyncId,
+                                syncVersion = 1,
+                                updatedAt = now
+                            ),
+                            customer.syncId
+                        )
+                    ).toString(),
+                    createdAt = now
                 )
             )
             updateCustomerDebt(customer, after, now)
@@ -95,6 +140,7 @@ class DebtRepositoryImpl @Inject constructor(
         val result = DebtLedger.addDebt(customer.debtAmount, amount)
             ?: return@withTransaction null
         val now = System.currentTimeMillis()
+        val eventSyncId = UUID.randomUUID().toString()
         debtDao.insert(
             DebtEventEntity(
                 customerId = customerId,
@@ -103,7 +149,37 @@ class DebtRepositoryImpl @Inject constructor(
                 balanceBefore = result.balanceBefore,
                 balanceAfter = result.balanceAfter,
                 type = "DEBT_ADDED",
-                note = note
+                note = note,
+                syncId = eventSyncId,
+                syncVersion = 1,
+                updatedAt = now
+            )
+        )
+        outboxDao.coalesceAndInsert(
+            CustomerSyncOutboxEntity(
+                eventId = UUID.randomUUID().toString(),
+                entityId = eventSyncId,
+                entityType = CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT,
+                operation = "upsert",
+                entityVersion = 1,
+                payload = org.json.JSONObject(
+                    SyncPayloadSanitizer.debtEvent(
+                        DebtEventEntity(
+                            customerId = customerId,
+                            timestamp = now,
+                            amount = result.appliedAmount,
+                            balanceBefore = result.balanceBefore,
+                            balanceAfter = result.balanceAfter,
+                            type = "DEBT_ADDED",
+                            note = note,
+                            syncId = eventSyncId,
+                            syncVersion = 1,
+                            updatedAt = now
+                        ),
+                        customer.syncId
+                    )
+                ).toString(),
+                createdAt = now
             )
         )
         updateCustomerDebt(customer, result.balanceAfter, now)
@@ -124,6 +200,7 @@ class DebtRepositoryImpl @Inject constructor(
             else -> "PAYMENT_APPLIED"
         }
         val now = System.currentTimeMillis()
+        val eventSyncId = UUID.randomUUID().toString()
         debtDao.insert(
             DebtEventEntity(
                 customerId = customerId,
@@ -132,7 +209,37 @@ class DebtRepositoryImpl @Inject constructor(
                 balanceBefore = result.balanceBefore,
                 balanceAfter = result.balanceAfter,
                 type = type,
-                note = note
+                note = note,
+                syncId = eventSyncId,
+                syncVersion = 1,
+                updatedAt = now
+            )
+        )
+        outboxDao.coalesceAndInsert(
+            CustomerSyncOutboxEntity(
+                eventId = UUID.randomUUID().toString(),
+                entityId = eventSyncId,
+                entityType = CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT,
+                operation = "upsert",
+                entityVersion = 1,
+                payload = org.json.JSONObject(
+                    SyncPayloadSanitizer.debtEvent(
+                        DebtEventEntity(
+                            customerId = customerId,
+                            timestamp = now,
+                            amount = result.appliedAmount,
+                            balanceBefore = result.balanceBefore,
+                            balanceAfter = result.balanceAfter,
+                            type = type,
+                            note = note,
+                            syncId = eventSyncId,
+                            syncVersion = 1,
+                            updatedAt = now
+                        ),
+                        customer.syncId
+                    )
+                ).toString(),
+                createdAt = now
             )
         )
         updateCustomerDebt(customer, result.balanceAfter, now)
@@ -149,6 +256,7 @@ class DebtRepositoryImpl @Inject constructor(
         // Apply the inverse of this event's own change so newer events stay intact.
         val after = DebtLedger.reverseBalance(before, event.balanceBefore, event.balanceAfter)
         if (abs(after - before) <= EPSILON) return@withTransaction false
+        val eventSyncId = UUID.randomUUID().toString()
         debtDao.insert(
             DebtEventEntity(
                 customerId = event.customerId,
@@ -159,7 +267,39 @@ class DebtRepositoryImpl @Inject constructor(
                 type = "REVERSAL",
                 note = "Reversal of debt event #${event.id}",
                 transactionId = event.transactionId,
-                reversedEventId = event.id
+                reversedEventId = event.id,
+                syncId = eventSyncId,
+                syncVersion = 1,
+                updatedAt = now
+            )
+        )
+        outboxDao.coalesceAndInsert(
+            CustomerSyncOutboxEntity(
+                eventId = UUID.randomUUID().toString(),
+                entityId = eventSyncId,
+                entityType = CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT,
+                operation = "upsert",
+                entityVersion = 1,
+                payload = org.json.JSONObject(
+                    SyncPayloadSanitizer.debtEvent(
+                        DebtEventEntity(
+                            customerId = event.customerId,
+                            timestamp = now,
+                            amount = abs(after - before),
+                            balanceBefore = before,
+                            balanceAfter = after,
+                            type = "REVERSAL",
+                            note = "Reversal of debt event #${event.id}",
+                            transactionId = event.transactionId,
+                            reversedEventId = event.id,
+                            syncId = eventSyncId,
+                            syncVersion = 1,
+                            updatedAt = now
+                        ),
+                        customer.syncId
+                    )
+                ).toString(),
+                createdAt = now
             )
         )
         updateCustomerDebt(customer, after, now)

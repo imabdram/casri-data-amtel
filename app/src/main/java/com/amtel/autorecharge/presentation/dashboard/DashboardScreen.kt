@@ -25,6 +25,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amtel.autorecharge.R
 import com.amtel.autorecharge.domain.automation.AutomationReadinessStatus
@@ -91,6 +95,7 @@ fun DashboardScreen(
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshReadiness()
+                viewModel.refreshSinceLastVisit()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -131,7 +136,8 @@ fun DashboardScreen(
                     state.sinceLastVisit?.let { summary ->
                         SinceLastVisitStrip(
                             summary = summary,
-                            onOpenTransactions = onOpenTransactions
+                            onOpenTransactions = onOpenTransactions,
+                            onDismiss = viewModel::dismissSinceLastVisit
                         )
                     }
 
@@ -188,16 +194,17 @@ fun DashboardScreen(
 @Composable
 private fun SinceLastVisitStrip(
     summary: DashboardViewModel.SinceLastVisit,
-    onOpenTransactions: () -> Unit
+    onOpenTransactions: () -> Unit,
+    onDismiss: () -> Unit
 ) {
     val parts = buildList {
         if (summary.recharges > 0) {
-            add(if (summary.recharges == 1) "1 recharge" else "${summary.recharges} recharges")
+            add(if (summary.recharges == 1) "1 new recharge" else "${summary.recharges} new recharges")
         }
         if (summary.unknownPayments > 0) {
             add(
-                if (summary.unknownPayments == 1) "1 unknown payment"
-                else "${summary.unknownPayments} unknown payments"
+                if (summary.unknownPayments == 1) "1 new unknown payment"
+                else "${summary.unknownPayments} new unknown payments"
             )
         }
     }
@@ -220,8 +227,13 @@ private fun SinceLastVisitStrip(
         Spacer(Modifier.width(CasriSpacing.Tight))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Since you left",
+                text = "New since your last visit",
                 style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = relativeTime(summary.at),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -235,6 +247,23 @@ private fun SinceLastVisitStrip(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
+        IconButton(onClick = onDismiss) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Dismiss",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun relativeTime(timestamp: Long): String {
+    val diff = System.currentTimeMillis() - timestamp
+    return when {
+        diff < 60_000 -> "just now"
+        diff < 3_600_000 -> "${diff / 60_000} min ago"
+        diff < 86_400_000 -> "${diff / 3_600_000} h ago"
+        else -> "${diff / 86_400_000} d ago"
     }
 }
 
@@ -250,7 +279,7 @@ private fun PhoneStatusCard(
     val online = state.internetAvailable && state.accountSignedIn
     val automationColor = when (readiness.status) {
         AutomationReadinessStatus.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
-        AutomationReadinessStatus.READY -> MaterialTheme.colorScheme.onSurface
+        AutomationReadinessStatus.READY -> CasriTheme.colors.success
         AutomationReadinessStatus.ACTION_NEEDED -> MaterialTheme.colorScheme.error
     }
     val automationDescription = when (readiness.status) {
@@ -264,12 +293,6 @@ private fun PhoneStatusCard(
         AutomationReadinessStatus.READY ->
             stringResource(R.string.dashboard_automation_ready)
     }
-    val onlineDescription = when {
-        !state.internetAvailable -> stringResource(R.string.dashboard_local_available)
-        !state.accountSignedIn -> stringResource(R.string.dashboard_sign_in_connect)
-        else -> stringResource(R.string.dashboard_connected)
-    }
-
     CasriCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -297,6 +320,18 @@ private fun PhoneStatusCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = automationColor
             )
+            Spacer(Modifier.width(CasriSpacing.Large))
+            StatusDot(
+                if (online) CasriTheme.colors.success else MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.width(CasriSpacing.Tight))
+            Text(
+                text = stringResource(
+                    if (online) R.string.common_online else R.string.common_offline
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (online) CasriTheme.colors.success else MaterialTheme.colorScheme.error
+            )
             if (!ready) {
                 Spacer(Modifier.weight(1f))
                 CasriTextAction(
@@ -304,39 +339,6 @@ private fun PhoneStatusCard(
                     onClick = onOpenSettings
                 )
             }
-        }
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = CasriSpacing.Compact),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(
-                if (online) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(CasriSpacing.Tight))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(
-                        if (online) R.string.common_online else R.string.common_offline
-                    ),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    text = onlineDescription,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            CasriTextAction(
-                text = stringResource(
-                    if (state.accountSignedIn) R.string.dashboard_account
-                    else R.string.common_sign_in
-                ),
-                onClick = onOpenAccount
-            )
         }
     }
 }

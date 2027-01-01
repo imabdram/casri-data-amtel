@@ -25,7 +25,7 @@ const customerFields = new Set([
 ]);
 const sharedEntityTypes = new Set([
   "customer", "transaction", "unknown_payment", "external_recharge", "ignored_number",
-  "amtel_sales_event"
+  "amtel_sales_event", "debt_event"
 ]);
 const sharedPayloadFields = new Set([
   "schemaVersion", "eventType", "provider", "amount", "status", "plan", "customerRef",
@@ -35,7 +35,9 @@ const sharedPayloadFields = new Set([
   "updatedAt", "timestamp", "uniqueKey", "fingerprint", "customerName", "payingNumber",
   "errorMessage", "amtelConfirmationRef", "sentAt", "deleted", "providerEventTimestamp", "receivedAt",
   // Amtel sale/reversal read model
-  "eventRef", "isReversal", "reversedRef"
+  "eventRef", "isReversal", "reversedRef",
+  // debt event read model
+  "type", "balanceBefore", "balanceAfter", "note", "customerRef"
 ]);
 const plans = new Set(["BULAAL", "BULAAL_LITE", "TANAAD_ZONE_1", "TANAAD_ZONE_2"]);
 import { isUuid } from "./uuid.mjs";

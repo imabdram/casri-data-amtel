@@ -10,8 +10,8 @@ This plan distinguishes a confirmed software defect from a missing polish item o
 
 ## Known items from the project review
 
-- `PLAN_ALIGNMENT_AUDIT.md` is a dated audit; its historical verification and remaining visual sweep are not current-tree verification.
-- `UX_INSPECTION.md` has a status refresh: Add Customer redesign, grouped/explicit plans, Unknown Payments shared form, ignore confirmation, and empty states are implemented; small-screen/accessibility verification remains.
+- `docs/planning/PLAN_ALIGNMENT_AUDIT.md` is a dated audit; its historical verification and remaining visual sweep are not current-tree verification.
+- `docs/audits/UX_INSPECTION.md` has a status refresh: Add Customer redesign, grouped/explicit plans, Unknown Payments shared form, ignore confirmation, and empty states are implemented; small-screen/accessibility verification remains.
 - `TASKS.md` still lists physical end-to-end verification as pending; it requires approved non-production test data and must not use a real transaction without explicit approval.
 - Older dated test reports are historical. The latest connected run and current unverified changes are listed in `TASKS.md`; don't use an older pass as evidence for the current working tree.
 - The performance report is a separate effort; slow response or UI jank should be recorded as a reproducible performance defect with measurements.
@@ -90,8 +90,8 @@ For every report, record: app version/build, device and Android version, exact s
 ## Related references
 
 - `TASKS.md` — outstanding work and historical verification.
-- `PLAN_ALIGNMENT_AUDIT.md` — plan-versus-source gaps.
-- `UX_INSPECTION.md` — known interaction and safety findings.
+- `docs/planning/PLAN_ALIGNMENT_AUDIT.md` — plan-versus-source gaps.
+- `docs/audits/UX_INSPECTION.md` — known interaction and safety findings.
 - `dev-tools/testing/TEST_PLAN.md` and `TEST_CASES.md` — existing regression workflow.
 - `docs/PERFORMANCE.md` and `../02-performance/00_APP_PERFORMANCE_PLAN.md` — performance defects and measurement.
 - `DATABASE.md` — Room schema and migration requirements.

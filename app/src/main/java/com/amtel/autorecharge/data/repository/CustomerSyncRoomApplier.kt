@@ -3,6 +3,7 @@ package com.amtel.autorecharge.data.repository
 import androidx.room.withTransaction
 import com.amtel.autorecharge.data.local.AppDatabase
 import com.amtel.autorecharge.data.local.entity.AmtelSalesEventEntity
+import com.amtel.autorecharge.data.local.entity.DebtEventEntity
 import com.amtel.autorecharge.data.local.entity.CustomerEntity
 import com.amtel.autorecharge.data.local.entity.CustomerSyncOutboxEntity
 import com.amtel.autorecharge.data.local.entity.ExternalRechargeEntity
@@ -39,6 +40,7 @@ internal class CustomerSyncRoomApplier(
     private val ignoredNumberDao = database.ignoredNumberDao()
     private val externalRechargeDao = database.externalRechargeDao()
     private val amtelSalesEventDao = database.amtelSalesEventDao()
+    private val debtEventDao = database.debtEventDao()
 
     suspend fun applyResponse(
         acknowledgedEventIds: List<String>,
@@ -71,6 +73,7 @@ internal class CustomerSyncRoomApplier(
             CustomerSyncOutboxEntity.ENTITY_IGNORED_NUMBER -> applyIgnoredNumber(event)
             CustomerSyncOutboxEntity.ENTITY_EXTERNAL_RECHARGE -> applyExternalRecharge(event)
             ENTITY_AMTEL_SALES_EVENT -> applyAmtelSalesEvent(event)
+            CustomerSyncOutboxEntity.ENTITY_DEBT_EVENT -> applyDebtEvent(event)
             else -> return
         }
     }
@@ -393,6 +396,30 @@ internal class CustomerSyncRoomApplier(
         } else {
             externalRechargeDao.update(remote)
         }
+    }
+
+    private suspend fun applyDebtEvent(event: PulledCustomerEvent) {
+        if (debtEventDao.getBySyncId(event.entityId) != null) return
+        if (event.operation != "upsert") return
+        val p = checkNotNull(event.payload) { "Debt event payload is missing." }
+        val customerSyncId = p.optString("customerRef", "")
+        val customer = if (customerSyncId.isNotBlank()) customerDao.getBySyncId(customerSyncId) else null
+        if (customer == null) return
+        val remote = DebtEventEntity(
+            id = 0,
+            customerId = customer.id,
+            timestamp = p.optLong("timestamp", event.updatedAt),
+            amount = p.optDouble("amount", 0.0),
+            balanceBefore = p.optDouble("balanceBefore", 0.0),
+            balanceAfter = p.optDouble("balanceAfter", 0.0),
+            type = p.optString("type", ""),
+            note = if (p.has("note") && !p.isNull("note")) p.optString("note") else null,
+            syncId = event.entityId,
+            syncVersion = event.entityVersion,
+            updatedAt = event.updatedAt,
+            deletedAt = null
+        )
+        debtEventDao.insert(remote)
     }
 
     private suspend fun applyAmtelSalesEvent(event: PulledCustomerEvent) {

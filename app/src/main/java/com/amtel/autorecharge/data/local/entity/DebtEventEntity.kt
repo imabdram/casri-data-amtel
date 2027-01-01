@@ -5,8 +5,9 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Local audit trail for customer debt changes. Not synced as its own entity type; the
- * authoritative balance is [CustomerEntity.debtAmount] which syncs with the customer.
+ * Audit trail for customer debt changes. The authoritative balance is [CustomerEntity.debtAmount],
+ * which syncs with the customer; these events also sync as the `debt_event` entity type so other
+ * devices see the same history.
  */
 @Entity(
     tableName = "debt_events",
@@ -26,5 +27,13 @@ data class DebtEventEntity(
     /** Transaction that caused this event, when applicable. */
     val transactionId: Long? = null,
     /** Set on a REVERSAL event to the event it undoes, so one event cannot be reversed twice. */
-    val reversedEventId: Long? = null
+    val reversedEventId: Long? = null,
+    /** Stable UUID shared across devices for this debt event. */
+    val syncId: String = "",
+    /** Per-event synchronization version. */
+    val syncVersion: Int = 1,
+    /** Last local or remote edit time, epoch millis. */
+    val updatedAt: Long = 0,
+    /** Tombstone time for soft deletes. */
+    val deletedAt: Long? = null
 )

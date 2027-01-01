@@ -9,7 +9,7 @@ Use these prompts one at a time. Do not give DeepSeek the next prompt until the 
 ```text
 You are modifying the casri data amtel Android app.
 
-Read AGENTS.md, TASKS.md, DECISIONS.md, CORE_APP_PLAN.md, PLAN_ALIGNMENT_AUDIT.md, UX_INSPECTION.md, UI_DESIGN_PLAN.md, and ULTRA_RESPONSIVE_PLAN.md before changing code.
+Read AGENTS.md, TASKS.md, DECISIONS.md, docs/planning/CORE_APP_PLAN.md, docs/planning/PLAN_ALIGNMENT_AUDIT.md, docs/audits/UX_INSPECTION.md, docs/planning/UI_DESIGN_PLAN.md, and docs/planning/ULTRA_RESPONSIVE_PLAN.md before changing code.
 
 Inspect the existing implementation first. Make the smallest focused change; do not rewrite the app or introduce unnecessary dependencies.
 

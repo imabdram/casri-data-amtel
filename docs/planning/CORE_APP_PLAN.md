@@ -156,7 +156,7 @@ See [ULTRA_RESPONSIVE_PLAN.md](ULTRA_RESPONSIVE_PLAN.md).
 - Support dark theme, large fonts, small screens, keyboard-open forms, and permission-denied states.
 - Use animation to clarify navigation and state changes, never to obscure financial information.
 
-See [UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md) and [UX_INSPECTION.md](UX_INSPECTION.md).
+See [UI_DESIGN_PLAN.md](UI_DESIGN_PLAN.md) and [UX_INSPECTION.md](../audits/UX_INSPECTION.md).
 
 ## Delivery phases
 

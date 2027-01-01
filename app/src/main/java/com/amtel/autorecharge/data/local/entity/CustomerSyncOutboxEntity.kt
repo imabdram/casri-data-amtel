@@ -29,6 +29,7 @@ data class CustomerSyncOutboxEntity(
         const val ENTITY_UNKNOWN_PAYMENT = "unknown_payment"
         const val ENTITY_EXTERNAL_RECHARGE = "external_recharge"
         const val ENTITY_IGNORED_NUMBER = "ignored_number"
+        const val ENTITY_DEBT_EVENT = "debt_event"
         const val PENDING = "PENDING"
         const val RETRY = "RETRY"
         const val BLOCKED = "BLOCKED"
