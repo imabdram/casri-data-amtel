@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CasriScreenHeader } from "@/components/casri/CasriScreenHeader";
 import { CasriEmptyState } from "@/components/casri/CasriEmptyState";
 
-async function api<T>(url: string): Promise<T> {
-  const r = await fetch(url, { cache: "no-store" });
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const r = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(options?.headers || {}) }, cache: "no-store" });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((data as { error?: string }).error || "Request failed.");
   return data as T;
@@ -22,6 +22,19 @@ export default function UnknownPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [provider, setProvider] = useState("ALL");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function sendCommand(type: string, payload: unknown, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/control/commands", { method: "POST", body: JSON.stringify({ type, payload, idempotencyKey: crypto.randomUUID() }) });
+      setNotice("Command sent to phone.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Action failed."); }
+    finally { setBusy(false); }
+  }
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -52,9 +65,10 @@ export default function UnknownPage() {
         <button className={"tab" + (provider === "ALL" ? " active" : "")} onClick={() => setProvider("ALL")}>All</button>
         {providers.map((p) => <button key={p} className={"tab" + (provider === p ? " active" : "")} onClick={() => setProvider(provider === p ? "ALL" : p)}>{p}</button>)}
       </div>
+      {notice && <div className="pill" style={{ marginBottom: 10 }}>{notice}</div>}
       {error && <div className="error" role="alert">{error}</div>}
       {loading ? <div className="loading" style={{ minHeight: 200 }}>Loading...</div> : filtered.length === 0 ? <CasriEmptyState text="No unknown payments" /> : (
-        <div className="table-wrap"><table><thead><tr><th>When</th><th>Sender</th><th>Number</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+        <div className="table-wrap"><table><thead><tr><th>When</th><th>Sender</th><th>Number</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
           {filtered.map((r) => (
             <tr key={str(r.id)}>
               <td className="muted">{fmtDate(r.timestamp || r.updatedAt)}</td>
@@ -62,6 +76,10 @@ export default function UnknownPage() {
               <td className="mono">{str(r.payingNumber)}</td>
               <td>{fmtMoney(r.amount)}</td>
               <td>{r.isDismissed ? <span className="badge">Dismissed</span> : <span className="badge warn">New</span>}</td>
+              <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {!r.isDismissed && <button className="btn" disabled={busy} onClick={() => void sendCommand("unknown_payment_resolve", { unknownPaymentId: str(r.id), action: "dismiss" }, "Dismiss this unknown payment on the phone?")}>Dismiss</button>}
+                {!r.isDismissed && <button className="btn" disabled={busy} onClick={() => void sendCommand("unknown_payment_resolve", { unknownPaymentId: str(r.id), action: "ignore" }, "Ignore this number on the phone?")}>Ignore</button>}
+              </td>
             </tr>
           ))}
         </tbody></table></div>
