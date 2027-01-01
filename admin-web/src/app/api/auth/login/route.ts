@@ -60,12 +60,14 @@ export async function POST(request: NextRequest) {
   let cookies: ReturnType<typeof cookieMapFromAuthResponse> = {};
   if (admin) {
     try {
-      // Server-to-server sign-in without forwarded cookies; the browser request itself is
-      // protected by isSameOriginRequest, so do not subject this call to Neon Auth's origin
-      // allowlist (which is enforced on cookie-authenticated admin calls).
+      // Neon Auth rejects sign-in requests that do not carry a trusted Origin; the browser
+      // request itself is protected by isSameOriginRequest.
       const result = await neonAuthRequest("sign-in/email", {
         method: "POST",
-        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "" },
+        headers: {
+          "x-forwarded-for": request.headers.get("x-real-ip") ?? "",
+          Origin: request.nextUrl.origin,
+        },
         body: { email: admin.email, password, rememberMe: true },
       });
       const authBody = await result.json().catch(() => null);

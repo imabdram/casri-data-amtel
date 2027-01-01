@@ -49,9 +49,13 @@ export async function POST(request: NextRequest) {
   let cookies: ReturnType<typeof cookieMapFromAuthResponse> = {};
   if (member) {
     try {
+      // Neon Auth rejects sign-in requests that do not carry a trusted Origin.
       const result = await neonAuthRequest("sign-in/email", {
         method: "POST",
-        headers: { "x-forwarded-for": request.headers.get("x-real-ip") ?? "" },
+        headers: {
+          "x-forwarded-for": request.headers.get("x-real-ip") ?? "",
+          Origin: request.nextUrl.origin,
+        },
         body: { email: member.email, password, rememberMe: true },
       });
       const authBody = await result.json().catch(() => null);
