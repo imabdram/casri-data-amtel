@@ -23,6 +23,7 @@ export default function TransactionsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
+  const [selected, setSelected] = useState<Row | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -56,7 +57,7 @@ export default function TransactionsPage() {
       {loading ? <div className="loading" style={{ minHeight: 200 }}>Loading...</div> : filtered.length === 0 ? <CasriEmptyState text="No transactions" /> : (
         <div className="table-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead><tbody>
           {filtered.map((r) => (
-            <tr key={str(r.id)}>
+            <tr key={str(r.id)} onClick={() => setSelected(r)} style={{ cursor: "pointer" }}>
               <td className="muted">{fmtDate(r.timestamp || r.updatedAt)}</td>
               <td><div style={{ fontWeight: 600 }}>{str(r.customerName)}</div><div className="muted mono" style={{ fontSize: 12 }}>{str(r.payingNumber)}</div></td>
               <td>{fmtMoney(r.amount)}</td>
@@ -64,6 +65,25 @@ export default function TransactionsPage() {
             </tr>
           ))}
         </tbody></table></div>
+      )}
+
+      {selected && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "grid", placeItems: "center", zIndex: 50, padding: 16 }} onClick={() => setSelected(null)}>
+          <div className="card panel" style={{ width: "100%", maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <div className="panel-head"><div><h2>{str(selected.customerName) || "Transaction"}</h2><p>{fmtMoney(selected.amount)}</p></div><button className="btn ghost" onClick={() => setSelected(null)}>Close</button></div>
+            <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
+              <div><span className="muted">Status: </span><CasriStatusPill value={str(selected.status)} /></div>
+              <div><span className="muted">Provider: </span>{str(selected.provider) || "—"}</div>
+              <div><span className="muted">Plan: </span>{str(selected.plan) || "—"}</div>
+              <div><span className="muted">Paying: </span><span className="mono">{str(selected.payingNumber)}</span></div>
+              <div><span className="muted">Recharge: </span><span className="mono">{str(selected.rechargeNumber)}</span></div>
+              <div><span className="muted">When: </span>{fmtDate(selected.timestamp || selected.updatedAt)}</div>
+              {selected.amtelConfirmationRef ? <div><span className="muted">Ref: </span><span className="mono">{str(selected.amtelConfirmationRef)}</span></div> : null}
+              {selected.errorMessage ? <div><span className="muted">Error: </span>{str(selected.errorMessage)}</div> : null}
+            </div>
+            <div className="note">Actions (retry, approve, dismiss) are added in Phase 3.</div>
+          </div>
+        </div>
       )}
     </div>
   );
