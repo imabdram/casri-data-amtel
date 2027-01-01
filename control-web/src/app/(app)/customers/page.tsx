@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CasriScreenHeader } from "@/components/casri/CasriScreenHeader";
 import { CasriEmptyState } from "@/components/casri/CasriEmptyState";
 
-async function api<T>(url: string): Promise<T> {
-  const r = await fetch(url, { cache: "no-store" });
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const r = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(options?.headers || {}) }, cache: "no-store" });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((data as { error?: string }).error || "Request failed.");
   return data as T;
@@ -31,6 +31,18 @@ export default function CustomersPage() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [selectedTx, setSelectedTx] = useState<Row[]>([]);
   const [txLoading, setTxLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function sendCommand(type: string, payload: unknown, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/control/commands", { method: "POST", body: JSON.stringify({ type, payload, idempotencyKey: crypto.randomUUID() }) });
+      setNotice("Command sent to phone.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Action failed."); }
+    finally { setBusy(false); }
+  }
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -115,6 +127,7 @@ export default function CustomersPage() {
           </div>
         </>
       )}
+      {notice && <div className="pill" style={{ marginBottom: 10 }}>{notice}</div>}
       {error && <div className="error" role="alert">{error}</div>}
       {loading ? <div className="loading" style={{ minHeight: 200 }}>Loading...</div> : filtered.length === 0 ? <CasriEmptyState text={tab === "customers" ? "No customers" : "No ignored numbers"} /> : (
         <div className="table-wrap"><table><thead><tr>
@@ -147,6 +160,15 @@ export default function CustomersPage() {
               <div className="card stat"><div className="stat-label">Debt</div><div className="stat-value">{fmtMoney(selected.debtAmount)}</div></div>
               <div className="card stat"><div className="stat-label">Status</div><div className="stat-value" style={{ fontSize: 18 }}>{selected.isEnabled === false ? "Paused" : "Active"}</div></div>
               <div className="card stat"><div className="stat-label">Plan</div><div className="stat-value" style={{ fontSize: 18 }}>{str(selected.plan)}</div></div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
+              <button className="btn primary" disabled={busy} onClick={() => {
+                const amount = window.prompt(`Recharge amount for ${str(selected.name)} (${str(selected.rechargeNumber)}):`, "1");
+                if (!amount) return;
+                const n = Number(amount);
+                if (!Number.isFinite(n) || n <= 0) return;
+                void sendCommand("queue_recharge", { customerId: str(selected.id), amount: n }, `Send recharge $${n} to ${str(selected.name)} now? Executes on phone, expires in 20 minutes.`);
+              }}>Recharge now</button>
             </div>
             <div style={{ marginTop: 12 }}>
               <div className="panel-head"><div><h2 style={{ fontSize: 15 }}>History</h2></div></div>
