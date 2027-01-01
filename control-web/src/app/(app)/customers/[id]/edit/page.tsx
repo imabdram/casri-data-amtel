@@ -1,3 +1,9 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import CustomerForm from "@/components/casri/CustomerForm";
+
 export default function EditCustomerPage() {
-  return (<div><div className="page-head"><div><h1>Edit customer</h1><p>Coming in Phase 4.</p></div></div></div>);
+  const params = useParams<{ id: string }>();
+  return <CustomerForm customerId={params?.id} />;
 }
