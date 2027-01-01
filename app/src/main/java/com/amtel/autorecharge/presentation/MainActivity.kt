@@ -161,8 +161,8 @@ class MainActivity : FragmentActivity() {
                 var pinSkipped by rememberSaveable {
                     mutableStateOf(preferences.getBoolean(PIN_SKIPPED_KEY, false))
                 }
-                var appUnlocked by rememberSaveable { mutableStateOf(false) }
-                var lockStateInitialized by rememberSaveable { mutableStateOf(false) }
+                var appUnlocked by remember { mutableStateOf(false) }
+                var lockStateInitialized by remember { mutableStateOf(false) }
                 LaunchedEffect(appLockPin) {
                     if (lockStateInitialized) return@LaunchedEffect
                     val initialUnlocked = AppLockTimeout.initialUnlocked(appLockPin)
