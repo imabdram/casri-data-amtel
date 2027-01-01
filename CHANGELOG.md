@@ -21,6 +21,7 @@
 
 ### Fixed
 - Website sign-in: both `control-web` and `admin-web` login routes now send the site's trusted `Origin` on the Neon Auth `sign-in/email` request. Neon Auth rejects sign-in requests without it (`MISSING_OR_NULL_ORIGIN`), which produced "Sign-in is temporarily unavailable. Check the managed-auth configuration."
+- Website commands: command payloads, command results and account settings are now stored as real JSONB values instead of double-encoded JSON strings. The phone receives a real command payload object; executing website recharge still requires the v1.4.0 APK on the target phone.
 
 ## Unreleased
 

@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
 
   const [row] = await sql<any[]>`
     update app.device_commands
-    set status = ${status}, completed_at = now(), updated_at = now(), result = ${result ? JSON.stringify(result) : null}::jsonb, error_message = ${errorMessage}
+    set status = ${status}, completed_at = now(), updated_at = now(), result = ${result ? sql.json(result) : null}, error_message = ${errorMessage}
     where id = ${commandId}::uuid and account_id = ${access.operator.accountId} and device_id = ${deviceId}::uuid and status in ('PENDING','CLAIMED')
     returning id::text, status
   `;

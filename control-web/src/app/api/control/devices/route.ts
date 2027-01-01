@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     // mark no specific target; UI interprets as "all devices" for safe commands. Store sentinel by not setting any target and a setting row.
     await sql`
       insert into app.account_settings (account_id, key, value, updated_by, updated_at)
-      values (${access.operator.accountId}, 'command_target_mode', ${JSON.stringify("all_safe")}::jsonb, ${access.operator.id}, now())
+      values (${access.operator.accountId}, 'command_target_mode', ${sql.json("all_safe")}, ${access.operator.id}, now())
       on conflict (account_id, key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()
     `;
     return NextResponse.json({ ok: true, mode: "all_safe" }, { headers: noStore });
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     `;
     await sql`
       insert into app.account_settings (account_id, key, value, updated_by, updated_at)
-      values (${access.operator.accountId}, 'command_target_mode', ${JSON.stringify("one")}::jsonb, ${access.operator.id}, now())
+      values (${access.operator.accountId}, 'command_target_mode', ${sql.json("one")}, ${access.operator.id}, now())
       on conflict (account_id, key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()
     `;
     return NextResponse.json({ ok: true, mode: "one", deviceId }, { headers: noStore });

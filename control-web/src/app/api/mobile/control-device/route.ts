@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     `;
     await sql`
       insert into app.account_settings (account_id, key, value, updated_by, updated_at)
-      values (${access.operator.accountId}, 'command_target_mode', ${JSON.stringify("one")}::jsonb, ${access.operator.id}, now())
+      values (${access.operator.accountId}, 'command_target_mode', ${sql.json("one")}, ${access.operator.id}, now())
       on conflict (account_id, key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()
     `;
   } else {

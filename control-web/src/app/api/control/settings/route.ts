@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   const sql = requireDatabase();
   await sql`
     insert into app.account_settings (account_id, key, value, updated_by, updated_at)
-    values (${access.operator.accountId}, ${key}, ${JSON.stringify(body.value)}::jsonb, ${access.operator.id}, now())
+    values (${access.operator.accountId}, ${key}, ${sql.json(body.value)}, ${access.operator.id}, now())
     on conflict (account_id, key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()
   `;
   return NextResponse.json({ ok: true }, { headers: noStore });

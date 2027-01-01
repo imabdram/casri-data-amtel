@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     const key = deviceIds.length === 1 ? idempotencyKey : `${idempotencyKey}:${deviceId}`;
     const [row] = await sql<any[]>`
       insert into app.device_commands (account_id, device_id, type, payload, status, created_by, created_by_username, idempotency_key, expires_at)
-      values (${access.operator.accountId}, ${deviceId}::uuid, ${type}, ${JSON.stringify(payloadCheck.value)}::jsonb, 'PENDING', ${access.operator.id}, ${access.operator.username}, ${key}, ${expiresAt}::timestamptz)
+      values (${access.operator.accountId}, ${deviceId}::uuid, ${type}, ${sql.json(payloadCheck.value ?? {})}, 'PENDING', ${access.operator.id}, ${access.operator.username}, ${key}, ${expiresAt}::timestamptz)
       on conflict (account_id, idempotency_key) do update set updated_at = now()
       returning id::text, device_id::text, type, status, expires_at::text, created_at::text
     `;
