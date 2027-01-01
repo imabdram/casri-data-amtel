@@ -14,6 +14,11 @@
     <color name="casri_warning">#FFE0A52B</color>
     <color name="casri_surface_dark">#FF21171A</color>
     <color name="casri_overlay_border">#33FF8491</color>
+    <color name="casri_overlay_bg">#FFFDFBF7</color>
+    <color name="casri_overlay_text">#FF1F1B16</color>
+    <color name="casri_overlay_text_secondary">#FF5E554A</color>
+    <color name="casri_overlay_accent">#FFC22E3D</color>
+    <color name="casri_overlay_progress_bg">#401F1B16</color>
     <color name="ic_launcher_background">#FFF40202</color>
     <color name="splash_background">#FFC22E3D</color>
 </resources>
