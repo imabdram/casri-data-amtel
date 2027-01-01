@@ -14,10 +14,11 @@ fun runGit(vararg args: String): String? = try {
 
 val gitVersionCode = runGit("git", "rev-list", "--count", "HEAD")?.toIntOrNull() ?: 92
 
-val gitVersionName = runGit("git", "describe", "--tags", "--abbrev=0")
+val fullTag = runGit("git", "describe", "--tags", "--abbrev=0")
+val gitVersionName = fullTag
     ?.removePrefix("v")
     ?.let { tag ->
-        val tagCommitCount = runGit("git", "rev-list", "--count", tag)?.toIntOrNull()
+        val tagCommitCount = runGit("git", "rev-list", "--count", fullTag)?.toIntOrNull()
         if (tagCommitCount != null && tagCommitCount == gitVersionCode) {
             tag
         } else {
