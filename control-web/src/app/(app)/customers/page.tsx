@@ -131,7 +131,7 @@ export default function CustomersPage() {
       {error && <div className="error" role="alert">{error}</div>}
       {loading ? <div className="loading" style={{ minHeight: 200 }}>Loading...</div> : filtered.length === 0 ? <CasriEmptyState text={tab === "customers" ? "No customers" : "No ignored numbers"} /> : (
         <div className="table-wrap"><table><thead><tr>
-          {tab === "customers" ? <><th>Name</th><th>Paying</th><th>Recharge</th><th>Plan</th><th>Debt</th><th>Status</th></> : <><th>Number</th><th>Name</th><th>Ignored at</th></>}
+          {tab === "customers" ? <><th>Name</th><th>Paying</th><th>Recharge</th><th>Plan</th><th>Debt</th><th>Status</th></> : <><th>Number</th><th>Name</th><th>Ignored at</th><th></th></>}
         </tr></thead><tbody>
           {tab === "customers" ? filtered.map((r) => (
             <tr key={str(r.id)} onClick={() => openCustomer(r)} style={{ cursor: "pointer" }}>
@@ -147,6 +147,7 @@ export default function CustomersPage() {
               <td className="mono">{str(r.normalizedNumber)}</td>
               <td>{str(r.senderName) || "—"}</td>
               <td className="muted">{fmtDate(r.ignoredAt || r.updatedAt)}</td>
+              <td><button className="btn" disabled={busy} onClick={() => void sendCommand("ignored_number_change", { action: "remove", normalizedNumber: str(r.normalizedNumber) }, "Remove this ignored number on the phone?")}>Remove</button></td>
             </tr>
           ))}
         </tbody></table></div>
