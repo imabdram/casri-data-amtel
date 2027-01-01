@@ -370,7 +370,7 @@ class SettingsDataStore @Inject constructor(
             10 * 60 * 1000L,
             30 * 60 * 1000L
         )
-        const val DEFAULT_OVERLAY_COUNTDOWN_SECONDS = 10
+        const val DEFAULT_OVERLAY_COUNTDOWN_SECONDS = 5
         val OVERLAY_COUNTDOWN_OPTIONS_SECONDS = listOf(0, 5, 10)
         val DEFAULT_SAHAL = listOf("898")
         val DEFAULT_MYCASH = listOf("MYCASH")

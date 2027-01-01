@@ -126,7 +126,7 @@ class UssdQueueManagerPinChangeTest {
         override val amtelSimNotOnDevice = MutableStateFlow(false)
         override val ussdDelayMs = MutableStateFlow(0)
         override val overlayEnabled = MutableStateFlow(false)
-        override val overlayCountdownSeconds = MutableStateFlow(10)
+        override val overlayCountdownSeconds = MutableStateFlow(5)
         override val autoRetryAfterCallInterrupt = MutableStateFlow(false)
         override val externalReviewWindowMs = MutableStateFlow(30 * 60 * 1000)
 
